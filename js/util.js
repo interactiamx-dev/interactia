@@ -1,0 +1,146 @@
+// Utilidades de pantalla y formato. Sin dependencias.
+
+export function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(e.style, v);
+    else if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (['value', 'checked', 'disabled', 'selected'].includes(k)) e[k] = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  const add = (c) => {
+    if (c == null || c === false) return;
+    if (Array.isArray(c)) c.forEach(add);
+    else e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  };
+  kids.forEach(add);
+  return e;
+}
+
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+let fmtMoneda = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
+export function configurarMoneda({ locale, codigo }) {
+  fmtMoneda = new Intl.NumberFormat(locale, { style: 'currency', currency: codigo });
+}
+export const money = (centavos) => fmtMoneda.format((Number(centavos) || 0) / 100);
+export const aCentavos = (texto) => {
+  const n = parseFloat(String(texto ?? '').replace(/[^0-9.\-]/g, ''));
+  return Number.isFinite(n) ? Math.round(n * 100) : 0;
+};
+export const dePesos = (centavos) => ((Number(centavos) || 0) / 100).toFixed(2);
+export const num = (n) => (Math.round((Number(n) || 0) * 1000) / 1000).toString();
+
+export const fmtFecha = (iso) =>
+  new Date(iso).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
+export const hoyISO = () => new Date().toISOString();
+export const sello = () => {
+  const d = new Date(), p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;
+};
+export const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+export function toast(msg, tipo = 'info') {
+  let cont = document.getElementById('toasts');
+  if (!cont) { cont = h('div', { id: 'toasts', 'aria-live': 'polite' }); document.body.append(cont); }
+  const t = h('div', { class: 'toast ' + tipo }, msg);
+  cont.append(t);
+  setTimeout(() => t.remove(), tipo === 'error' ? 6000 : 3000);
+}
+
+/** Ventana emergente. acciones: [{texto, clase, onClick(cerrar) -> false para no cerrar}] */
+export function abrirModal({ titulo, cuerpo, acciones = [], ancho }) {
+  const cerrar = () => fondo.remove();
+  const barra = h('div', { class: 'modal-acciones' }, acciones.map((a) =>
+    h('button', {
+      class: 'btn ' + (a.clase || ''), type: 'button',
+      onclick: async () => { if ((await a.onClick?.(cerrar)) !== false) cerrar(); },
+    }, a.texto)));
+  const fondo = h('div', { class: 'modal-fondo', onclick: (e) => { if (e.target === fondo) cerrar(); } },
+    h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', style: ancho ? { maxWidth: ancho } : null },
+      h('div', { class: 'modal-titulo' }, h('h2', {}, titulo), h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Cerrar', onclick: cerrar }, '✕')),
+      h('div', { class: 'modal-cuerpo' }, cuerpo),
+      acciones.length ? barra : null));
+  document.body.append(fondo);
+  const primero = fondo.querySelector('input:not([type=checkbox]),select,textarea');
+  primero?.focus();
+  return { cerrar, el: fondo };
+}
+
+export function confirmar(mensaje, { si = 'Sí', no = 'No', peligro = false } = {}) {
+  return new Promise((res) => {
+    let hecho = false;
+    const fin = (v) => { if (!hecho) { hecho = true; res(v); } };
+    const m = abrirModal({
+      titulo: 'Confirmar', cuerpo: h('p', {}, mensaje),
+      acciones: [{ texto: no, onClick: () => fin(false) }, { texto: si, clase: peligro ? 'peligro' : 'primario', onClick: () => fin(true) }],
+    });
+    m.el.addEventListener('click', (e) => { if (e.target === m.el) fin(false); });
+  });
+}
+
+export function pedirValor({ titulo, etiqueta, valor = '', tipo = 'number', paso = 'any', texto = 'Aceptar' }) {
+  return new Promise((res) => {
+    let hecho = false;
+    const fin = (v) => { if (!hecho) { hecho = true; res(v); } };
+    const inp = h('input', { type: tipo, step: paso, inputmode: tipo === 'number' ? 'decimal' : 'text', value: valor, class: 'grande', onkeydown: (e) => { if (e.key === 'Enter') { fin(inp.value); m.cerrar(); } } });
+    const m = abrirModal({
+      titulo, cuerpo: h('label', { class: 'campo' }, h('span', {}, etiqueta), inp),
+      acciones: [{ texto: 'Cancelar', onClick: () => fin(null) }, { texto, clase: 'primario', onClick: () => fin(inp.value) }],
+    });
+    m.el.addEventListener('click', (e) => { if (e.target === m.el) fin(null); });
+    inp.select();
+  });
+}
+
+/** Formulario hecho a partir de una lista de campos. Devuelve {el, leer(), validar()} */
+export function formulario(campos, valores = {}) {
+  const ctl = {};
+  const filas = campos.map((c) => {
+    const v = valores[c.id];
+    let ent;
+    if (c.tipo === 'si_no') ent = h('input', { type: 'checkbox', checked: !!v });
+    else if (c.tipo === 'lista') ent = h('select', {}, [h('option', { value: '' }, '—'), ...(c.opciones || []).map((o) => {
+      const [val, txt] = Array.isArray(o) ? o : [o?.id ?? o, o?.nombre ?? o];
+      return h('option', { value: val, selected: String(v ?? '') === String(val) }, txt);
+    })]);
+    else if (c.tipo === 'area') ent = h('textarea', { rows: 3 }, v ?? '');
+    else ent = h('input', { type: { numero: 'number', dinero: 'number', fecha: 'date' }[c.tipo] || 'text', step: c.tipo === 'dinero' ? '0.01' : 'any', inputmode: ['numero', 'dinero'].includes(c.tipo) ? 'decimal' : null, value: v ?? '', placeholder: c.ayuda || '' });
+    ctl[c.id] = ent;
+    return h('label', { class: 'campo' + (c.tipo === 'si_no' ? ' campo-check' : '') },
+      c.tipo === 'si_no' ? [ent, h('span', {}, c.etiqueta)] : [h('span', {}, c.etiqueta + (c.requerido ? ' *' : '')), ent]);
+  });
+  const leerUno = (c) => {
+    const e = ctl[c.id];
+    if (c.tipo === 'si_no') return e.checked;
+    if (c.tipo === 'numero') return e.value === '' ? null : Number(e.value);
+    if (c.tipo === 'dinero') return aCentavos(e.value);
+    return e.value.trim();
+  };
+  return {
+    el: h('div', { class: 'formulario' }, filas),
+    campo: (id) => ctl[id],
+    leer: () => Object.fromEntries(campos.map((c) => [c.id, leerUno(c)])),
+    validar() {
+      for (const c of campos) {
+        const v = leerUno(c);
+        if (c.requerido && (v === '' || v == null)) { ctl[c.id].focus(); return `Falta llenar: ${c.etiqueta}`; }
+      }
+      return null;
+    },
+  };
+}
+
+export function descargar(nombre, contenido, tipo = 'application/json') {
+  const blob = new Blob([contenido], { type: tipo + ';charset=utf-8' });
+  const a = h('a', { href: URL.createObjectURL(blob), download: nombre });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+export function aCSV(filas) {
+  const celda = (v) => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  return '\ufeff' + filas.map((f) => f.map(celda).join(',')).join('\r\n');
+}

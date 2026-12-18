@@ -1,0 +1,50 @@
+{
+  "_ayuda": "Este archivo controla los datos y reglas del negocio. Las líneas que empiezan con _ son solo notas, no hacen nada. Guía: docs/PERSONALIZAR.md",
+
+  "negocio": {
+    "nombre": "Mi negocio",
+    "tipo": "general",
+    "telefono": "",
+    "direccion": "",
+    "rfc": "",
+    "pie_ticket": "¡Gracias por su compra!"
+  },
+
+  "moneda": { "codigo": "MXN", "locale": "es-MX" },
+
+  "impuestos": [
+    { "id": "iva", "nombre": "IVA", "tasa": 16, "modo": "incluido", "activo": true }
+  ],
+  "_impuestos_nota": "modo: 'incluido' = el precio ya trae el impuesto. 'agregado' = se suma al cobrar.",
+
+  "metodos_pago": [
+    { "id": "efectivo", "nombre": "Efectivo", "da_cambio": true },
+    { "id": "tarjeta", "nombre": "Tarjeta", "da_cambio": false },
+    { "id": "transferencia", "nombre": "Transferencia", "da_cambio": false }
+  ],
+
+  "tipos_pedido": {
+    "activo": false,
+    "opciones": [
+      { "id": "aqui", "nombre": "Comer aquí" },
+      { "id": "llevar", "nombre": "Para llevar" },
+      { "id": "domicilio", "nombre": "A domicilio" }
+    ]
+  },
+
+  "descuentos": [
+    { "id": "d5", "nombre": "5 %", "tipo": "porcentaje", "valor": 5 },
+    { "id": "d10", "nombre": "10 %", "tipo": "porcentaje", "valor": 10 },
+    { "id": "d20", "nombre": "20 %", "tipo": "porcentaje", "valor": 20 },
+    { "id": "m50", "nombre": "$50 menos", "tipo": "monto", "valor": 50 }
+  ],
+  "_descuentos_nota": "tipo 'porcentaje' usa el valor como %. tipo 'monto' usa el valor en pesos.",
+
+  "motivos_ajuste": [
+    { "id": "recepcion", "nombre": "Recepción de mercancía (suma)", "modo": "sumar" },
+    { "id": "merma", "nombre": "Merma, pérdida o caducidad (resta)", "modo": "restar" },
+    { "id": "conteo", "nombre": "Conteo físico (dejar exactamente en)", "modo": "fijar" }
+  ],
+
+  "respaldo": { "recordar_cada_dias": 7 }
+}

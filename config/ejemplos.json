@@ -1,0 +1,21 @@
+{
+  "_ayuda": "Datos de ejemplo para probar. Precios en pesos. Se cargan desde Ajustes → Cargar datos de ejemplo.",
+  "categorias": [
+    { "nombre": "Bebidas", "color": "#2f81f7" },
+    { "nombre": "Comida", "color": "#e8590c" },
+    { "nombre": "Postres", "color": "#d6336c" },
+    { "nombre": "Servicios", "color": "#37b24d" }
+  ],
+  "productos": [
+    { "nombre": "Café americano", "categoria": "Bebidas", "precio": 35, "costo": 8, "existencia": 100, "seguir": true },
+    { "nombre": "Latte", "categoria": "Bebidas", "precio": 50, "costo": 14, "existencia": 80, "seguir": true },
+    { "nombre": "Refresco", "categoria": "Bebidas", "precio": 25, "costo": 12, "existencia": 48, "minimo": 12, "seguir": true },
+    { "nombre": "Tacos de pastor (orden)", "categoria": "Comida", "precio": 70, "costo": 28, "existencia": 0, "seguir": false },
+    { "nombre": "Queso por kilo", "categoria": "Comida", "precio": 180, "costo": 120, "vendidoPor": "peso", "existencia": 20, "seguir": true },
+    { "nombre": "Pastel rebanada", "categoria": "Postres", "precio": 60, "costo": 22, "existencia": 10, "minimo": 3, "seguir": true },
+    { "nombre": "Servicio (precio abierto)", "categoria": "Servicios", "precio": 0, "precioAbierto": true, "seguir": false }
+  ],
+  "clientes": [
+    { "nombre": "Cliente de ejemplo", "telefono": "5512345678", "email": "", "notas": "Cliente de prueba" }
+  ]
+}

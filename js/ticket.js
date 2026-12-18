@@ -1,0 +1,45 @@
+// Recibo (ticket) en pantalla y para imprimir.
+import { h, money, fmtFecha, num } from './util.js';
+
+export function ticketNodo(v, cfg) {
+  const n = cfg.app.negocio;
+  const fila = (a, b, cls) => h('div', { class: 'tk-fila ' + (cls || '') }, h('span', {}, a), h('span', {}, b));
+  const estado = v.estado === 'completada' ? null : h('div', { class: 'tk-estado' }, v.estado === 'reembolsada' ? 'REEMBOLSADO' : 'CANCELADO');
+  const tipo = cfg.app.tipos_pedido?.opciones?.find((o) => o.id === v.tipoPedido)?.nombre;
+  return h('div', { class: 'ticket' },
+    h('div', { class: 'tk-centro' },
+      h('strong', {}, n.nombre),
+      n.direccion ? h('div', {}, n.direccion) : null,
+      n.telefono ? h('div', {}, 'Tel. ' + n.telefono) : null,
+      n.rfc ? h('div', {}, 'RFC ' + n.rfc) : null),
+    h('hr'),
+    fila('Recibo #' + v.folio, fmtFecha(v.fecha)),
+    v.clienteNombre ? fila('Cliente', v.clienteNombre) : null,
+    tipo ? fila('Tipo de pedido', tipo) : null,
+    v.cuentaNombre ? fila('Cuenta', v.cuentaNombre) : null,
+    estado,
+    h('hr'),
+    v.lineas.map((l) => h('div', { class: 'tk-linea' },
+      fila(`${num(l.cantidad)}${l.vendidoPor === 'peso' ? ' kg/l' : ''} × ${l.nombre}`, money(l.subtotal)),
+      l.nota ? h('div', { class: 'tk-nota' }, '↳ ' + l.nota) : null)),
+    h('hr'),
+    fila('Subtotal', money(v.subtotal)),
+    v.descuento ? fila('Descuento' + (v.descuentoInfo?.nombre ? ` (${v.descuentoInfo.nombre})` : ''), '−' + money(v.descuento)) : null,
+    v.impuestos.map((i) => fila(`${i.nombre} ${i.tasa}%${i.modo === 'incluido' ? ' (incl.)' : ''}`, money(i.monto))),
+    fila('TOTAL', money(v.total), 'tk-total'),
+    v.pagos.map((p) => fila(p.nombre, money(p.recibido ?? p.monto))),
+    v.cambio ? fila('Cambio', money(v.cambio)) : null,
+    v.nota ? h('div', { class: 'tk-nota' }, v.nota) : null,
+    h('hr'),
+    h('div', { class: 'tk-centro' }, n.pie_ticket || ''));
+}
+
+export function imprimirNodo(nodo) {
+  let zona = document.getElementById('zona-impresion');
+  if (!zona) { zona = h('div', { id: 'zona-impresion' }); document.body.append(zona); }
+  zona.replaceChildren(nodo.cloneNode(true));
+  document.body.classList.add('imprimiendo');
+  const limpiar = () => { document.body.classList.remove('imprimiendo'); zona.replaceChildren(); };
+  window.addEventListener('afterprint', limpiar, { once: true });
+  window.print();
+}

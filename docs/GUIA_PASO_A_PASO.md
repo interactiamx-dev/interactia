@@ -1,0 +1,54 @@
+# Guía paso a paso (sin tecnicismos)
+
+## 1. Probarla en tu computadora (2 minutos)
+
+Necesitas tener **Node.js** instalado (nodejs.org, botón verde "LTS"). Luego, dentro de la carpeta del proyecto:
+
+```bash
+node tools/servir.mjs
+```
+
+Abre en el navegador **http://localhost:8080**. Para cerrar el programa, presiona `Ctrl + C`.
+
+## 2. Ponerla en internet gratis (para usarla en celular y tablet)
+
+1. En GitHub, entra al repositorio `interactia`.
+2. Une la rama de trabajo con `main` (botón **Pull request → Merge**).
+3. Ve a **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+4. Espera 1–2 minutos. En **Actions** verás "Publicar Interactia" en verde; la dirección aparece en Settings → Pages
+   (algo como `https://interactiamx-dev.github.io/interactia/`).
+
+## 3. Instalarla como aplicación
+
+- **Celular Android**: abre la dirección en Chrome → menú ⋮ → **Instalar aplicación**.
+- **iPhone / iPad**: abre en Safari → botón Compartir → **Agregar a pantalla de inicio**.
+- **Computadora**: en Chrome, icono de instalar a la derecha de la barra de direcciones.
+
+La primera vez que abras la app **hazlo con internet**, para que se guarde. Desde ahí funciona sin conexión.
+
+## 4. Primeros pasos dentro de la app
+
+1. **Ajustes → Datos del negocio**: pon el nombre, teléfono y mensaje del ticket.
+2. **Ajustes → Cargar datos de ejemplo** (opcional): para practicar. Luego los borras desde Catálogo.
+3. **Catálogo → Nuevo producto**: nombre, precio, y si quieres control de existencias márcalo.
+4. **Venta**: toca productos, **Cobrar**, elige cómo pagó el cliente.
+5. **Reportes**: ventas del día, por forma de pago y lo más vendido.
+
+## 5. Respaldar tu información (¡importante!)
+
+Tus datos están **solo en el equipo donde vendes**. Si se pierde el equipo o se borra el navegador, se pierden.
+
+1. **Ajustes → Exportar respaldo**. Se descarga un archivo `interactia-respaldo-FECHA.json`.
+2. Súbelo a tu Google Drive, carpeta **Interactia POS / 03_Respaldos_de_datos**.
+3. Hazlo al cerrar el día. La app te avisa si pasan 7 días.
+
+Para recuperar: **Ajustes → Restaurar respaldo** y elige el archivo.
+
+## 6. Si algo no funciona
+
+| Pasa esto | Haz esto |
+|---|---|
+| "No pude leer la configuración" | Se te pasó una coma o comilla en `config/`. Deshaz el último cambio. |
+| Cambié la configuración y no se ve | Ajustes → Actualizar la aplicación |
+| Quiero empezar de cero | Exporta respaldo primero. Luego, en el navegador, borra los datos del sitio. |
+| La impresión sale muy grande | En el cuadro de imprimir elige tu impresora de tickets y papel de 80 mm (o 58 mm) |
