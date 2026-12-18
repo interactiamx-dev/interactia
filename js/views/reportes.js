@@ -1,0 +1,70 @@
+import * as db from '../db.js';
+import { resumirVentas, rangoPeriodo } from '../calc.js';
+import { anularVenta } from '../servicios.js';
+import { ticketNodo, imprimirNodo } from '../ticket.js';
+import { h, money, num, abrirModal, confirmar, toast, fmtFecha } from '../util.js';
+
+const PERIODOS = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['semana', 'Esta semana'], ['mes', 'Este mes'], ['personalizado', 'Fechas…']];
+let estado = { periodo: 'hoy', desde: '', hasta: '' };
+
+export default {
+  id: 'reportes',
+  async render(root, ctx) {
+    const { cfg } = ctx;
+    const cont = h('div', {});
+    const filtros = h('div', { class: 'fila-form' });
+
+    async function pintar() {
+      const [a, b] = rangoPeriodo(estado.periodo, new Date(), estado.desde, estado.hasta);
+      const todas = await db.todos('ventas');
+      const ventas = todas.filter((v) => { const f = new Date(v.fecha); return f >= a && f < b; }).sort((x, y) => y.fecha.localeCompare(x.fecha));
+      const r = resumirVentas(ventas);
+
+      filtros.replaceChildren(
+        h('select', { 'aria-label': 'Periodo', onchange: (e) => { estado.periodo = e.target.value; pintar(); } }, PERIODOS.map(([v, t]) => h('option', { value: v, selected: estado.periodo === v }, t))),
+        estado.periodo === 'personalizado' ? [
+          h('input', { type: 'date', value: estado.desde, onchange: (e) => { estado.desde = e.target.value; pintar(); } }),
+          h('input', { type: 'date', value: estado.hasta, onchange: (e) => { estado.hasta = e.target.value; pintar(); } })] : null);
+
+      const tar = (t, v, cls = '') => h('div', { class: 'tarjeta ' + cls }, h('div', { class: 'sub' }, t), h('strong', {}, v));
+      const maxArt = Math.max(1, ...r.porArticulo.slice(0, 8).map((x) => x.neto));
+      cont.replaceChildren(
+        h('div', { class: 'tarjetas' },
+          tar('Ventas netas', money(r.netas), 'destacada'),
+          tar('Ventas brutas', money(r.brutas)), tar('Descuentos', money(r.descuentos)), tar('Reembolsos', money(r.reembolsos)),
+          tar('Utilidad bruta', money(r.utilidad)), tar('Ventas', r.numVentas), tar('Ticket promedio', money(r.ticketPromedio)), tar('Impuestos incluidos/cobrados', money(r.impuestos))),
+        h('div', { class: 'dos-col' },
+          h('section', { class: 'caja' }, h('h3', {}, 'Por método de pago'),
+            Object.keys(r.porMetodo).length ? Object.entries(r.porMetodo).map(([k, v]) => h('div', { class: 'tot' }, h('span', {}, k), h('strong', {}, money(v)))) : h('p', { class: 'vacio' }, 'Sin ventas en este periodo.')),
+          h('section', { class: 'caja' }, h('h3', {}, 'Lo más vendido'),
+            r.porArticulo.length ? r.porArticulo.slice(0, 8).map((x) => h('div', { class: 'barra-fila' },
+              h('div', { class: 'tot' }, h('span', {}, `${x.nombre} · ${num(x.cantidad)}`), h('strong', {}, money(x.neto))),
+              h('div', { class: 'barra' }, h('i', { style: { width: Math.max(3, (x.neto / maxArt) * 100) + '%' } })))) : h('p', { class: 'vacio' }, 'Sin ventas en este periodo.'))),
+        h('section', { class: 'caja' }, h('h3', {}, 'Recibos'),
+          ventas.length ? h('div', { class: 'lista' }, ventas.map((v) => h('button', { class: 'fila-lista' + (v.estado !== 'completada' ? ' inactivo' : ''), type: 'button', onclick: () => detalle(v) },
+            h('div', { class: 'crece' }, h('strong', {}, `Recibo #${v.folio}`), h('div', { class: 'sub' }, [fmtFecha(v.fecha), v.clienteNombre, v.cuentaNombre, v.estado !== 'completada' && v.estado.toUpperCase()].filter(Boolean).join(' · '))),
+            h('strong', {}, money(v.total))))) : h('p', { class: 'vacio' }, 'No hay recibos en este periodo.')));
+    }
+
+    function detalle(v) {
+      abrirModal({
+        titulo: `Recibo #${v.folio}`, cuerpo: ticketNodo(v, cfg),
+        acciones: [
+          v.estado === 'completada' ? { texto: 'Reembolsar', clase: 'peligro', onClick: async () => {
+            if (!(await confirmar(`El cliente devolvió todo el recibo #${v.folio}. Se regresan los productos al inventario. ¿Reembolsar?`, { si: 'Reembolsar', peligro: true }))) return false;
+            await anularVenta(v.id, 'reembolsada'); toast('Recibo reembolsado. Entrega el dinero al cliente.', 'ok'); pintar();
+          } } : null,
+          v.estado === 'completada' ? { texto: 'Cancelar recibo', clase: 'peligro', onClick: async () => {
+            if (!(await confirmar(`Cancelar el recibo #${v.folio} lo quita de los reportes (para errores o pruebas). No se puede deshacer. ¿Cancelar?`, { si: 'Cancelar recibo', no: 'Volver', peligro: true }))) return false;
+            await anularVenta(v.id, 'cancelada'); toast('Recibo cancelado', 'ok'); pintar();
+          } } : null,
+          { texto: '🖨 Imprimir', onClick: () => { imprimirNodo(ticketNodo(v, cfg)); return false; } },
+          { texto: 'Cerrar', clase: 'primario' },
+        ].filter(Boolean),
+      });
+    }
+
+    root.replaceChildren(h('div', { class: 'vista' }, h('div', { class: 'vista-cab' }, h('h1', {}, 'Reportes')), filtros, cont));
+    await pintar();
+  },
+};
