@@ -1,11 +1,11 @@
 // Permite usar Interactia sin internet: guarda una copia de la aplicación en el equipo.
-const VERSION = 'interactia-v0.7.0';
+const VERSION = 'interactia-v0.8.0';
 const BASE = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/db.js', 'js/config.js', 'js/calc.js', 'js/util.js', 'js/servicios.js', 'js/ticket.js', 'js/acceso.js', 'js/respaldo.js', 'js/variantes.js',
   'js/views/venta.js', 'js/views/catalogo.js', 'js/views/inventario.js', 'js/views/clientes.js', 'js/views/reportes.js', 'js/views/ajustes.js',
   'config/app.json', 'config/ui.json', 'config/flujos.json', 'config/ejemplos.json', 'config/catalogo_inicial.json',
-  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
+  'icons/logo.png', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 
 self.addEventListener('install', (e) => {

@@ -55,9 +55,10 @@ export default {
     function pintarProductos() {
       const inicio = vista !== 'todo' && catSel === null && !q;
       chips.hidden = vista !== 'todo';
+      buscar.hidden = inicio;
       // Cabecera del Mostrador (título y fecha, o regreso a las categorías)
       const sinCat = productos.some((p) => !p.categoriaId);
-      const cats = [...categorias, ...(sinCat && categorias.length ? [{ id: '_sin', nombre: 'Sin categoría', color: '#8b95a5' }] : [])];
+      const cats = [...ordenarCategorias(categorias), ...(sinCat && categorias.length ? [{ id: '_sin', nombre: 'Sin categoría', color: '#8b95a5' }] : [])];
       if (vista === 'todo') cabMost.hidden = true;
       else {
         cabMost.hidden = false;
@@ -68,11 +69,10 @@ export default {
       if (inicio) {
         grid.className = 'categorias ' + (vista === 'cuadros' ? 'cuadros' : 'filas');
         grid.replaceChildren(...(cats.length ? cats.map((c) => {
-          const n = productos.filter((p) => (c.id === '_sin' ? !p.categoriaId : p.categoriaId === c.id)).length;
           return h('button', { type: 'button', class: 'cat-fila', style: { '--c': c.color || '#8b95a5' }, onclick: () => { catSel = c.id; pintarProductos(); } },
-            h('span', {}, c.nombre, h('div', { class: 'sub' }, `${n} artículo${n === 1 ? '' : 's'}`)), h('span', { class: 'flecha', 'aria-hidden': 'true' }, '›'));
+            h('span', {}, c.nombre), h('span', { class: 'flecha', 'aria-hidden': 'true' }, '›'));
         }) : productos.length ? [h('button', { type: 'button', class: 'cat-fila', onclick: () => { catSel = '_sin'; pintarProductos(); } }, h('span', {}, 'Todos los artículos'), h('span', { class: 'flecha' }, '›'))]
-          : [h('p', { class: 'vacio' }, 'No hay productos. Ve a Catálogo para crearlos (o carga el catálogo inicial en Configuración → Datos de prueba).')]));
+          : [h('p', { class: 'vacio' }, 'No hay productos. Ve a Catálogo para crearlos (o carga el catálogo inicial en Configuración → Opciones de la demo).')]));
         return;
       }
       grid.className = 'cuadricula';
@@ -127,6 +127,7 @@ export default {
       const tot = totales();
       const n = carrito.lineas.reduce((a, l) => a + (l.vendidoPor === 'peso' ? 1 : l.cantidad), 0);
       barraMovil.replaceChildren(h('span', {}, `🧾 Ticket (${num(n)})`), h('strong', {}, money(tot.total)));
+      barraMovil.hidden = n === 0;
       const cab = h('div', { class: 'tk-cab' },
         h('button', { class: 'btn chico', type: 'button', onclick: elegirCliente }, carrito.clienteNombre ? '👤 ' + carrito.clienteNombre : '👤 Cliente'),
         tp?.activo ? h('select', { 'aria-label': 'Tipo de pedido', onchange: (e) => { carrito.tipoPedido = e.target.value; persistir(); } },

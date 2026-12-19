@@ -233,7 +233,8 @@ export default {
     const fila2 = (titulo, ir) => h('button', { class: 'fila-lista', type: 'button', onclick: ir }, h('div', { class: 'crece' }, h('strong', {}, titulo)));
     root.replaceChildren(h('div', { class: 'vista' },
       h('div', { class: 'vista-cab' }, h('h1', { class: 'crece' }, 'Configuración'),
-        h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Ir a Ventas', onclick: () => { location.hash = 'venta'; } }, '⌂')),
+        h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Cambiar entre modo claro y oscuro', onclick: () => { ctx.alternarTema(); ctx.recargar(); } }, icono(ctx.esOscuro() ? 'sol' : 'luna')),
+        h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Ir a Ventas', onclick: () => { location.hash = 'venta'; } }, icono('casa'))),
       h('div', { class: 'lista' },
         fila2('Catálogo', () => { location.hash = 'catalogo'; }),
         ...Object.entries(PAGINAS).map(([k, pg]) => fila2(pg.titulo, () => { location.hash = 'ajustes/' + k; })),

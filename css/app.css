@@ -163,3 +163,7 @@ input.grande { font-size:1.4rem; text-align:right; }
 .campo-si { display:flex; gap:.5rem; align-items:center; padding:.4rem 0; }
 .franja { text-align:center; font-size:.82rem; color:var(--suave,var(--texto)); opacity:.8; padding:.4rem .8rem; background:var(--hover); border-bottom:1px solid var(--borde); }
 .grupo-tit { margin:1.2rem 0 .3rem; font-size:1.15rem; }
+[hidden] { display:none !important; }
+.marca img { background:#ECF8F9; border-radius:10px; padding:4px 12px; height:46px; }
+.btn-cab.usuario { border:0; background:none; padding:.3rem; min-height:40px; color:var(--acento); }
+.red.off { margin-left:.3rem; }

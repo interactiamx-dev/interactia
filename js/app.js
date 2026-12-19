@@ -1,5 +1,5 @@
 import { cargarConfig, aplicarTema } from './config.js';
-import { configurarMoneda, h, toast, abrirModal } from './util.js';
+import { configurarMoneda, h, toast, abrirModal, icono } from './util.js';
 import { cargarPersonal, guardarPersonal, pedirAcceso, puedeVer, codigoValido, hashPin, nuevaSal } from './acceso.js';
 import { diasDesdeRespaldo } from './respaldo.js';
 import * as db from './db.js';
@@ -35,28 +35,23 @@ async function iniciar() {
   function cerrarMenu(abrir = false) { nav.hidden = !abrir; btnMenu.setAttribute('aria-expanded', String(abrir)); }
   addEventListener('click', () => cerrarMenu(false));
   addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarMenu(false); });
+  const estadoRed = h('span', { class: 'red' });
   const franja = h('div', { class: 'franja' });
-  const pintarFranja = () => { franja.textContent = [cfg.app.negocio.nombre, usuario ? (cfg.ui.roles?.[usuario.rol]?.nombre || usuario.rol) : null].filter(Boolean).join(' · '); };
+  const pintarFranja = () => { franja.replaceChildren([cfg.app.negocio.nombre, usuario ? (cfg.ui.roles?.[usuario.rol]?.nombre || usuario.rol) : null].filter(Boolean).join(' · '), ' ', estadoRed); };
   pintarFranja();
   const aviso = h('div', { class: 'aviso-top', hidden: true });
-  const estadoRed = h('span', { class: 'red' });
-  const btnTema = h('button', { class: 'btn-cab', type: 'button', 'aria-label': 'Cambiar entre modo claro y oscuro', onclick: () => {
-    const oscuro = document.documentElement.dataset.tema === 'oscuro';
-    tema.cambiar(oscuro ? 'claro' : 'oscuro'); pintarTema();
-  } });
-  const btnUsuario = h('button', { class: 'btn-cab usuario', type: 'button', hidden: true, onclick: () => bloquear() });
-  const pintarTema = () => { const o = document.documentElement.dataset.tema === 'oscuro'; btnTema.replaceChildren(o ? '☀️' : '🌙', h('span', { class: 'txt' }, o ? ' Claro' : ' Oscuro')); };
-  pintarTema();
+  const esOscuro = () => document.documentElement.dataset.tema === 'oscuro';
+  const btnUsuario = h('button', { class: 'btn-cab usuario', type: 'button', hidden: true, 'aria-label': 'Cambiar perfil', onclick: () => bloquear() }, icono('usuario', 24));
   app.replaceChildren(h('div', { class: 'marco' },
-    h('header', { class: 'cab' }, btnMenu, h('strong', { class: 'marca' }, cfg.app.negocio.logo ? h('img', { src: cfg.app.negocio.logo, alt: cfg.app.negocio.nombre }) : cfg.app.negocio.nombre), h('div', { class: 'cab-der' }, estadoRed, btnTema, btnUsuario), nav),
+    h('header', { class: 'cab' }, btnMenu, h('strong', { class: 'marca' }, cfg.app.negocio.logo ? h('img', { src: cfg.app.negocio.logo, alt: cfg.app.negocio.nombre }) : cfg.app.negocio.nombre), h('div', { class: 'cab-der' }, btnUsuario), nav),
     franja, aviso, contenido));
 
-  const ctx = { cfg, get usuario() { return usuario; }, recargar: () => mostrar(actual) };
+  const ctx = { cfg, get usuario() { return usuario; }, recargar: () => mostrar(actual), esOscuro, alternarTema: () => tema.cambiar(esOscuro() ? 'claro' : 'oscuro') };
   let actual = null;
 
   function pintarRed() {
     const on = navigator.onLine;
-    estadoRed.replaceChildren('●', h('span', { class: on ? 'txt' : '' }, on ? ' En línea' : ' Sin internet'));
+    estadoRed.replaceChildren(on ? '' : '· Sin internet');
     estadoRed.title = on ? 'En línea' : 'Sin internet: todo sigue funcionando';
     estadoRed.className = 'red ' + (on ? 'on' : 'off');
   }
@@ -136,7 +131,7 @@ async function iniciar() {
     menu = menuTodo.filter((m) => puedeVer(cfg, usuario, m.id));
     btnUsuario.hidden = false;
     pintarFranja();
-    btnUsuario.replaceChildren('👤', h('span', { class: 'txt' }, ' ' + usuario.nombre));
+    btnUsuario.title = usuario.nombre;
     btnUsuario.title = 'Cambiar de usuario (bloquear)';
     armarInactividad();
     await mostrar(location.hash.slice(1));
