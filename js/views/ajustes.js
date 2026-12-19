@@ -1,8 +1,9 @@
 import * as db from '../db.js';
-import { exportarRespaldo, restaurarRespaldo, validarRespaldo, exportarCSV, cargarEjemplos, diasDesdeRespaldo, VERSION_APP } from '../respaldo.js';
+import { exportarRespaldo, restaurarRespaldo, validarRespaldo, exportarCSV, cargarEjemplos, cargarCatalogoInicial, diasDesdeRespaldo, VERSION_APP } from '../respaldo.js';
 import { h, abrirModal, confirmar, formulario, toast, fmtFecha } from '../util.js';
 import { cargarPersonal, guardarPersonal, crearEmpleado, nuevoCodigoRecuperacion, hashPin, nuevaSal } from '../acceso.js';
 import { modoTema } from '../config.js';
+import { icono, aCentavos, dePesos, uid as nuevoId } from '../util.js';
 
 export default {
   id: 'ajustes',
@@ -94,38 +95,38 @@ export default {
     }
     pintarPersonal();
 
-    root.replaceChildren(h('div', { class: 'vista' },
-      h('div', { class: 'vista-cab' }, h('h1', {}, 'Ajustes')),
 
-      seccion('💾 Respaldo de tu información', 'Tus datos viven en este equipo. El respaldo es un archivo que guardas aparte (por ejemplo en tu Google Drive, carpeta 03_Respaldos_de_datos). Hazlo al cerrar el día.',
+    const secRespaldo = seccion('💾 Respaldo de tu información', 'Tus datos viven en este equipo. El respaldo es un archivo que guardas aparte (por ejemplo en tu Google Drive, carpeta 03_Respaldos_de_datos). Hazlo al cerrar el día.',
         h('p', {}, ultimo ? `Último respaldo: ${fmtFecha(ultimo)} (hace ${dias} día${dias === 1 ? '' : 's'})` : 'Todavía no has hecho ningún respaldo.'),
         h('div', { class: 'botones-grid' },
           h('button', { class: 'btn primario', type: 'button', onclick: async () => { const n = await exportarRespaldo(); toast('Respaldo descargado: ' + n, 'ok'); setTimeout(() => location.reload(), 1200); } }, '⬇️ Exportar respaldo'),
-          h('button', { class: 'btn', type: 'button', onclick: () => archivo.click() }, '⬆️ Restaurar respaldo'), archivo)),
-
-      seccion('📄 Exportar a Excel (CSV)', 'Archivos que se abren en Excel o Google Sheets.',
-        h('div', { class: 'botones-grid' }, ['ventas', 'productos', 'clientes'].map((k) => h('button', { class: 'btn', type: 'button', onclick: () => exportarCSV(k) }, k[0].toUpperCase() + k.slice(1))))),
-
-      seccion('🏪 Datos del negocio', 'Aparecen en el ticket.', f.el,
+          h('button', { class: 'btn', type: 'button', onclick: () => archivo.click() }, '⬆️ Restaurar respaldo'), archivo));
+    const secCSV = seccion('📄 Exportar a Excel (CSV)', 'Archivos que se abren en Excel o Google Sheets.',
+        h('div', { class: 'botones-grid' }, ['ventas', 'productos', 'clientes'].map((k) => h('button', { class: 'btn', type: 'button', onclick: () => exportarCSV(k) }, k[0].toUpperCase() + k.slice(1)))));
+    const secNegocio = seccion('🏪 Datos del negocio', 'Aparecen en el ticket.', f.el,
         h('button', { class: 'btn primario', type: 'button', onclick: async () => {
           const err = f.validar(); if (err) return toast(err, 'error');
           await db.guardarAjuste('negocio', f.leer()); toast('Datos guardados', 'ok'); setTimeout(() => location.reload(), 600);
-        } }, 'Guardar datos')),
-
-      seccion('🔐 Personal y PIN', 'Cada persona entra con su PIN y ve solo lo que su puesto permite. El PIN es un candado de este equipo, no una cuenta en internet.', cajaPersonal,
-        personal.length ? h('button', { class: 'btn', type: 'button', onclick: () => ctx.bloquear?.() }, '🔒 Bloquear ahora') : null),
-
-      seccion('🎨 Apariencia', 'Claro, oscuro o el que use tu equipo. También puedes cambiarlo con el botón de arriba.',
+        } }, 'Guardar datos'));
+    const secPersonal = seccion('🔐 Personal y PIN', 'Cada persona entra con su PIN y ve solo lo que su puesto permite. El PIN es un candado de este equipo, no una cuenta en internet.', cajaPersonal,
+        personal.length ? h('button', { class: 'btn', type: 'button', onclick: () => ctx.bloquear?.() }, '🔒 Bloquear ahora') : null);
+    const secApariencia = seccion('🎨 Apariencia', 'Claro, oscuro o el que use tu equipo. También puedes cambiarlo con el botón de arriba.',
+        h('label', { class: 'campo' }, h('span', {}, 'Vista del Mostrador (pantalla de Venta)'),
+          h('select', { 'aria-label': 'Vista del Mostrador', onchange: (e) => { localStorage.setItem('interactia_vista', e.target.value); toast('Listo. Ve a Venta para verla.', 'ok'); } },
+            [['filas', 'En filas'], ['cuadros', 'En cuadros'], ['todo', 'Todo junto (categorías arriba y productos)']].map(([v, t]) => h('option', { value: v, selected: (localStorage.getItem('interactia_vista') || cfg.ui.venta?.vista_mostrador || 'filas') === v }, t)))),
         h('select', { 'aria-label': 'Modo de pantalla', onchange: (e) => { localStorage.setItem('interactia_tema', e.target.value); location.reload(); } },
-          [['claro', 'Claro'], ['oscuro', 'Oscuro'], ['auto', 'Automático']].map(([v, t]) => h('option', { value: v, selected: modoTema(cfg.ui) === v }, t)))),
-
-      seccion('🧪 Datos de ejemplo', 'Carga productos y clientes de prueba para practicar. Puedes borrarlos después desde Catálogo.',
+          [['claro', 'Claro'], ['oscuro', 'Oscuro'], ['auto', 'Automático']].map(([v, t]) => h('option', { value: v, selected: modoTema(cfg.ui) === v }, t))));
+    const secCatalogoInicial = seccion('📦 Catálogo inicial', 'Carga las categorías y productos de tu archivo config/catalogo_inicial.json. No duplica lo que ya exista, así que puedes volver a pulsarlo cuando se agreguen artículos nuevos al archivo.',
+        h('button', { class: 'btn primario', type: 'button', onclick: async () => {
+          try { const r = await cargarCatalogoInicial(); toast(`Listo: ${r.categorias} categoría(s) y ${r.productos} producto(s) nuevos`, 'ok'); }
+          catch (e) { toast(e.message, 'error'); }
+        } }, 'Cargar catálogo inicial'));
+    const secEjemplos = seccion('🧪 Datos de ejemplo', 'Carga productos y clientes de prueba para practicar. Puedes borrarlos después desde Catálogo.',
         h('button', { class: 'btn', type: 'button', onclick: async () => {
           if (!(await confirmar('Se agregarán productos, categorías y un cliente de ejemplo. ¿Continuar?', { si: 'Cargar ejemplos' }))) return;
           await cargarEjemplos(); toast('Datos de ejemplo cargados', 'ok');
-        } }, 'Cargar datos de ejemplo')),
-
-      seccion('🔄 Aplicación', `Versión ${VERSION_APP}. Si cambiaste archivos de configuración y no ves el cambio, actualiza.`,
+        } }, 'Cargar datos de ejemplo'));
+    const secApp = seccion('🔄 Aplicación', `Versión ${VERSION_APP}. Si cambiaste archivos de configuración y no ves el cambio, actualiza.`,
         h('div', { class: 'botones-grid' },
           h('button', { class: 'btn', type: 'button', onclick: async () => {
             for (const k of await caches.keys()) await caches.delete(k);
@@ -135,7 +136,105 @@ export default {
           h('button', { class: 'btn', type: 'button', onclick: async () => {
             const ok = await navigator.storage?.persist?.();
             toast(ok ? 'Listo: el navegador protegerá tus datos' : 'El navegador no lo permitió. Instala la app (menú → Instalar) y haz respaldos seguido.', ok ? 'ok' : 'aviso');
-          } }, 'Proteger mis datos'))),
-    ));
+          } }, 'Proteger mis datos')));
+
+    // ---------- Listas editables: formas de pago, descuentos, proveedores ----------
+    const fila = (titulo, sub, ...acc) => h('div', { class: 'fila-lista estatica' }, h('div', { class: 'crece' }, h('strong', {}, titulo), sub ? h('div', { class: 'sub' }, sub) : null), ...acc);
+    const btnC = (t, fn, cls = '') => h('button', { class: 'btn chico ' + cls, type: 'button', onclick: fn }, t);
+    const refrescar = () => ctx.recargar();
+
+    async function paginaFormasPago() {
+      let todas = cfg.app.formas_pago_todas;
+      const guardar = async () => { await db.guardarAjuste('formas_pago', todas); cfg.app.formas_pago_todas = todas; cfg.app.metodos_pago = todas.filter((m) => m.activo !== false); refrescar(); };
+      const editar = (m) => {
+        const f = formulario([{ id: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true }, { id: 'da_cambio', etiqueta: 'Se puede pagar con más y dar cambio (efectivo)', tipo: 'si_no' }], m || {});
+        abrirModal({ titulo: m ? 'Editar forma de pago' : 'Nueva forma de pago', cuerpo: f.el, acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
+          const err = f.validar(); if (err) { toast(err, 'error'); return false; }
+          const v = f.leer();
+          if (m) Object.assign(m, v); else todas = [...todas, { id: 'p' + nuevoId(), ...v, activo: true }];
+          await guardar();
+        } }] });
+      };
+      return [
+        h('div', { class: 'vista-cab' }, h('h2', {}, 'Formas de pago'), btnC('+ Agregar', () => editar(null))),
+        h('div', { class: 'lista' }, todas.map((m) => fila(m.nombre, [m.da_cambio ? 'Da cambio' : null, m.activo === false ? 'Desactivada' : null].filter(Boolean).join(' · '),
+          btnC('Editar', () => editar(m)),
+          btnC(m.activo === false ? 'Activar' : 'Desactivar', async () => {
+            if (m.activo !== false && todas.filter((x) => x.activo !== false).length === 1) return toast('Debe quedar al menos una forma de pago activa', 'error');
+            m.activo = m.activo === false; await guardar();
+          })))),
+      ];
+    }
+
+    async function paginaDescuentos() {
+      let lista = cfg.app.descuentos;
+      const guardar = async () => { await db.guardarAjuste('descuentos', lista); cfg.app.descuentos = lista; refrescar(); };
+      const texto = (d) => (d.tipo === 'porcentaje' ? `${d.valor} %` : `$${d.valor}`);
+      const editar = (d) => {
+        const f = formulario([{ id: 'nombre', etiqueta: 'Nombre (ej. Adulto mayor)', tipo: 'texto', requerido: true }, { id: 'tipo', etiqueta: 'Tipo', tipo: 'lista', opciones: [['porcentaje', 'Porcentaje (%)'], ['monto', 'Monto en pesos ($)']], requerido: true }, { id: 'valor', etiqueta: 'Valor', tipo: 'numero', requerido: true }], d || { tipo: 'porcentaje' });
+        abrirModal({ titulo: d ? 'Editar descuento' : 'Nuevo descuento', cuerpo: f.el, acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
+          const err = f.validar(); if (err) { toast(err, 'error'); return false; }
+          const v = f.leer();
+          if (!(v.valor > 0) || (v.tipo === 'porcentaje' && v.valor > 100)) { toast('Escribe un valor válido', 'error'); return false; }
+          lista = d ? lista.map((x) => (x === d ? { ...x, ...v } : x)) : [...lista, { id: 'd' + nuevoId(), ...v }];
+          await guardar();
+        } }] });
+      };
+      return [
+        h('div', { class: 'vista-cab' }, h('h2', {}, 'Descuentos'), btnC('+ Agregar', () => editar(null))),
+        h('p', { class: 'sub' }, 'Son los descuentos rápidos que aparecen al tocar “Descuento” en una venta.'),
+        h('div', { class: 'lista' }, lista.length ? lista.map((d) => fila(d.nombre, texto(d), btnC('Editar', () => editar(d)), btnC('Quitar', async () => {
+          if (!(await confirmar(`¿Quitar el descuento “${d.nombre}”?`, { si: 'Quitar', peligro: true }))) return;
+          lista = lista.filter((x) => x !== d); await guardar();
+        }, 'peligro'))) : [h('p', { class: 'vacio' }, 'No hay descuentos rápidos.')]),
+      ];
+    }
+
+    async function paginaProveedores() {
+      const tipos = cfg.app.proveedores?.tipos?.length ? cfg.app.proveedores.tipos : ['Proveedores'];
+      let tipo = tipos[0];
+      const cont = h('div', {});
+      async function pintar() {
+        const todos = await db.todos('proveedores');
+        const vis = todos.filter((x) => (x.tipo || tipos[0]) === tipo).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+        cont.replaceChildren(
+          tipos.length > 1 ? h('div', { class: 'chips' }, tipos.map((t) => h('button', { type: 'button', class: 'chip' + (t === tipo ? ' activo' : ''), onclick: () => { tipo = t; pintar(); } }, t))) : null,
+          h('div', { class: 'vista-cab' }, h('h2', {}, tipo), btnC('+ Agregar', () => editar(null))),
+          h('div', { class: 'lista' }, vis.length ? vis.map((x) => fila(x.nombre, [x.telefono, x.notas].filter(Boolean).join(' · '), btnC('Editar', () => editar(x)))) : [h('p', { class: 'vacio' }, 'Todavía no hay registros. Toca “Agregar”.')]));
+      }
+      function editar(x) {
+        const f = formulario([{ id: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true }, { id: 'telefono', etiqueta: 'Teléfono o WhatsApp', tipo: 'texto' }, { id: 'notas', etiqueta: 'Notas', tipo: 'area' }], x || {});
+        abrirModal({ titulo: x ? 'Editar' : 'Agregar a ' + tipo, cuerpo: f.el, acciones: [
+          x ? { texto: 'Eliminar', clase: 'peligro', onClick: async () => { if (!(await confirmar(`¿Eliminar a ${x.nombre}?`, { si: 'Eliminar', peligro: true }))) return false; await db.borrar('proveedores', x.id); toast('Eliminado'); pintar(); } } : { texto: 'Cancelar' },
+          { texto: 'Guardar', clase: 'primario', onClick: async () => { const err = f.validar(); if (err) { toast(err, 'error'); return false; } await db.guardar('proveedores', { ...(x || { id: nuevoId(), tipo }), ...f.leer() }); toast('Guardado', 'ok'); pintar(); } }] });
+      }
+      await pintar();
+      return [cont];
+    }
+
+    // ---------- Índice y páginas ----------
+    const PAGINAS = {
+      proveedores: { titulo: 'Proveedores', icono: '🚚', hacer: paginaProveedores },
+      pagos: { titulo: 'Formas de pago', icono: '💳', hacer: paginaFormasPago },
+      empleados: { titulo: 'Empleados', icono: '🔐', hacer: async () => [secPersonal] },
+      general: { titulo: 'General', icono: '🏪', hacer: async () => [secNegocio, secApariencia, ...(await paginaDescuentos())] },
+      respaldo: { titulo: 'Respaldo', icono: '💾', hacer: async () => [secRespaldo, secCSV] },
+      datos: { titulo: 'Datos de prueba y aplicación', icono: '🧪', hacer: async () => [secCatalogoInicial, secEjemplos, secApp] },
+    };
+    const sub = ctx.sub;
+    if (sub && PAGINAS[sub]) {
+      const pg = PAGINAS[sub];
+      const contenido = await pg.hacer();
+      root.replaceChildren(h('div', { class: 'vista' },
+        h('div', { class: 'vista-cab' }, h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Volver a Configuración', onclick: () => { location.hash = 'ajustes'; } }, icono('atras')), h('h1', { class: 'crece' }, pg.titulo)),
+        ...contenido));
+      return;
+    }
+    const fila2 = (icono_, titulo, ir, sub_) => h('button', { class: 'fila-lista', type: 'button', onclick: ir }, h('span', { class: 'ico-fila', 'aria-hidden': 'true' }, icono_), h('div', { class: 'crece' }, h('strong', {}, titulo), sub_ ? h('div', { class: 'sub' }, sub_) : null), h('span', { class: 'flecha' }, '›'));
+    root.replaceChildren(h('div', { class: 'vista' },
+      h('div', { class: 'vista-cab' }, h('h1', {}, 'Configuración')),
+      h('div', { class: 'lista' },
+        fila2('📦', 'Catálogo', () => { location.hash = 'catalogo'; }, 'Categorías y artículos'),
+        ...Object.entries(PAGINAS).map(([k, pg]) => fila2(pg.icono, pg.titulo, () => { location.hash = 'ajustes/' + k; })))));
   },
 };

@@ -28,15 +28,18 @@ La primera vez que abras la app **hazlo con internet**, para que se guarde. Desd
 
 ## 4. Primeros pasos dentro de la app
 
-1. **Ajustes → Datos del negocio**: pon el nombre, teléfono y mensaje del ticket.
-2. **Ajustes → Cargar datos de ejemplo** (opcional): para practicar. Luego los borras desde Catálogo.
+El menú ☰ (arriba a la izquierda) lleva a Venta, Catálogo, Inventario, Clientes, Reportes y Configuración. En **Catálogo** arrastra el asa ⠿ para ordenar las categorías, y usa los iconos para ver sus artículos, editar, copiar o retirar.
+
+
+1. **Configuración → General**: pon el nombre, teléfono y mensaje del ticket.
+2. **Configuración → Datos de prueba y aplicación → Cargar datos de ejemplo** (opcional): para practicar. Luego los borras desde Catálogo.
 3. **Catálogo → Nuevo producto**: nombre, precio, y si quieres control de existencias márcalo.
 4. **Venta**: toca productos, **Cobrar**, elige cómo pagó el cliente.
 5. **Reportes**: ventas del día, por forma de pago y lo más vendido.
 
 ## 5. Personal y PIN (opcional)
 
-1. **Ajustes → Personal y PIN → Crear mi PIN de dueño**. Escribe tu nombre y un PIN de 4 números.
+1. **Configuración → Empleados → Crear mi PIN de dueño**. Escribe tu nombre y un PIN de 4 números.
 2. **Anota el código de recuperación** que aparece (una sola vez). Es lo único que sirve si olvidas tu PIN.
 3. Agrega a tu personal con **+ Agregar persona** (puesto: Vendedor o Dueño). Cada quien necesita un PIN distinto.
 4. Desde ese momento la app pide PIN al abrir, y tras 10 minutos sin usarla. El botón con tu nombre (arriba a la derecha) bloquea al instante.
@@ -48,17 +51,17 @@ El PIN es un candado de **este equipo**: evita que cualquiera venda o vea report
 
 Tus datos están **solo en el equipo donde vendes**. Si se pierde el equipo o se borra el navegador, se pierden.
 
-1. **Ajustes → Exportar respaldo**. Se descarga un archivo `interactia-respaldo-FECHA.json`.
+1. **Configuración → Respaldo → Exportar respaldo**. Se descarga un archivo `interactia-respaldo-FECHA.json`.
 2. Súbelo a tu Google Drive, carpeta **Interactia POS / 03_Respaldos_de_datos**.
 3. Hazlo al cerrar el día. La app te avisa si pasan 7 días.
 
-Para recuperar: **Ajustes → Restaurar respaldo** y elige el archivo.
+Para recuperar: **Configuración → Respaldo → Restaurar respaldo** y elige el archivo.
 
 ## 7. Si algo no funciona
 
 | Pasa esto | Haz esto |
 |---|---|
 | "No pude leer la configuración" | Se te pasó una coma o comilla en `config/`. Deshaz el último cambio. |
-| Cambié la configuración y no se ve | Ajustes → Actualizar la aplicación |
+| Cambié la configuración y no se ve | Configuración → Datos de prueba y aplicación → Actualizar la aplicación |
 | Quiero empezar de cero | Exporta respaldo primero. Luego, en el navegador, borra los datos del sitio. |
 | La impresión sale muy grande | En el cuadro de imprimir elige tu impresora de tickets y papel de 80 mm (o 58 mm) |

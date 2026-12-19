@@ -30,26 +30,31 @@ async function iniciar() {
   let menu = menuTodo;
   let usuario = null;
   const contenido = h('main', { id: 'contenido' });
-  const nav = h('nav', { class: 'menu', 'aria-label': 'Secciones' });
+  const nav = h('nav', { class: 'menu', 'aria-label': 'Secciones', hidden: true });
+  const btnMenu = h('button', { class: 'btn-menu', type: 'button', 'aria-label': 'Menú principal', 'aria-expanded': 'false', onclick: (e) => { e.stopPropagation(); cerrarMenu(nav.hidden); } }, '☰');
+  function cerrarMenu(abrir = false) { nav.hidden = !abrir; btnMenu.setAttribute('aria-expanded', String(abrir)); }
+  addEventListener('click', () => cerrarMenu(false));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarMenu(false); });
   const aviso = h('div', { class: 'aviso-top', hidden: true });
   const estadoRed = h('span', { class: 'red' });
   const btnTema = h('button', { class: 'btn-cab', type: 'button', 'aria-label': 'Cambiar entre modo claro y oscuro', onclick: () => {
     const oscuro = document.documentElement.dataset.tema === 'oscuro';
     tema.cambiar(oscuro ? 'claro' : 'oscuro'); pintarTema();
   } });
-  const btnUsuario = h('button', { class: 'btn-cab', type: 'button', hidden: true, onclick: () => bloquear() });
-  const pintarTema = () => { btnTema.textContent = document.documentElement.dataset.tema === 'oscuro' ? '☀️ Claro' : '🌙 Oscuro'; };
+  const btnUsuario = h('button', { class: 'btn-cab usuario', type: 'button', hidden: true, onclick: () => bloquear() });
+  const pintarTema = () => { const o = document.documentElement.dataset.tema === 'oscuro'; btnTema.replaceChildren(o ? '☀️' : '🌙', h('span', { class: 'txt' }, o ? ' Claro' : ' Oscuro')); };
   pintarTema();
   app.replaceChildren(h('div', { class: 'marco' },
-    h('header', { class: 'cab' }, h('strong', { class: 'marca' }, cfg.app.negocio.nombre), h('div', { class: 'cab-der' }, estadoRed, btnTema, btnUsuario)),
-    aviso, nav, contenido));
+    h('header', { class: 'cab' }, btnMenu, h('strong', { class: 'marca' }, cfg.app.negocio.logo ? h('img', { src: cfg.app.negocio.logo, alt: cfg.app.negocio.nombre }) : cfg.app.negocio.nombre), h('div', { class: 'cab-der' }, estadoRed, btnTema, btnUsuario), nav),
+    aviso, contenido));
 
   const ctx = { cfg, get usuario() { return usuario; }, recargar: () => mostrar(actual) };
   let actual = null;
 
   function pintarRed() {
     const on = navigator.onLine;
-    estadoRed.textContent = on ? '● En línea' : '● Sin internet (todo sigue funcionando)';
+    estadoRed.replaceChildren('●', h('span', { class: on ? 'txt' : '' }, on ? ' En línea' : ' Sin internet'));
+    estadoRed.title = on ? 'En línea' : 'Sin internet: todo sigue funcionando';
     estadoRed.className = 'red ' + (on ? 'on' : 'off');
   }
   addEventListener('online', pintarRed); addEventListener('offline', pintarRed); pintarRed();
@@ -61,12 +66,14 @@ async function iniciar() {
     if (!hayDatos || (dias !== null && dias < cada)) { aviso.hidden = true; return; }
     aviso.hidden = false;
     aviso.replaceChildren('💾 ' + (dias === null ? 'Aún no has hecho un respaldo.' : `Hace ${dias} días que no haces un respaldo.`) + ' ',
-      h('a', { href: '#ajustes' }, 'Hacerlo ahora'));
+      h('a', { href: '#ajustes/respaldo' }, 'Hacerlo ahora'));
   }
 
-  async function mostrar(id) {
-    if (!VISTAS[id] || !menu.some((m) => m.id === id)) id = menu.some((m) => m.id === cfg.ui.inicio) ? cfg.ui.inicio : menu[0].id;
-    actual = id;
+  async function mostrar(ruta) {
+    let [id, ...resto] = String(ruta || '').split('/');
+    ctx.sub = resto.join('/');
+    if (!VISTAS[id] || !menu.some((m) => m.id === id)) { ctx.sub = ''; id = menu.some((m) => m.id === cfg.ui.inicio) ? cfg.ui.inicio : menu[0].id; }
+    actual = ruta;
     nav.replaceChildren(...menu.map((m) => h('a', { href: '#' + m.id, class: m.id === id ? 'activo' : '', 'aria-current': m.id === id ? 'page' : null },
       h('span', { class: 'ico', 'aria-hidden': 'true' }, m.icono), h('span', {}, cfg.t('menu.' + m.id, m.texto)))));
     try { await VISTAS[id].render(contenido, ctx); }
@@ -113,7 +120,8 @@ async function iniciar() {
     usuario = await pedirAcceso(cfg, lista, { alRecuperar: recuperar });
     menu = menuTodo.filter((m) => puedeVer(cfg, usuario, m.id));
     btnUsuario.hidden = false;
-    btnUsuario.textContent = `👤 ${usuario.nombre} · Cambiar`;
+    btnUsuario.replaceChildren('👤', h('span', { class: 'txt' }, ' ' + usuario.nombre));
+    btnUsuario.title = 'Cambiar de usuario (bloquear)';
     armarInactividad();
     await mostrar(location.hash.slice(1));
   }

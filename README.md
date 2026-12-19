@@ -3,7 +3,7 @@
 Punto de venta (POS) para **óptica, salón de eventos, cafetería, taquería y restaurante**.
 Funciona en computadora, celular y tablet, **y sin internet** (PWA). Inspirado en el manual de Loyverse POS.
 
-**Versión 0.2** — Venta · Catálogo · Inventario · Clientes · Reportes · Respaldo · Acceso por PIN y roles · Modo claro/oscuro.
+**Versión 0.3** — Venta · Catálogo · Inventario · Clientes · Reportes · Respaldo · Acceso por PIN y roles · Modo claro/oscuro.
 
 ## Para empezar
 

@@ -14,7 +14,7 @@
     "clientes": []
   },
   "acceso": {
-    "_nota": "Se activa solo al dar de alta al primer integrante del personal en Ajustes.",
+    "_nota": "Se activa solo al dar de alta al primer integrante del personal en Configuración → Empleados.",
     "largo_pin": 4,
     "bloquear_tras_minutos": 10,
     "intentos_antes_de_esperar": 5,

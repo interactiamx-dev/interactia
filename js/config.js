@@ -1,5 +1,5 @@
 // Carga los archivos de la carpeta /config y los combina con los datos del negocio
-// que se editan dentro de la app (Ajustes → Datos del negocio).
+// que se editan dentro de la app (Configuración → General).
 import { ajuste } from './db.js';
 
 async function leer(ruta) {
@@ -12,6 +12,11 @@ export async function cargarConfig() {
   const [app, ui, flujos] = await Promise.all([leer('config/app.json'), leer('config/ui.json'), leer('config/flujos.json')]);
   const propios = await ajuste('negocio', {});
   app.negocio = { ...app.negocio, ...propios };
+  // Formas de pago y descuentos que se editan dentro de la app reemplazan a los del archivo
+  const fp = await ajuste('formas_pago', null);
+  app.formas_pago_todas = fp || app.metodos_pago.map((m) => ({ ...m, activo: true }));
+  app.metodos_pago = app.formas_pago_todas.filter((m) => m.activo !== false);
+  app.descuentos = (await ajuste('descuentos', null)) || app.descuentos;
   const cfg = { app, ui, flujos };
   cfg.t = (clave, defecto) => ui.textos?.[clave] ?? defecto ?? clave;
   return cfg;
