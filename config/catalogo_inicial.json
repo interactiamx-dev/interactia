@@ -141,7 +141,50 @@
       "precio": 850,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "variantes": {
+        "colores": [
+          "Gris",
+          "Negro",
+          "Café",
+          "Azul",
+          "Verde",
+          "Rojo",
+          "Rosa",
+          "Amarillo"
+        ],
+        "tonos": [
+          "Tono 1",
+          "Tono 2",
+          "Tono 3"
+        ],
+        "fotos": {
+          "Gris|Tono 1": "muestras/entintado-gris-1.jpg",
+          "Gris|Tono 2": "muestras/entintado-gris-2.jpg",
+          "Gris|Tono 3": "muestras/entintado-gris-3.jpg",
+          "Negro|Tono 1": "muestras/entintado-negro-1.jpg",
+          "Negro|Tono 2": "muestras/entintado-negro-2.jpg",
+          "Negro|Tono 3": "muestras/entintado-negro-3.jpg",
+          "Café|Tono 1": "muestras/entintado-cafe-1.jpg",
+          "Café|Tono 2": "muestras/entintado-cafe-2.jpg",
+          "Café|Tono 3": "muestras/entintado-cafe-3.jpg",
+          "Azul|Tono 1": "muestras/entintado-azul-1.jpg",
+          "Azul|Tono 2": "muestras/entintado-azul-2.jpg",
+          "Azul|Tono 3": "muestras/entintado-azul-3.jpg",
+          "Verde|Tono 1": "muestras/entintado-verde-1.jpg",
+          "Verde|Tono 2": "muestras/entintado-verde-2.jpg",
+          "Verde|Tono 3": "muestras/entintado-verde-3.jpg",
+          "Rojo|Tono 1": "muestras/entintado-rojo-1.jpg",
+          "Rojo|Tono 2": "muestras/entintado-rojo-2.jpg",
+          "Rojo|Tono 3": "muestras/entintado-rojo-3.jpg",
+          "Rosa|Tono 1": "muestras/entintado-rosa-1.jpg",
+          "Rosa|Tono 2": "muestras/entintado-rosa-2.jpg",
+          "Rosa|Tono 3": "muestras/entintado-rosa-3.jpg",
+          "Amarillo|Tono 1": "muestras/entintado-amarillo-1.jpg",
+          "Amarillo|Tono 2": "muestras/entintado-amarillo-2.jpg",
+          "Amarillo|Tono 3": "muestras/entintado-amarillo-3.jpg"
+        }
+      }
     },
     {
       "nombre": "Tratamiento: Polarizado",

@@ -35,6 +35,9 @@ async function iniciar() {
   function cerrarMenu(abrir = false) { nav.hidden = !abrir; btnMenu.setAttribute('aria-expanded', String(abrir)); }
   addEventListener('click', () => cerrarMenu(false));
   addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarMenu(false); });
+  const franja = h('div', { class: 'franja' });
+  const pintarFranja = () => { franja.textContent = [cfg.app.negocio.nombre, usuario ? (cfg.ui.roles?.[usuario.rol]?.nombre || usuario.rol) : null].filter(Boolean).join(' · '); };
+  pintarFranja();
   const aviso = h('div', { class: 'aviso-top', hidden: true });
   const estadoRed = h('span', { class: 'red' });
   const btnTema = h('button', { class: 'btn-cab', type: 'button', 'aria-label': 'Cambiar entre modo claro y oscuro', onclick: () => {
@@ -46,7 +49,7 @@ async function iniciar() {
   pintarTema();
   app.replaceChildren(h('div', { class: 'marco' },
     h('header', { class: 'cab' }, btnMenu, h('strong', { class: 'marca' }, cfg.app.negocio.logo ? h('img', { src: cfg.app.negocio.logo, alt: cfg.app.negocio.nombre }) : cfg.app.negocio.nombre), h('div', { class: 'cab-der' }, estadoRed, btnTema, btnUsuario), nav),
-    aviso, contenido));
+    franja, aviso, contenido));
 
   const ctx = { cfg, get usuario() { return usuario; }, recargar: () => mostrar(actual) };
   let actual = null;
@@ -132,6 +135,7 @@ async function iniciar() {
     usuario = await pedirAcceso(cfg, lista, { alRecuperar: recuperar });
     menu = menuTodo.filter((m) => puedeVer(cfg, usuario, m.id));
     btnUsuario.hidden = false;
+    pintarFranja();
     btnUsuario.replaceChildren('👤', h('span', { class: 'txt' }, ' ' + usuario.nombre));
     btnUsuario.title = 'Cambiar de usuario (bloquear)';
     armarInactividad();
