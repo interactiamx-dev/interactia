@@ -24,119 +24,148 @@
   ],
   "productos": [
     {
-      "nombre": "Mica: Monofocal",
+      "nombre": "Monofocal",
       "categoria": "Micas",
       "precio": 550,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Tipo de mica",
+      "orden": 0
     },
     {
-      "nombre": "Mica: Bifocal",
+      "nombre": "Bifocal",
       "categoria": "Micas",
       "precio": 899,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Tipo de mica",
+      "orden": 1
     },
     {
-      "nombre": "Mica: Bifocal Esp.",
+      "nombre": "Bifocal Esp.",
       "categoria": "Micas",
       "precio": 1125,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Tipo de mica",
+      "orden": 2
     },
     {
-      "nombre": "Mica: Progresivo",
+      "nombre": "Progresivo",
       "categoria": "Micas",
       "precio": 1470,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Tipo de mica",
+      "orden": 3
     },
     {
-      "nombre": "Mica: Progresivo Esp.",
+      "nombre": "Progresivo Esp.",
       "categoria": "Micas",
       "precio": 1850,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Tipo de mica",
+      "orden": 4
     },
     {
-      "nombre": "Mica: Graduación",
+      "nombre": "Graduación",
       "categoria": "Micas",
       "precio": 0,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Tipo de mica",
+      "orden": 5,
+      "precioAbierto": true
     },
     {
-      "nombre": "Material: CR-W",
+      "nombre": "CR-W",
       "categoria": "Micas",
       "precio": 0,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Material",
+      "orden": 6
     },
     {
-      "nombre": "Material: High Index",
+      "nombre": "High Index",
       "categoria": "Micas",
       "precio": 400,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Material",
+      "orden": 7
     },
     {
-      "nombre": "Material: Super HI",
+      "nombre": "Super HI",
       "categoria": "Micas",
       "precio": 1090,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Material",
+      "orden": 8
     },
     {
-      "nombre": "Material: Policarbonato",
+      "nombre": "Policarbonato",
       "categoria": "Micas",
       "precio": 700,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Material",
+      "orden": 9
     },
     {
-      "nombre": "Material: Poli-Especial",
+      "nombre": "Poli-Especial",
       "categoria": "Micas",
       "precio": 1650,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Material",
+      "orden": 10
     },
     {
-      "nombre": "Tratamiento: Antirreflejante",
+      "nombre": "Antirreflejante",
       "categoria": "Micas",
       "precio": 290,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Tratamientos",
+      "orden": 11
     },
     {
-      "nombre": "Tratamiento: Filtro azul",
+      "nombre": "Filtro azul",
       "categoria": "Micas",
       "precio": 575,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Tratamientos",
+      "orden": 12
     },
     {
-      "nombre": "Tratamiento: Fotocromático",
+      "nombre": "Fotocromático",
       "categoria": "Micas",
       "precio": 675,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Tratamientos",
+      "orden": 13
     },
     {
-      "nombre": "Tratamiento: Entintado",
+      "nombre": "Entintado",
       "categoria": "Micas",
       "precio": 850,
       "seguir": false,
@@ -184,55 +213,69 @@
           "Amarillo|Tono 2": "muestras/entintado-amarillo-2.jpg",
           "Amarillo|Tono 3": "muestras/entintado-amarillo-3.jpg"
         }
-      }
+      },
+      "grupo": "Tratamientos",
+      "orden": 14
     },
     {
-      "nombre": "Tratamiento: Polarizado",
+      "nombre": "Polarizado",
       "categoria": "Micas",
       "precio": 1800,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Tratamientos",
+      "orden": 15
     },
     {
-      "nombre": "Alto índice: Más de 2 dioptrías",
+      "nombre": "Más de 2 dioptrías",
       "categoria": "Micas",
       "precio": 350,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Alto índice",
+      "orden": 16
     },
     {
-      "nombre": "Alto índice: Más de 4 dioptrías",
+      "nombre": "Más de 4 dioptrías",
       "categoria": "Micas",
       "precio": 650,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Alto índice",
+      "orden": 17
     },
     {
-      "nombre": "Alto índice: Más de 6 dioptrías",
+      "nombre": "Más de 6 dioptrías",
       "categoria": "Micas",
       "precio": 950,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Alto índice",
+      "orden": 18
     },
     {
-      "nombre": "Alto índice: Más de 8 dioptrías",
+      "nombre": "Más de 8 dioptrías",
       "categoria": "Micas",
       "precio": 1200,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Alto índice",
+      "orden": 19
     },
     {
-      "nombre": "Alto índice: Más de 10 dioptrías",
+      "nombre": "Más de 10 dioptrías",
       "categoria": "Micas",
       "precio": 1300,
       "seguir": false,
       "impuesto": true,
-      "activo": true
+      "activo": true,
+      "grupo": "Alto índice",
+      "orden": 20
     }
   ],
   "_formato_producto": {
@@ -247,6 +290,8 @@
     "minimo": 1,
     "vendidoPor": "pieza",
     "impuesto": true,
-    "activo": true
+    "activo": true,
+    "grupo": "Tipo de mica",
+    "orden": 0
   }
 }

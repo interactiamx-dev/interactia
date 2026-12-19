@@ -88,8 +88,8 @@ export default {
     }
 
     async function agregar(p) {
-      let cantidad = 1, precio = p.precio, sufijo = '';
-      if (p.variantes) { const x = await elegirVariante(p); if (!x) return; sufijo = ' · ' + x; }
+      let cantidad = 1, precio = p.precio, sufijo = p.grupo ? ` (${p.grupo})` : '';
+      if (p.variantes) { const x = await elegirVariante(p); if (!x) return; sufijo += ' · ' + x; }
       if (p.precioAbierto) {
         const v = await pedirValor({ titulo: p.nombre, etiqueta: 'Precio ($)', texto: 'Agregar' });
         if (v == null) return;

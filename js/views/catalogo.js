@@ -96,16 +96,25 @@ export default {
     }
 
     // ---------- Artículos (de una categoría o resultado de búsqueda) ----------
-    function filaProducto(p) {
+    const textoPrecio = (p) => (p.precioAbierto ? 'Precio manual' : p.precio > 0 ? money(p.precio) + (p.vendidoPor === 'peso' ? '/kg' : '') : 'Incluido · $0');
+    function filaProducto(p, conCat = true) {
       const cat = categorias.find((c) => c.id === p.categoriaId);
+      const extra = [conCat && cat?.nombre, p.sku && 'REF ' + p.sku, p.seguirInventario && num(p.existencia) + ' en stock', p.activo === false && 'Oculto'].filter(Boolean).join(' · ');
       return h('div', { class: 'fila-lista' + (p.activo === false ? ' inactivo' : '') },
         h('button', { class: 'fila-btn', type: 'button', onclick: () => editar(p) },
-          h('div', { class: 'crece' }, h('strong', {}, p.nombre), h('div', { class: 'sub' }, [cat?.nombre, p.sku && 'REF ' + p.sku, p.seguirInventario && num(p.existencia) + ' en stock', p.activo === false && 'Oculto'].filter(Boolean).join(' · ') || 'Sin categoría'))),
-        h('strong', {}, p.precioAbierto ? 'Abierto' : money(p.precio) + (p.vendidoPor === 'peso' ? '/kg' : '')),
+          h('div', { class: 'crece' }, h('strong', {}, p.nombre), h('div', { class: 'sub' }, [textoPrecio(p), extra].filter(Boolean).join(' · ')))),
         accion('copiar', `Copiar ${p.nombre}`, async () => { await db.guardar('productos', { ...p, id: uid(), nombre: p.nombre + ' (copia)', sku: '', codigo: '', creado: new Date().toISOString() }); toast('Artículo copiado', 'ok'); await cargar(); }));
     }
-    function pintarArticulos(lista, vacio) {
-      return h('div', { class: 'lista' }, lista.length ? lista.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(filaProducto) : [h('p', { class: 'vacio' }, vacio)]);
+    const porOrden = (a, b) => (a.orden ?? 1e9) - (b.orden ?? 1e9) || a.nombre.localeCompare(b.nombre, 'es');
+    function pintarArticulos(lista, vacio, agrupar = false) {
+      if (!lista.length) return h('div', { class: 'lista' }, h('p', { class: 'vacio' }, vacio));
+      if (!agrupar) return h('div', { class: 'lista' }, [...lista].sort(porOrden).map((p) => filaProducto(p)));
+      const grupos = new Map();
+      for (const p of [...lista].sort(porOrden)) { const g = p.grupo || ''; if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(p); }
+      const sin = grupos.get('') || []; grupos.delete('');
+      return h('div', {},
+        sin.length ? h('div', {}, h('h3', { class: 'grupo-tit' }, 'Artículos y variantes'), h('div', { class: 'lista' }, sin.map((p) => filaProducto(p, false)))) : null,
+        ...[...grupos].map(([g, ps]) => h('div', {}, h('h3', { class: 'grupo-tit' }, g), h('div', { class: 'lista' }, ps.map((p) => filaProducto(p, false))))));
     }
 
     function pintar() {
@@ -118,7 +127,7 @@ export default {
         cuerpo.replaceChildren(
           h('div', { class: 'vista-cab' }, h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Volver a categorías', onclick: () => ir('catalogo') }, icono('atras')),
             h('h2', { class: 'crece' }, cat?.nombre || 'Sin categoría'), h('button', { class: 'btn primario', type: 'button', onclick: () => editar(null, abierta === '_sin' ? '' : abierta) }, icono('mas', 18), ' Agregar')),
-          pintarArticulos(lista, 'Esta categoría aún no tiene artículos. Toca “Agregar”.'));
+          pintarArticulos(lista, 'Esta categoría aún no tiene artículos. Toca “Agregar”.', true));
       } else cuerpo.replaceChildren(...pintarCategorias());
     }
 
@@ -128,6 +137,7 @@ export default {
       const campos = [
         { id: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true },
         { id: 'categoriaId', etiqueta: 'Categoría', tipo: 'lista', opciones: categorias.map((c) => [c.id, c.nombre]) },
+        { id: 'grupo', etiqueta: 'Grupo (ej. Tipo de mica, Material) — opcional', tipo: 'texto' },
         { id: 'precio', etiqueta: 'Precio de venta ($)', tipo: 'dinero' },
         { id: 'precioAbierto', etiqueta: 'Preguntar el precio al vender (precio abierto)', tipo: 'si_no' },
         { id: 'costo', etiqueta: 'Costo ($) — sirve para calcular utilidad', tipo: 'dinero' },

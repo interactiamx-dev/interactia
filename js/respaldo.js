@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { descargar, sello, aCSV, uid } from './util.js';
 
-export const VERSION_APP = '0.6.0';
+export const VERSION_APP = '0.7.0';
 
 export async function armarRespaldo() {
   const datos = {};
@@ -72,13 +72,15 @@ async function cargarArchivo(ruta, { omitirExistentes }) {
     const id = uid(); ids[c.nombre] = id; cuenta.categorias++;
     await db.guardar('categorias', { id, nombre: c.nombre, color: c.color || '#007D90' });
   }
+  // Versiones anteriores cargaban las micas como "Mica: Monofocal"; se reemplazan por la versión con grupos.
+  if (omitirExistentes) for (const x of prodsActuales.filter((x) => /^(Mica|Material|Tratamiento|Alto índice): /.test(x.nombre))) { await db.borrar('productos', x.id); prodsActuales.splice(prodsActuales.indexOf(x), 1); }
   for (const p of ej.productos || []) {
     if (omitirExistentes && prodsActuales.some((x) => norm(x.nombre) === norm(p.nombre))) continue;
     cuenta.productos++;
     await db.guardar('productos', {
       id: uid(), nombre: p.nombre, categoriaId: ids[p.categoria] || null, precio: Math.round((p.precio || 0) * 100), costo: Math.round((p.costo || 0) * 100),
       vendidoPor: p.vendidoPor || 'pieza', precioAbierto: !!p.precioAbierto, impuesto: p.impuesto !== false, sku: p.sku || '', codigo: p.codigo || '',
-      seguirInventario: !!p.seguir, existencia: p.existencia || 0, minimo: p.minimo || 0, activo: p.activo !== false, extra: p.extra || {}, variantes: p.variantes || null, creado: ahora,
+      seguirInventario: !!p.seguir, existencia: p.existencia || 0, minimo: p.minimo || 0, activo: p.activo !== false, extra: p.extra || {}, variantes: p.variantes || null, grupo: p.grupo || '', orden: p.orden ?? null, creado: ahora,
     });
   }
   for (const c of ej.clientes || []) { cuenta.clientes++; await db.guardar('clientes', { id: uid(), ...c, extra: c.extra || {}, creado: ahora }); }
