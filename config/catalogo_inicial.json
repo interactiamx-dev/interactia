@@ -1,5 +1,5 @@
 {
-  "_ayuda": "Tu catálogo de arranque. Agrega aquí categorías y artículos (precios en pesos) y luego pulsa Configuración → Datos de prueba y aplicación → Cargar catálogo inicial. No duplica lo que ya exista. Guía: docs/PERSONALIZAR.md",
+  "_ayuda": "Tu catálogo de arranque. Agrega aquí categorías y artículos (precios en pesos) y luego pulsa Configuración → Opciones de la demo → Cargar catálogo inicial. No duplica lo que ya exista. Guía: docs/PERSONALIZAR.md",
   "categorias": [
     {
       "nombre": "Armazones",

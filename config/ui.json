@@ -10,32 +10,35 @@
     {
       "id": "venta",
       "icono": "🧾",
-      "texto": "Venta",
+      "texto": "Ventas",
       "activo": true
     },
     {
-      "id": "catalogo",
-      "icono": "📦",
-      "texto": "Catálogo",
+      "id": "reportes",
+      "icono": "📈",
+      "texto": "Recibos",
       "activo": true
     },
     {
       "id": "inventario",
       "icono": "📊",
       "texto": "Inventario",
-      "activo": true
+      "activo": true,
+      "oculto": true
     },
     {
       "id": "clientes",
       "icono": "👥",
       "texto": "Clientes",
-      "activo": true
+      "activo": true,
+      "oculto": true
     },
     {
-      "id": "reportes",
-      "icono": "📈",
-      "texto": "Reportes",
-      "activo": true
+      "id": "catalogo",
+      "icono": "📦",
+      "texto": "Catálogo",
+      "activo": true,
+      "oculto": true
     },
     {
       "id": "ajustes",
@@ -68,5 +71,6 @@
         "reportes"
       ]
     }
-  }
+  },
+  "menu_cambiar_perfil": "Cambiar perfil de prueba"
 }

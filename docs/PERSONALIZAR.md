@@ -7,7 +7,7 @@ Se editan directamente en GitHub (botón del lápiz ✏️ al abrir el archivo) 
 > Una coma de más o de menos hace que la app avise *"No pude leer la configuración"*. Si pasa, deshaz el último cambio.
 > Las líneas que empiezan con `_` son notas para ti; no hacen nada.
 
-Después de cambiar un archivo: abre la app con internet, y si no ves el cambio ve a **Configuración → Datos de prueba y aplicación → Actualizar la aplicación**.
+Después de cambiar un archivo: abre la app con internet, y si no ves el cambio ve a **Configuración → Opciones de la demo → Actualizar la aplicación**.
 
 ## `config/ui.json` — cómo se ve
 
@@ -54,7 +54,7 @@ Tipos disponibles: `texto`, `numero`, `area` (texto largo), `si_no`, `fecha`, y 
 
 ## `config/catalogo_inicial.json` — tu catálogo de arranque
 
-Aquí van tus categorías y artículos (precios en pesos). Luego, en la app: **Configuración → Datos de prueba y aplicación → Cargar catálogo inicial**.
+Aquí van tus categorías y artículos (precios en pesos). Luego, en la app: **Configuración → Opciones de la demo → Cargar catálogo inicial**.
 No duplica lo que ya exista, así que se puede volver a pulsar cada vez que se agreguen artículos al archivo.
 Un artículo se escribe así (el campo `_formato_producto` del archivo muestra todos los datos posibles):
 
@@ -68,4 +68,4 @@ Todo lo cargado se puede editar después en **Catálogo**.
 
 ## `config/ejemplos.json`
 
-Productos y clientes de prueba que se cargan desde Configuración → Datos de prueba y aplicación. Los precios van en pesos.
+Productos y clientes de prueba que se cargan desde Configuración → Opciones de la demo. Los precios van en pesos.

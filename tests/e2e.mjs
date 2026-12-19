@@ -14,7 +14,12 @@ const errores = [];
 page.on('pageerror', (e) => errores.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
 const paso = (t) => console.log('✓', t);
-const ir = async (sec) => { await page.click('.btn-menu'); await page.click(`.menu a[href="#${sec}"]`); };
+const ir = async (sec) => {
+  await page.click('.btn-menu');
+  
+  if (sec === 'catalogo' || sec === 'inventario' || sec === 'clientes') { await page.click('.menu a[href="#ajustes"]'); await page.click(`.fila-lista:has-text("${{ catalogo: "Catálogo", inventario: "Inventario", clientes: "Clientes" }[sec]}")`); return; }
+  await page.click(`.menu a[href="#${sec}"]`);
+};
 const cat = (n) => page.click(`.cat-fila:has-text("${n}")`);
 const aj = async (sub) => { await ir('ajustes'); await page.evaluate((x) => { location.hash = '#ajustes/' + x; }, sub); };
 const inicio = () => page.click('text=← Mostrador');
@@ -203,7 +208,7 @@ try {
   await movil.goto(base);
   await movil.waitForSelector('.barra-ticket');
   await movil.click('.btn-menu');
-  await movil.waitForSelector('.menu a:has-text("Reportes")');
+  await movil.waitForSelector('.menu a:has-text("Recibos")');
   await movil.screenshot({ path: '/tmp/claude-0/s/206654790104/scratchpad/movil-menu.png' });
   await movil.keyboard.press('Escape');
   await movil.screenshot({ path: '/tmp/claude-0/s/206654790104/scratchpad/movil.png' });

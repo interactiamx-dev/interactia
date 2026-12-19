@@ -32,7 +32,7 @@ El menú ☰ (arriba a la izquierda) lleva a Venta, Catálogo, Inventario, Clien
 
 
 1. **Configuración → General**: pon el nombre, teléfono y mensaje del ticket.
-2. **Configuración → Datos de prueba y aplicación → Cargar datos de ejemplo** (opcional): para practicar. Luego los borras desde Catálogo.
+2. **Configuración → Opciones de la demo → Cargar datos de ejemplo** (opcional): para practicar. Luego los borras desde Catálogo.
 3. **Catálogo → Nuevo producto**: nombre, precio, y si quieres control de existencias márcalo.
 4. **Venta**: toca productos, **Cobrar**, elige cómo pagó el cliente.
 5. **Reportes**: ventas del día, por forma de pago y lo más vendido.
@@ -62,6 +62,6 @@ Para recuperar: **Configuración → Respaldo → Restaurar respaldo** y elige e
 | Pasa esto | Haz esto |
 |---|---|
 | "No pude leer la configuración" | Se te pasó una coma o comilla en `config/`. Deshaz el último cambio. |
-| Cambié la configuración y no se ve | Configuración → Datos de prueba y aplicación → Actualizar la aplicación |
+| Cambié la configuración y no se ve | Configuración → Opciones de la demo → Actualizar la aplicación |
 | Quiero empezar de cero | Exporta respaldo primero. Luego, en el navegador, borra los datos del sitio. |
 | La impresión sale muy grande | En el cuadro de imprimir elige tu impresora de tickets y papel de 80 mm (o 58 mm) |
