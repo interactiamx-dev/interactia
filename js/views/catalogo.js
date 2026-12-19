@@ -9,12 +9,13 @@ export default {
   async render(root, ctx) {
     const { cfg } = ctx;
     const abierta = ctx.sub || ''; // '' = lista de categorías; si no, el id de la categoría abierta
-    let productos = [], categorias = [], q = '';
+    let productos = [], categorias = [], q = '', vendidos = new Set(), ejeSel = 0, valorSel = '';
     const cuerpo = h('div', { class: 'vista-cuerpo' });
 
     async function cargar() {
-      const [p, c] = await Promise.all([db.todos('productos'), db.todos('categorias')]);
+      const [p, c, v] = await Promise.all([db.todos('productos'), db.todos('categorias'), db.todos('ventas')]);
       productos = p; categorias = ordenarCategorias(c);
+      vendidos = new Set(v.flatMap((x) => (x.lineas || []).map((l) => l.productoId)));
       pintar();
     }
     const contar = (id) => productos.filter((p) => (id === '_sin' ? !p.categoriaId : p.categoriaId === id)).length;
@@ -31,7 +32,7 @@ export default {
         accion('editar', `Editar ${c.nombre}`, () => formCat(c)),
         accion('copiar', `Copiar ${c.nombre}`, () => copiarCat(c)),
         accion('borrar', `Retirar ${c.nombre}`, () => retirarCat(c)))));
-      hacerArrastrable(lista);
+      hacerArrastrable(lista, () => categorias, 'categorias', () => { categorias = ordenarCategorias(categorias); });
       return [
         h('div', { class: 'vista-cab' }, h('h2', {}, 'Categorías'), h('button', { class: 'btn', type: 'button', onclick: () => formCat(null) }, icono('mas', 18), ' Agregar')),
         categorias.length ? lista : h('p', { class: 'vacio' }, 'Aún no hay categorías. Toca “Agregar”, o carga tu catálogo inicial en Configuración → Opciones de la demo.'),
@@ -40,7 +41,7 @@ export default {
     }
     const accion = (ico, etiqueta, fn) => h('button', { class: 'btn-icono acc', type: 'button', title: etiqueta, 'aria-label': etiqueta, onclick: fn }, icono(ico));
 
-    function hacerArrastrable(lista) {
+    function hacerArrastrable(lista, obtener, tabla, alTerminar) {
       let arr = null;
       lista.addEventListener('pointerdown', (e) => {
         const asa = e.target.closest('.asa'); if (!asa) return;
@@ -56,8 +57,8 @@ export default {
         if (!arr) return;
         arr.classList.remove('arrastrando'); arr = null;
         const ids = [...lista.querySelectorAll('[data-id]')].map((f) => f.dataset.id);
-        for (const [i, id] of ids.entries()) { const c = categorias.find((x) => x.id === id); if (c && c.orden !== i) { c.orden = i; await db.guardar('categorias', c); } }
-        categorias = ordenarCategorias(categorias);
+        for (const [i, id] of ids.entries()) { const c = obtener().find((x) => x.id === id); if (c && c.orden !== i) { c.orden = i; await db.guardar(tabla, c); } }
+        alTerminar?.();
         toast('Orden guardado', 'ok');
       };
       lista.addEventListener('pointerup', soltar); lista.addEventListener('pointercancel', soltar);
@@ -69,13 +70,17 @@ export default {
       const sel = h('div', { class: 'colores' });
       const pintarColores = () => sel.replaceChildren(...COLORES.map((k) => h('button', { type: 'button', class: 'color' + (k === color ? ' sel' : ''), style: { background: k }, 'aria-label': 'Color ' + k, onclick: () => { color = k; pintarColores(); } })));
       pintarColores();
+      const botones = h('textarea', { rows: 3, placeholder: 'Uno por línea. Ej.: Línea\nMarca' }, (c?.ejes || []).map((x) => x.nombre).join('\n'));
       abrirModal({
         titulo: c ? 'Editar categoría' : 'Nueva categoría',
-        cuerpo: h('div', { class: 'formulario' }, h('label', { class: 'campo' }, h('span', {}, 'Nombre'), nombre), h('div', {}, h('span', { class: 'sub' }, 'Color'), sel)),
+        cuerpo: h('div', { class: 'formulario' }, h('label', { class: 'campo' }, h('span', {}, 'Nombre'), nombre), h('div', {}, h('span', { class: 'sub' }, 'Color'), sel),
+          h('label', { class: 'campo' }, h('span', {}, 'Botones para agrupar artículos (opcional)'), botones)),
         acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
           if (!nombre.value.trim()) { toast('Escribe un nombre', 'error'); return false; }
           if (categorias.some((x) => x.id !== c?.id && norm(x.nombre) === norm(nombre.value))) { toast('Ya existe una categoría con ese nombre', 'error'); return false; }
-          await db.guardar('categorias', { ...(c || { id: uid(), orden: categorias.length }), nombre: nombre.value.trim(), color });
+          const nombres = [...new Set(botones.value.split('\n').map((t) => t.trim()).filter(Boolean))];
+          const ejes = nombres.map((n) => (c?.ejes || []).find((x) => x.nombre === n) || { nombre: n, valores: [] });
+          await db.guardar('categorias', { ...(c || { id: uid(), orden: categorias.length }), nombre: nombre.value.trim(), color, ejes });
           toast('Categoría guardada', 'ok'); await cargar();
         } }],
       });
@@ -99,22 +104,62 @@ export default {
     const textoPrecio = (p) => (p.precioAbierto ? 'Precio manual' : p.precio > 0 ? money(p.precio) + (p.vendidoPor === 'peso' ? '/kg' : '') : 'Incluido · $0');
     function filaProducto(p, conCat = true) {
       const cat = categorias.find((c) => c.id === p.categoriaId);
-      const extra = [conCat && cat?.nombre, p.sku && 'REF ' + p.sku, p.seguirInventario && num(p.existencia) + ' en stock', p.activo === false && 'Oculto'].filter(Boolean).join(' · ');
-      return h('div', { class: 'fila-lista' + (p.activo === false ? ' inactivo' : '') },
-        h('button', { class: 'fila-btn', type: 'button', onclick: () => editar(p) },
-          h('div', { class: 'crece' }, h('strong', {}, p.nombre), h('div', { class: 'sub' }, [textoPrecio(p), extra].filter(Boolean).join(' · ')))),
-        accion('copiar', `Copiar ${p.nombre}`, async () => { await db.guardar('productos', { ...p, id: uid(), nombre: p.nombre + ' (copia)', sku: '', codigo: '', creado: new Date().toISOString() }); toast('Artículo copiado', 'ok'); await cargar(); }));
+      const extra = [p.variante, conCat && cat?.nombre, p.sku && 'REF ' + p.sku, p.seguirInventario && num(p.existencia) + ' en stock', p.archivado ? 'Archivado' : p.activo === false && 'Oculto'].filter(Boolean).join(' · ');
+      const yaVendido = vendidos.has(p.id);
+      return h('div', { class: 'fila-cat fila-art' + (p.activo === false ? ' inactivo' : ''), 'data-id': p.id },
+        h('span', { class: 'asa', title: 'Arrastra para cambiar el orden' }, icono('asa')),
+        h('button', { class: 'fila-btn crece', type: 'button', onclick: () => editar(p) },
+          h('strong', {}, p.nombre), h('div', { class: 'sub' }, [textoPrecio(p), extra].filter(Boolean).join(' · '))),
+        accion(p.activo === false ? 'ocultar' : 'ver', p.activo === false ? 'Mostrar en Ventas' : 'Ocultar de Ventas', async () => { await db.guardar('productos', { ...p, activo: p.activo === false, archivado: false }); await cargar(); }),
+        accion('editar', `Editar ${p.nombre}`, () => editar(p)),
+        p.precioAbierto ? null : accion('copiar', `Copiar ${p.nombre}`, async () => { await db.guardar('productos', { ...p, id: uid(), nombre: p.nombre + ' (copia)', sku: '', codigo: '', creado: new Date().toISOString() }); toast('Artículo copiado', 'ok'); await cargar(); }),
+        yaVendido
+          ? accion('archivar', `Archivar ${p.nombre}`, async () => { await db.guardar('productos', { ...p, activo: false, archivado: true }); toast('Archivado: ya no sale en Ventas, los recibos se conservan', 'ok'); await cargar(); })
+          : accion('borrar', `Eliminar ${p.nombre}`, async () => { if (!(await confirmar(`¿Eliminar “${p.nombre}”?`, { si: 'Eliminar', peligro: true }))) return; await db.borrar('productos', p.id); toast('Artículo eliminado'); await cargar(); }));
     }
     const porOrden = (a, b) => (a.orden ?? 1e9) - (b.orden ?? 1e9) || a.nombre.localeCompare(b.nombre, 'es');
+    const listaArt = (ps, conCat) => { const l = h('div', { class: 'lista-cat' }, ps.map((p) => filaProducto(p, conCat))); hacerArrastrable(l, () => productos, 'productos'); return l; };
     function pintarArticulos(lista, vacio, agrupar = false) {
       if (!lista.length) return h('div', { class: 'lista' }, h('p', { class: 'vacio' }, vacio));
-      if (!agrupar) return h('div', { class: 'lista' }, [...lista].sort(porOrden).map((p) => filaProducto(p)));
+      if (!agrupar) return listaArt([...lista].sort(porOrden), true);
       const grupos = new Map();
       for (const p of [...lista].sort(porOrden)) { const g = p.grupo || ''; if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(p); }
       const sin = grupos.get('') || []; grupos.delete('');
       return h('div', {},
-        sin.length ? h('div', {}, h('h3', { class: 'grupo-tit' }, 'Artículos y variantes'), h('div', { class: 'lista' }, sin.map((p) => filaProducto(p, false)))) : null,
-        ...[...grupos].map(([g, ps]) => h('div', {}, h('h3', { class: 'grupo-tit' }, g), h('div', { class: 'lista' }, ps.map((p) => filaProducto(p, false))))));
+        sin.length ? h('div', {}, h('h3', { class: 'grupo-tit' }, 'Artículos y variantes'), listaArt(sin, false)) : null,
+        ...[...grupos].map(([g, ps]) => h('div', {}, h('h3', { class: 'grupo-tit' }, g), listaArt(ps, false))));
+    }
+
+    // Botones de agrupación de la categoría (ej. Línea / Marca) y su lápiz de edición
+    function barraEjes(cat) {
+      const ejes = cat?.ejes || [];
+      if (!ejes.length) return null;
+      if (ejeSel >= ejes.length) ejeSel = 0;
+      const eje = ejes[ejeSel];
+      return h('div', { class: 'ejes' },
+        h('div', { class: 'tabs-eje' }, ejes.map((x, i) => h('button', { type: 'button', class: 'tab-eje' + (i === ejeSel ? ' on' : ''), onclick: () => { ejeSel = i; valorSel = ''; pintar(); } }, x.nombre))),
+        eje.valores.length ? h('div', { class: 'chips-var' }, ['', ...eje.valores].map((v) => h('button', { type: 'button', class: 'chip-var' + (valorSel === v ? ' on' : ''), onclick: () => { valorSel = v; pintar(); } }, v || 'Todos'))) : null,
+        h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Editar ' + eje.nombre, onclick: () => formEje(cat, ejeSel) }, icono('editar')));
+    }
+    function formEje(cat, i) {
+      const eje = cat.ejes[i];
+      const nombre = h('input', { type: 'text', value: eje.nombre });
+      const valores = h('textarea', { rows: 6, placeholder: 'Uno por línea' }, eje.valores.join('\n'));
+      abrirModal({
+        titulo: 'Editar ' + eje.nombre,
+        cuerpo: h('div', { class: 'formulario' }, h('label', { class: 'campo' }, h('span', {}, 'Nombre del botón'), nombre), h('label', { class: 'campo' }, h('span', {}, `Opciones de ${eje.nombre} (una por línea)`), valores)),
+        acciones: [
+          { texto: 'Quitar botón', clase: 'peligro', onClick: async () => {
+            if (!(await confirmar(`¿Quitar el botón “${eje.nombre}”? Los artículos no se borran.`, { si: 'Quitar', peligro: true }))) return false;
+            cat.ejes.splice(i, 1); await db.guardar('categorias', cat); ejeSel = 0; valorSel = ''; await cargar();
+          } },
+          { texto: 'Guardar', clase: 'primario', onClick: async () => {
+            const n = nombre.value.trim(); if (!n) { toast('Escribe un nombre', 'error'); return false; }
+            const vs = [...new Set(valores.value.split('\n').map((t) => t.trim()).filter(Boolean))];
+            if (n !== eje.nombre) for (const p of productos.filter((x) => x.ejes?.[eje.nombre] != null)) { const e2 = { ...p.ejes, [n]: p.ejes[eje.nombre] }; delete e2[eje.nombre]; await db.guardar('productos', { ...p, ejes: e2 }); }
+            cat.ejes[i] = { nombre: n, valores: vs }; await db.guardar('categorias', cat); valorSel = ''; toast('Guardado', 'ok'); await cargar();
+          } }],
+      });
     }
 
     function pintar() {
@@ -123,10 +168,15 @@ export default {
         cuerpo.replaceChildren(pintarArticulos(res, 'No hay artículos con ese nombre.'));
       } else if (abierta) {
         const cat = categorias.find((c) => c.id === abierta);
-        const lista = productos.filter((p) => (abierta === '_sin' ? !p.categoriaId : p.categoriaId === abierta));
+        let lista = productos.filter((p) => (abierta === '_sin' ? !p.categoriaId : p.categoriaId === abierta));
+        const eje = cat?.ejes?.[ejeSel];
+        if (eje && valorSel) lista = lista.filter((p) => p.ejes?.[eje.nombre] === valorSel);
         cuerpo.replaceChildren(
-          h('div', { class: 'vista-cab' }, h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Volver a categorías', onclick: () => ir('catalogo') }, icono('atras')),
-            h('h2', { class: 'crece' }, cat?.nombre || 'Sin categoría'), h('button', { class: 'btn primario', type: 'button', onclick: () => editar(null, abierta === '_sin' ? '' : abierta) }, icono('mas', 18), ' Agregar')),
+          h('div', { class: 'vista-cab' }, h('h2', { class: 'crece' }, cat?.nombre || 'Sin categoría'),
+            h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Volver a categorías', onclick: () => ir('catalogo') }, icono('atras')),
+            h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Ir a Ventas', onclick: () => ir('venta') }, icono('casa'))),
+          h('button', { class: 'btn', type: 'button', onclick: () => editar(null, abierta === '_sin' ? '' : abierta) }, icono('mas', 18), ' Agregar'),
+          barraEjes(cat),
           pintarArticulos(lista, 'Esta categoría aún no tiene artículos. Toca “Agregar”.', true));
       } else cuerpo.replaceChildren(...pintarCategorias());
     }
@@ -134,13 +184,17 @@ export default {
     function editar(prod, catPorDefecto = '') {
       const nuevo = !prod;
       const extras = cfg.flujos.campos_extra?.productos || [];
+      const ejesCat = (categorias.find((c) => c.id === (prod ? prod.categoriaId : catPorDefecto)) || {}).ejes || [];
+      const ejesCon = ejesCat.filter((x) => x.valores.length);
       const campos = [
         { id: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true },
+        { id: 'precio', etiqueta: 'Precio de venta (MXN)', tipo: 'dinero' },
+        { id: 'variante', etiqueta: 'Variante', tipo: 'texto' },
+        { id: 'costo', etiqueta: 'Costo interno opcional (MXN)', tipo: 'dinero' },
         { id: 'categoriaId', etiqueta: 'Categoría', tipo: 'lista', opciones: categorias.map((c) => [c.id, c.nombre]) },
+        ...ejesCat.filter((x) => x.valores.length).map((x, i) => ({ id: 'eje_' + i, etiqueta: x.nombre, tipo: 'lista', opciones: [['', '—'], ...x.valores.map((v) => [v, v])] })),
         { id: 'grupo', etiqueta: 'Grupo (ej. Tipo de mica, Material) — opcional', tipo: 'texto' },
-        { id: 'precio', etiqueta: 'Precio de venta ($)', tipo: 'dinero' },
         { id: 'precioAbierto', etiqueta: 'Preguntar el precio al vender (precio abierto)', tipo: 'si_no' },
-        { id: 'costo', etiqueta: 'Costo ($) — sirve para calcular utilidad', tipo: 'dinero' },
         { id: 'vendidoPor', etiqueta: 'Se vende por', tipo: 'lista', opciones: [['pieza', 'Pieza'], ['peso', 'Peso o litros']] },
         { id: 'impuesto', etiqueta: 'Lleva impuesto (según Ajustes de impuestos)', tipo: 'si_no' },
         { id: 'sku', etiqueta: 'REF / SKU', tipo: 'texto' },
@@ -150,12 +204,12 @@ export default {
         { id: 'minimo', etiqueta: 'Avisar cuando queden menos de', tipo: 'numero' },
         { id: 'activo', etiqueta: 'Visible en la pantalla de venta', tipo: 'si_no' },
       ];
-      const f = formulario(campos, prod ? { ...prod, vendidoPor: prod.vendidoPor || 'pieza' } : { vendidoPor: 'pieza', activo: true, impuesto: true, categoriaId: catPorDefecto });
+      const f = formulario(campos, prod ? { ...prod, ...Object.fromEntries(ejesCon.map((x, i) => ['eje_' + i, prod.ejes?.[x.nombre] || ''])), vendidoPor: prod.vendidoPor || 'pieza' } : { vendidoPor: 'pieza', activo: true, impuesto: true, categoriaId: catPorDefecto });
       const ev = editorVariantes(prod?.variantes);
       const fe = extras.length ? formulario(extras, prod?.extra || {}) : null;
       if (!nuevo) f.campo('existencia').disabled = true; // la existencia solo se cambia con ajustes (queda historial)
       abrirModal({
-        titulo: nuevo ? 'Nuevo producto' : 'Editar producto',
+        titulo: nuevo ? 'Nuevo artículo' : 'Editar artículo',
         cuerpo: h('div', {}, f.el, h('h3', {}, 'Colores y tonos'), ev.el, fe?.el ? h('div', {}, h('h3', {}, 'Datos adicionales'), fe.el) : null),
         acciones: [
           nuevo ? { texto: 'Cancelar' } : { texto: 'Eliminar', clase: 'peligro', onClick: async () => {
@@ -169,9 +223,12 @@ export default {
             if (!v.precioAbierto && v.precio <= 0 && !(await confirmar('El precio es $0.00. ¿Guardar así?', { si: 'Guardar así' }))) return false;
             if (v.sku && productos.some((p) => p.id !== prod?.id && p.sku && p.sku === v.sku)) { toast('Ya existe otro producto con esa REF', 'error'); return false; }
             const base = prod || { id: uid(), creado: new Date().toISOString(), existencia: 0 };
-            const p = { ...base, ...v, categoriaId: v.categoriaId || null, existencia: nuevo ? v.existencia ?? 0 : base.existencia, minimo: v.minimo ?? 0, extra: fe ? fe.leer() : base.extra || {}, variantes: ev.leer() };
+            const ejesV = { ...(base.ejes || {}) };
+            ejesCon.forEach((x, i) => { if (v['eje_' + i]) ejesV[x.nombre] = v['eje_' + i]; else delete ejesV[x.nombre]; });
+            for (let i = 0; i < ejesCon.length; i++) delete v['eje_' + i];
+            const p = { ...base, ...v, ejes: ejesV, categoriaId: v.categoriaId || null, existencia: nuevo ? v.existencia ?? 0 : base.existencia, minimo: v.minimo ?? 0, extra: fe ? fe.leer() : base.extra || {}, variantes: ev.leer() };
             await db.guardar('productos', p);
-            toast('Producto guardado', 'ok'); await cargar();
+            toast('Artículo guardado', 'ok'); await cargar();
           } },
         ],
       });

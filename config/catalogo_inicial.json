@@ -3,7 +3,17 @@
   "categorias": [
     {
       "nombre": "Armazones",
-      "color": "#007D90"
+      "color": "#007D90",
+      "ejes": [
+        {
+          "nombre": "Línea",
+          "valores": []
+        },
+        {
+          "nombre": "Marca",
+          "valores": []
+        }
+      ]
     },
     {
       "nombre": "Micas",
