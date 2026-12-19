@@ -10,7 +10,17 @@ function abrir() {
     r.onupgradeneeded = () => {
       for (const t of TABLAS) if (!r.result.objectStoreNames.contains(t)) r.result.createObjectStore(t, { keyPath: 'id' });
     };
-    r.onsuccess = () => res(r.result);
+    r.onblocked = () => {
+      const d = document.querySelector('#app') || document.body;
+      const aviso = document.createElement('p');
+      aviso.style.cssText = 'padding:24px;text-align:center';
+      aviso.textContent = 'Interactia se está actualizando. Cierra las otras ventanas o pestañas de Interactia (y la app instalada) y se abrirá sola.';
+      d.prepend(aviso);
+    };
+    r.onsuccess = () => {
+      r.result.onversionchange = () => { r.result.close(); location.reload(); };
+      res(r.result);
+    };
     r.onerror = () => rej(r.error);
   });
   return abierta;
