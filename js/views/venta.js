@@ -72,7 +72,7 @@ export default {
           return h('button', { type: 'button', class: 'cat-fila', style: { '--c': c.color || '#8b95a5' }, onclick: () => { catSel = c.id; pintarProductos(); } },
             h('span', {}, c.nombre, h('div', { class: 'sub' }, `${n} artículo${n === 1 ? '' : 's'}`)), h('span', { class: 'flecha', 'aria-hidden': 'true' }, '›'));
         }) : productos.length ? [h('button', { type: 'button', class: 'cat-fila', onclick: () => { catSel = '_sin'; pintarProductos(); } }, h('span', {}, 'Todos los artículos'), h('span', { class: 'flecha' }, '›'))]
-          : [h('p', { class: 'vacio' }, 'No hay productos. Ve a Catálogo para crearlos (o carga el catálogo inicial en Configuración → Datos de prueba).')]));
+          : [h('p', { class: 'vacio' }, 'No hay productos. Ve a Catálogo para crearlos (o carga el catálogo inicial en Configuración → Opciones de la demo).')]));
         return;
       }
       grid.className = 'cuadricula';
