@@ -134,7 +134,7 @@ try {
   paso('PIN incorrecto es rechazado');
   await page.waitForTimeout(500);
   for (const d of '5678') await page.click(`.pin-teclado button:text-is("${d}")`);
-  await page.waitForSelector('.btn-cab:has-text("Ana")');
+  await page.waitForSelector('.btn-cab.usuario:not([hidden])');
   assert.equal(await page.locator('.menu a[href="#ajustes"]').count(), 0);
   assert.equal(await page.locator('.menu a[href="#catalogo"]').count(), 0);
   assert.equal(await page.locator('.menu a[href="#venta"]').count(), 1);
@@ -143,7 +143,7 @@ try {
   await page.click('.btn.enorme:has-text("Cobrar")');
   await page.click('.modal-acciones .btn.primario:has-text("Confirmar pago")');
   await page.waitForSelector('text=Venta registrada'); await page.click('text=Nueva venta');
-  await page.click('.btn-cab:has-text("Ana")');
+  await page.click('.btn-cab.usuario');
   await page.waitForSelector('.pin');
   for (const d of '1234') await page.click(`.pin-teclado button:text-is("${d}")`);
   await page.waitForSelector('.menu a[href="#ajustes"]', { state: 'attached' });
@@ -152,21 +152,21 @@ try {
   await page.click('.fila-lista:has-text("Recibo #2")');
   assert.match(await page.locator('.modal').innerText(), /Recibo #2/);
   await page.click('.modal-acciones >> text=Cerrar');
-  await page.click('.btn-cab:has-text("Oscuro")');
+  await ir('ajustes'); await page.click('[aria-label="Cambiar entre modo claro y oscuro"]');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.tema), 'oscuro');
   assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(17, 28, 32)');
   await page.screenshot({ path: '/tmp/claude-0/s/206654790104/scratchpad/oscuro.png' });
   paso('modo oscuro aplica el fondo #111C20');
-  await page.click('.btn-cab:has-text("Claro")');
+  await page.click('[aria-label="Cambiar entre modo claro y oscuro"]');
   assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(243, 251, 252)');
-  await page.click('.btn-cab:has-text("Gus")');
+  await page.click('.btn-cab.usuario');
   await page.waitForSelector('.pin');
   await page.screenshot({ path: '/tmp/claude-0/s/206654790104/scratchpad/pin.png' });
   await page.click('text=¿Olvidé mi PIN?');
   await page.locator('.modal input[type=text]').fill(codigo);
   await page.locator('.modal input[type=password]').fill('9999');
   await page.click('.modal-acciones .primario');
-  await page.waitForSelector('.btn-cab:has-text("Gus")');
+  await page.waitForSelector('.btn-cab.usuario:not([hidden])');
   paso('recuperación con el código: PIN del dueño cambiado y entra');
 
   // Sin internet
@@ -214,7 +214,7 @@ try {
   // Celular
   const movil = await browser.newPage({ viewport: { width: 390, height: 780 } });
   await movil.goto(base);
-  await movil.waitForSelector('.barra-ticket');
+  await movil.waitForSelector('.venta');
   await movil.click('.btn-menu');
   await movil.waitForSelector('.menu a:has-text("Recibos")');
   await movil.screenshot({ path: '/tmp/claude-0/s/206654790104/scratchpad/movil-menu.png' });

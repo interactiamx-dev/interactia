@@ -154,6 +154,10 @@ const ICONOS = {
   borrar: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6',
   atras: 'M19 12H5M12 19l-7-7 7-7',
   mas: 'M12 5v14M5 12h14',
+  usuario: 'M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM19 8v6M22 11h-6',
+  sol: 'M12 17a5 5 0 100-10 5 5 0 000 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
+  luna: 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z',
+  casa: 'M3 11l9-8 9 8v10a1 1 0 01-1 1h-5v-7H9v7H4a1 1 0 01-1-1z',
   asa: 'M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01',
 };
 /** Icono de línea (se pinta con el color del texto: currentColor). */

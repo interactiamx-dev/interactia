@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { descargar, sello, aCSV, uid } from './util.js';
 
-export const VERSION_APP = '0.7.0';
+export const VERSION_APP = '0.8.0';
 
 export async function armarRespaldo() {
   const datos = {};
@@ -67,10 +67,11 @@ async function cargarArchivo(ruta, { omitirExistentes }) {
   const norm = (t) => String(t || '').trim().toLowerCase();
   const ids = Object.fromEntries(catsActuales.map((c) => [c.nombre, c.id]));
   const cuenta = { categorias: 0, productos: 0, clientes: 0 };
-  for (const c of ej.categorias || []) {
-    if (omitirExistentes && catsActuales.some((x) => norm(x.nombre) === norm(c.nombre))) { ids[c.nombre] = catsActuales.find((x) => norm(x.nombre) === norm(c.nombre)).id; continue; }
+  for (const [i, c] of (ej.categorias || []).entries()) {
+    const ya = omitirExistentes && catsActuales.find((x) => norm(x.nombre) === norm(c.nombre));
+    if (ya) { ids[c.nombre] = ya.id; if (ya.orden == null) await db.guardar('categorias', { ...ya, orden: i }); continue; }
     const id = uid(); ids[c.nombre] = id; cuenta.categorias++;
-    await db.guardar('categorias', { id, nombre: c.nombre, color: c.color || '#007D90' });
+    await db.guardar('categorias', { id, nombre: c.nombre, color: c.color || '#007D90', orden: i });
   }
   // Versiones anteriores cargaban las micas como "Mica: Monofocal"; se reemplazan por la versión con grupos.
   if (omitirExistentes) for (const x of prodsActuales.filter((x) => /^(Mica|Material|Tratamiento|Alto índice): /.test(x.nombre))) { await db.borrar('productos', x.id); prodsActuales.splice(prodsActuales.indexOf(x), 1); }
