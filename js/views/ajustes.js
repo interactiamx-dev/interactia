@@ -1,6 +1,8 @@
 import * as db from '../db.js';
 import { exportarRespaldo, restaurarRespaldo, validarRespaldo, exportarCSV, cargarEjemplos, diasDesdeRespaldo, VERSION_APP } from '../respaldo.js';
 import { h, abrirModal, confirmar, formulario, toast, fmtFecha } from '../util.js';
+import { cargarPersonal, guardarPersonal, crearEmpleado, nuevoCodigoRecuperacion, hashPin, nuevaSal } from '../acceso.js';
+import { modoTema } from '../config.js';
 
 export default {
   id: 'ajustes',
@@ -30,6 +32,67 @@ export default {
 
     const seccion = (titulo, ayuda, ...cont) => h('section', { class: 'caja' }, h('h3', {}, titulo), ayuda ? h('p', { class: 'sub' }, ayuda) : null, ...cont);
     const dias = await diasDesdeRespaldo();
+    let personal = await cargarPersonal();
+    const roles = Object.entries(cfg.ui.roles || {}).filter(([k]) => !k.startsWith('_'));
+    const largo = cfg.flujos.acceso?.largo_pin || 4;
+    const cajaPersonal = h('div', {});
+
+    function pintarPersonal() {
+      cajaPersonal.replaceChildren(
+        personal.length ? h('div', { class: 'lista' }, personal.map((e) => h('div', { class: 'fila-lista estatica' },
+          h('div', { class: 'crece' }, h('strong', {}, e.nombre), h('div', { class: 'sub' }, cfg.ui.roles?.[e.rol]?.nombre || e.rol)),
+          h('button', { class: 'btn chico', type: 'button', onclick: () => cambiarPin(e) }, 'Cambiar PIN'),
+          h('button', { class: 'btn chico peligro', type: 'button', onclick: () => quitar(e) }, 'Quitar'))))
+          : h('p', { class: 'vacio' }, 'Sin personal: cualquiera que abra la app puede vender y ver todo.'),
+        h('button', { class: 'btn primario', type: 'button', onclick: agregar }, personal.length ? '+ Agregar persona' : '+ Crear mi PIN de dueño'));
+    }
+    async function agregar() {
+      const primera = !personal.length;
+      const nombre = h('input', { type: 'text', placeholder: 'Nombre' });
+      const rol = h('select', {}, roles.map(([k, r]) => h('option', { value: k }, r.nombre)));
+      if (primera) { rol.value = 'dueno'; rol.disabled = true; }
+      const pin = h('input', { type: 'password', inputmode: 'numeric', maxlength: largo, placeholder: `${largo} números`, autocomplete: 'off', class: 'grande' });
+      abrirModal({
+        titulo: primera ? 'Tu PIN de dueño' : 'Agregar persona',
+        cuerpo: h('div', { class: 'formulario' },
+          h('label', { class: 'campo' }, h('span', {}, 'Nombre'), nombre),
+          h('label', { class: 'campo' }, h('span', {}, 'Puesto'), rol),
+          h('label', { class: 'campo' }, h('span', {}, `PIN (${largo} números)`), pin)),
+        acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
+          if (!nombre.value.trim()) { toast('Escribe el nombre', 'error'); return false; }
+          if (!new RegExp(`^\\d{${largo}}$`).test(pin.value)) { toast(`El PIN debe tener ${largo} números`, 'error'); return false; }
+          try { personal = [...personal, await crearEmpleado(personal, { nombre: nombre.value, rol: rol.value, pin: pin.value })]; }
+          catch (e) { toast(e.message, 'error'); return false; }
+          await guardarPersonal(personal); pintarPersonal();
+          if (primera) {
+            const codigo = await nuevoCodigoRecuperacion();
+            setTimeout(() => abrirModal({ titulo: 'Anota tu código de recuperación',
+              cuerpo: h('div', {}, h('p', {}, 'Si olvidas tu PIN, este código es la única forma de recuperarlo. Se muestra una sola vez.'), h('p', { class: 'cobro-total' }, h('strong', {}, codigo))),
+              acciones: [{ texto: 'Ya lo anoté', clase: 'primario' }] }));
+          }
+          toast('Guardado. Desde ahora la app pedirá PIN.', 'ok');
+        } }],
+      });
+    }
+    function cambiarPin(e) {
+      const pin = h('input', { type: 'password', inputmode: 'numeric', maxlength: largo, placeholder: `${largo} números`, autocomplete: 'off', class: 'grande' });
+      abrirModal({ titulo: `Nuevo PIN de ${e.nombre}`, cuerpo: h('label', { class: 'campo' }, h('span', {}, 'Nuevo PIN'), pin),
+        acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
+          if (!new RegExp(`^\\d{${largo}}$`).test(pin.value)) { toast(`El PIN debe tener ${largo} números`, 'error'); return false; }
+          const ocupado = (await Promise.all(personal.filter((x) => x.id !== e.id).map(async (x) => (await hashPin(pin.value, x.sal)) === x.pin))).some(Boolean);
+          if (ocupado) { toast('Ese PIN ya lo usa otra persona', 'error'); return false; }
+          e.sal = nuevaSal(); e.pin = await hashPin(pin.value, e.sal);
+          await guardarPersonal(personal); toast('PIN cambiado', 'ok');
+        } }] });
+    }
+    async function quitar(e) {
+      if (e.rol === 'dueno' && personal.filter((x) => x.rol === 'dueno').length === 1) return toast('Debe quedar al menos un dueño', 'error');
+      if (!(await confirmar(`¿Quitar a ${e.nombre}? Sus ventas anteriores se conservan.`, { si: 'Quitar', peligro: true }))) return;
+      personal = personal.filter((x) => x.id !== e.id); await guardarPersonal(personal);
+      if (!personal.length) toast('Sin personal: la app ya no pedirá PIN', 'aviso');
+      pintarPersonal();
+    }
+    pintarPersonal();
 
     root.replaceChildren(h('div', { class: 'vista' },
       h('div', { class: 'vista-cab' }, h('h1', {}, 'Ajustes')),
@@ -48,6 +111,13 @@ export default {
           const err = f.validar(); if (err) return toast(err, 'error');
           await db.guardarAjuste('negocio', f.leer()); toast('Datos guardados', 'ok'); setTimeout(() => location.reload(), 600);
         } }, 'Guardar datos')),
+
+      seccion('🔐 Personal y PIN', 'Cada persona entra con su PIN y ve solo lo que su puesto permite. El PIN es un candado de este equipo, no una cuenta en internet.', cajaPersonal,
+        personal.length ? h('button', { class: 'btn', type: 'button', onclick: () => ctx.bloquear?.() }, '🔒 Bloquear ahora') : null),
+
+      seccion('🎨 Apariencia', 'Claro, oscuro o el que use tu equipo. También puedes cambiarlo con el botón de arriba.',
+        h('select', { 'aria-label': 'Modo de pantalla', onchange: (e) => { localStorage.setItem('interactia_tema', e.target.value); location.reload(); } },
+          [['claro', 'Claro'], ['oscuro', 'Oscuro'], ['auto', 'Automático']].map(([v, t]) => h('option', { value: v, selected: modoTema(cfg.ui) === v }, t)))),
 
       seccion('🧪 Datos de ejemplo', 'Carga productos y clientes de prueba para practicar. Puedes borrarlos después desde Catálogo.',
         h('button', { class: 'btn', type: 'button', onclick: async () => {

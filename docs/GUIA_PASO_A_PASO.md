@@ -34,7 +34,17 @@ La primera vez que abras la app **hazlo con internet**, para que se guarde. Desd
 4. **Venta**: toca productos, **Cobrar**, elige cómo pagó el cliente.
 5. **Reportes**: ventas del día, por forma de pago y lo más vendido.
 
-## 5. Respaldar tu información (¡importante!)
+## 5. Personal y PIN (opcional)
+
+1. **Ajustes → Personal y PIN → Crear mi PIN de dueño**. Escribe tu nombre y un PIN de 4 números.
+2. **Anota el código de recuperación** que aparece (una sola vez). Es lo único que sirve si olvidas tu PIN.
+3. Agrega a tu personal con **+ Agregar persona** (puesto: Vendedor o Dueño). Cada quien necesita un PIN distinto.
+4. Desde ese momento la app pide PIN al abrir, y tras 10 minutos sin usarla. El botón con tu nombre (arriba a la derecha) bloquea al instante.
+5. El Vendedor solo ve Venta, Clientes y Reportes. El Dueño ve todo.
+
+El PIN es un candado de **este equipo**: evita que cualquiera venda o vea reportes, pero no es una cuenta en internet.
+
+## 6. Respaldar tu información (¡importante!)
 
 Tus datos están **solo en el equipo donde vendes**. Si se pierde el equipo o se borra el navegador, se pierden.
 
@@ -44,7 +54,7 @@ Tus datos están **solo en el equipo donde vendes**. Si se pierde el equipo o se
 
 Para recuperar: **Ajustes → Restaurar respaldo** y elige el archivo.
 
-## 6. Si algo no funciona
+## 7. Si algo no funciona
 
 | Pasa esto | Haz esto |
 |---|---|

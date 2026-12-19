@@ -1,32 +1,72 @@
 {
   "_ayuda": "Este archivo controla cómo se ve la aplicación: colores, menú y textos. Guía: docs/PERSONALIZAR.md",
-
   "tema": {
-    "color_principal": "#1f6feb",
-    "color_fondo": "#f3f5f9",
-    "color_texto": "#1b1f24",
-    "radio": "12px"
+    "_nota": "modo: claro, oscuro o auto (sigue al equipo). Cada equipo puede cambiarlo con el botón de la cabecera.",
+    "modo": "claro",
+    "claro": {},
+    "oscuro": {}
   },
-
   "menu": [
-    { "id": "venta", "icono": "🧾", "texto": "Venta", "activo": true },
-    { "id": "catalogo", "icono": "📦", "texto": "Catálogo", "activo": true },
-    { "id": "inventario", "icono": "📊", "texto": "Inventario", "activo": true },
-    { "id": "clientes", "icono": "👥", "texto": "Clientes", "activo": true },
-    { "id": "reportes", "icono": "📈", "texto": "Reportes", "activo": true },
-    { "id": "ajustes", "icono": "⚙️", "texto": "Ajustes", "activo": true }
+    {
+      "id": "venta",
+      "icono": "🧾",
+      "texto": "Venta",
+      "activo": true
+    },
+    {
+      "id": "catalogo",
+      "icono": "📦",
+      "texto": "Catálogo",
+      "activo": true
+    },
+    {
+      "id": "inventario",
+      "icono": "📊",
+      "texto": "Inventario",
+      "activo": true
+    },
+    {
+      "id": "clientes",
+      "icono": "👥",
+      "texto": "Clientes",
+      "activo": true
+    },
+    {
+      "id": "reportes",
+      "icono": "📈",
+      "texto": "Reportes",
+      "activo": true
+    },
+    {
+      "id": "ajustes",
+      "icono": "⚙️",
+      "texto": "Ajustes",
+      "activo": true
+    }
   ],
   "_menu_nota": "Para ocultar una sección, cambia su 'activo' a false. El orden del menú es el de esta lista.",
-
   "inicio": "venta",
-
   "venta": {
     "mostrar_existencias": true,
     "mostrar_precio_en_boton": true
   },
-
   "textos": {
     "_nota": "Aquí puedes cambiar palabras de la pantalla. Ejemplo: \"venta.cobrar\": \"Pagar\"",
     "venta.cobrar": "Cobrar"
+  },
+  "roles": {
+    "_nota": "Qué secciones ve cada rol. 'todos' = todas. Los roles se asignan en Ajustes → Personal y PIN.",
+    "dueno": {
+      "nombre": "Dueño",
+      "menu": "todos"
+    },
+    "vendedor": {
+      "nombre": "Vendedor",
+      "menu": [
+        "venta",
+        "clientes",
+        "reportes"
+      ]
+    }
   }
 }

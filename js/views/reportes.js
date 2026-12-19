@@ -22,9 +22,9 @@ export default {
 
       filtros.replaceChildren(
         h('select', { 'aria-label': 'Periodo', onchange: (e) => { estado.periodo = e.target.value; pintar(); } }, PERIODOS.map(([v, t]) => h('option', { value: v, selected: estado.periodo === v }, t))),
-        estado.periodo === 'personalizado' ? [
+        ...(estado.periodo === 'personalizado' ? [
           h('input', { type: 'date', value: estado.desde, onchange: (e) => { estado.desde = e.target.value; pintar(); } }),
-          h('input', { type: 'date', value: estado.hasta, onchange: (e) => { estado.hasta = e.target.value; pintar(); } })] : null);
+          h('input', { type: 'date', value: estado.hasta, onchange: (e) => { estado.hasta = e.target.value; pintar(); } })] : []));
 
       const tar = (t, v, cls = '') => h('div', { class: 'tarjeta ' + cls }, h('div', { class: 'sub' }, t), h('strong', {}, v));
       const maxArt = Math.max(1, ...r.porArticulo.slice(0, 8).map((x) => x.neto));

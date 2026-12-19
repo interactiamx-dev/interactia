@@ -4,7 +4,7 @@ import { calcularTotales, evaluarPagos } from './calc.js';
 import { uid, hoyISO } from './util.js';
 
 /** Registra una venta completa. Descuenta inventario y guarda todo junto. */
-export async function registrarVenta(cfg, carrito, pagos) {
+export async function registrarVenta(cfg, carrito, pagos, usuario = null) {
   const { app } = cfg;
   const imp = app.impuestos;
   const tot = calcularTotales({ lineas: carrito.lineas, descuento: carrito.descuento, impuestos: imp });
@@ -35,6 +35,7 @@ export async function registrarVenta(cfg, carrito, pagos) {
       subtotal: tot.subtotal, descuento: tot.descuento, impuestos: tot.impuestos, total: tot.total,
       pagos: pagosFinal, cambio: ev.cambio,
       clienteId: carrito.clienteId || null, clienteNombre: carrito.clienteNombre || '',
+      empleadoId: usuario?.id || null, empleado: usuario?.nombre || '',
       tipoPedido: carrito.tipoPedido || null, nota: carrito.nota || '', cuentaNombre: carrito.cuentaNombre || '',
     };
     await moverInventario(tx, venta.lineas, -1, 'venta', `Venta #${folio}`, fecha, venta.id);

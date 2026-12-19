@@ -1,6 +1,5 @@
 {
   "_ayuda": "Este archivo controla los pasos y reglas al trabajar. Guía: docs/PERSONALIZAR.md",
-
   "venta": {
     "pedir_cliente": false,
     "permitir_descuento": true,
@@ -9,10 +8,16 @@
     "vender_sin_existencia": true,
     "imprimir_ticket_al_cobrar": false
   },
-
   "campos_extra": {
     "_nota": "Agrega datos propios a productos o clientes. Ejemplo para óptica: { \"id\": \"graduacion\", \"etiqueta\": \"Graduación\", \"tipo\": \"texto\" }. Tipos: texto, numero, area, si_no, fecha, lista (con \"opciones\": [\"a\",\"b\"]).",
     "productos": [],
     "clientes": []
+  },
+  "acceso": {
+    "_nota": "Se activa solo al dar de alta al primer integrante del personal en Ajustes.",
+    "largo_pin": 4,
+    "bloquear_tras_minutos": 10,
+    "intentos_antes_de_esperar": 5,
+    "segundos_de_espera": 30
   }
 }

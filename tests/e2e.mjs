@@ -99,6 +99,65 @@ try {
   assert.equal(resp.datos.ventas[0].estado, 'reembolsada');
   paso('respaldo exportado con ' + resp.datos.productos.length + ' productos y 1 venta');
 
+
+  // ---- Acceso por PIN y modo oscuro ----
+  await page.click('a[href="#ajustes"]');
+  await page.click('text=Crear mi PIN de dueño');
+  await page.locator('.modal input[type=text]').fill('Gus');
+  await page.locator('.modal input[type=password]').fill('1234');
+  await page.click('.modal-acciones .primario');
+  await page.waitForSelector('text=Anota tu código de recuperación');
+  const codigo = (await page.locator('.cobro-total strong').innerText()).trim();
+  await page.click('text=Ya lo anoté');
+  await page.click('text=Agregar persona');
+  await page.locator('.modal input[type=text]').fill('Ana');
+  await page.locator('.modal select').selectOption('vendedor');
+  await page.locator('.modal input[type=password]').fill('5678');
+  await page.click('.modal-acciones .primario');
+  await page.waitForSelector('.fila-lista:has-text("Ana")');
+  paso('personal dado de alta (dueño + vendedor) con código de recuperación ' + codigo);
+  await page.reload();
+  await page.waitForSelector('.pin');
+  for (const d of '0000') await page.click(`.pin-teclado button:text-is("${d}")`);
+  await page.waitForSelector('text=PIN incorrecto');
+  paso('PIN incorrecto es rechazado');
+  await page.waitForTimeout(500);
+  for (const d of '5678') await page.click(`.pin-teclado button:text-is("${d}")`);
+  await page.waitForSelector('.btn-cab:has-text("Ana")');
+  assert.equal(await page.locator('.menu a[href="#ajustes"]').count(), 0);
+  assert.equal(await page.locator('.menu a[href="#catalogo"]').count(), 0);
+  assert.equal(await page.locator('.menu a[href="#venta"]').count(), 1);
+  paso('vendedor entra por PIN y NO ve Ajustes ni Catálogo');
+  await page.click('.prod >> nth=0');
+  await page.click('.btn.enorme:has-text("Cobrar")');
+  await page.click('.modal-acciones .btn.primario:has-text("Confirmar pago")');
+  await page.waitForSelector('text=Venta registrada'); await page.click('text=Nueva venta');
+  await page.click('.btn-cab:has-text("Ana")');
+  await page.waitForSelector('.pin');
+  for (const d of '1234') await page.click(`.pin-teclado button:text-is("${d}")`);
+  await page.waitForSelector('.menu a[href="#ajustes"]');
+  paso('cambio de usuario: el dueño vuelve a ver Ajustes');
+  await page.click('a[href="#reportes"]');
+  await page.click('.fila-lista:has-text("Recibo #2")');
+  assert.match(await page.locator('.modal').innerText(), /Recibo #2/);
+  await page.click('.modal-acciones >> text=Cerrar');
+  await page.click('.btn-cab:has-text("Oscuro")');
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.tema), 'oscuro');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(17, 28, 32)');
+  await page.screenshot({ path: '/tmp/claude-0/s/206654790104/scratchpad/oscuro.png' });
+  paso('modo oscuro aplica el fondo #111C20');
+  await page.click('.btn-cab:has-text("Claro")');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(243, 251, 252)');
+  await page.click('.btn-cab:has-text("Gus")');
+  await page.waitForSelector('.pin');
+  await page.screenshot({ path: '/tmp/claude-0/s/206654790104/scratchpad/pin.png' });
+  await page.click('text=¿Olvidé mi PIN?');
+  await page.locator('.modal input[type=text]').fill(codigo);
+  await page.locator('.modal input[type=password]').fill('9999');
+  await page.click('.modal-acciones .primario');
+  await page.waitForSelector('.btn-cab:has-text("Gus")');
+  paso('recuperación con el código: PIN del dueño cambiado y entra');
+
   // Sin internet
   await page.waitForTimeout(1500);
   await page.reload();
@@ -106,6 +165,8 @@ try {
   await page.waitForTimeout(1000);
   await ctx.setOffline(true);
   await page.reload();
+  await page.waitForSelector('.pin');
+  for (const d of '9999') await page.click(`.pin-teclado button:text-is("${d}")`);
   await page.click('a[href="#venta"]');
   await page.waitForSelector('.venta');
   assert.match(await page.locator('.red').innerText(), /Sin internet/);
@@ -113,8 +174,8 @@ try {
   await page.click('.btn.enorme:has-text("Cobrar")');
   await page.click('.modal-acciones .btn.primario:has-text("Confirmar pago")');
   await page.waitForSelector('text=Venta registrada');
-  assert.match(await page.locator('.modal').innerText(), /Recibo #2/);
-  paso('modo sin internet: la app recarga y vende (recibo #2)');
+  assert.match(await page.locator('.modal').innerText(), /Recibo #3/);
+  paso('modo sin internet: la app recarga, pide PIN y vende (recibo #3)');
   await ctx.setOffline(false);
 
   // Celular
