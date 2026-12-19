@@ -21,12 +21,13 @@ export default {
 
     const [prodsTodos, categoriasSin, cuentas0] = await Promise.all([db.todos('productos'), db.todos('categorias'), db.todos('cuentas')]);
     const categorias = ordenarCategorias(categoriasSin);
-    const productos = prodsTodos.filter((p) => p.activo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    const productos = prodsTodos.filter((p) => p.activo !== false).sort((a, b) => (a.orden ?? 1e9) - (b.orden ?? 1e9) || a.nombre.localeCompare(b.nombre, 'es'));
     const porId = new Map(productos.map((p) => [p.id, p]));
     let cuentasN = cuentas0.length;
     const vista = localStorage.getItem('interactia_vista') || cfg.ui.venta?.vista_mostrador || 'filas'; // filas | cuadros | todo
     let catSel = vista === 'todo' ? '' : null; // null = pantalla de categorías
     let q = '';
+    let filtro = null; // {eje, valor}: opción elegida dentro de una categoría (ej. Línea → Económica)
 
     const persistir = () => db.guardarAjuste('carrito', carrito);
     const totales = () => calcularTotales({ lineas: carrito.lineas, descuento: carrito.descuento, impuestos: cfg.app.impuestos });
@@ -46,7 +47,7 @@ export default {
         if (p) { agregar(p); buscar.value = ''; q = ''; pintarProductos(); } else toast('No encontré ese producto', 'error');
       },
     });
-    const visibles = () => productos.filter((p) => (q || !catSel || (catSel === '_sin' ? !p.categoriaId : p.categoriaId === catSel)) && (!q || norm(p.nombre + ' ' + (p.sku || '') + ' ' + (p.codigo || '')).includes(q)));
+    const visibles = () => productos.filter((p) => (q || !catSel || (catSel === '_sin' ? !p.categoriaId : p.categoriaId === catSel)) && (q || !filtro || p.ejes?.[filtro.eje] === filtro.valor) && (!q || norm(p.nombre + ' ' + (p.sku || '') + ' ' + (p.codigo || '')).includes(q)));
 
     function pintarChips() {
       const b = (id, nombre, color) => h('button', { type: 'button', class: 'chip' + (catSel === id ? ' activo' : ''), style: color ? { '--c': color } : null, onclick: () => { catSel = id; pintarChips(); pintarProductos(); } }, nombre);
@@ -63,13 +64,13 @@ export default {
       else {
         cabMost.hidden = false;
         if (inicio) cabMost.replaceChildren(h('h1', {}, 'Mostrador'), h('span', { class: 'fecha' }, new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })));
-        else cabMost.replaceChildren(h('button', { class: 'btn chico', type: 'button', onclick: () => { catSel = null; buscar.value = ''; q = ''; pintarProductos(); } }, '← Mostrador'),
-          h('strong', {}, q ? 'Resultados' : cats.find((c) => c.id === catSel)?.nombre || ''));
+        else cabMost.replaceChildren(h('button', { class: 'btn chico', type: 'button', onclick: () => { catSel = null; filtro = null; buscar.value = ''; q = ''; pintarProductos(); } }, '← Mostrador'),
+          h('strong', {}, q ? 'Resultados' : [cats.find((c) => c.id === catSel)?.nombre || '', filtro?.valor].filter(Boolean).join(' · ')));
       }
       if (inicio) {
         grid.className = 'categorias ' + (vista === 'cuadros' ? 'cuadros' : 'filas');
         grid.replaceChildren(...(cats.length ? cats.map((c) => {
-          return h('button', { type: 'button', class: 'cat-fila', style: { '--c': c.color || '#8b95a5' }, onclick: () => { catSel = c.id; pintarProductos(); } },
+          return h('button', { type: 'button', class: 'cat-fila', style: { '--c': c.color || '#8b95a5' }, onclick: () => abrirCategoria(c) },
             h('span', {}, c.nombre), h('span', { class: 'flecha', 'aria-hidden': 'true' }, '›'));
         }) : productos.length ? [h('button', { type: 'button', class: 'cat-fila', onclick: () => { catSel = '_sin'; pintarProductos(); } }, h('span', {}, 'Todos los artículos'), h('span', { class: 'flecha' }, '›'))]
           : [h('p', { class: 'vacio' }, 'No hay productos. Ve a Catálogo para crearlos (o carga el catálogo inicial en Configuración → Opciones de la demo).')]));
@@ -85,6 +86,21 @@ export default {
           h('span', { class: 'prod-precio' }, p.precioAbierto ? 'Precio abierto' : money(p.precio) + (p.vendidoPor === 'peso' ? ' /kg' : '')),
           cfg.ui.venta?.mostrar_existencias && p.seguirInventario ? h('span', { class: 'prod-stock' + (bajo ? ' bajo' : '') }, `${num(p.existencia)} disp.`) : null);
       }) : [h('p', { class: 'vacio' }, productos.length ? (catSel ? 'Esta categoría aún no tiene artículos. Agrégalos en Catálogo.' : 'Sin resultados.') : 'No hay productos. Ve a Catálogo para crearlos.')]));
+    }
+
+    // Al tocar una categoría con botones (ej. Armazones → Línea / Marca) se elige primero el botón y luego su opción.
+    function abrirCategoria(c) {
+      const ejes = c.ejes || [];
+      if (!ejes.length) { catSel = c.id; filtro = null; pintarProductos(); return; }
+      const ver = (valor, eje) => { catSel = c.id; filtro = valor ? { eje: eje.nombre, valor } : null; m.cerrar(); pintarProductos(); };
+      const cuerpo = h('div', { class: 'opciones-cat' });
+      const paso1 = () => cuerpo.replaceChildren(h('div', { class: 'tabs-eje' }, ejes.map((e) => h('button', { type: 'button', class: 'tab-eje', onclick: () => (e.valores.length ? paso2(e) : ver('', e)) }, e.nombre))));
+      const paso2 = (e) => cuerpo.replaceChildren(
+        h('div', { class: 'tabs-eje' }, ejes.map((x) => h('button', { type: 'button', class: 'tab-eje' + (x === e ? ' on' : ''), onclick: () => (x.valores.length ? paso2(x) : ver('', x)) }, x.nombre))),
+        h('div', { class: 'lista-opciones' }, e.valores.map((v) => h('button', { type: 'button', class: 'opcion', onclick: () => ver(v, e) }, v, h('span', { class: 'flecha', 'aria-hidden': 'true' }, '›'))),
+          h('button', { type: 'button', class: 'opcion suave', onclick: () => ver('', e) }, 'Ver todos')));
+      const m = abrirModal({ titulo: c.nombre, cuerpo });
+      paso1();
     }
 
     async function agregar(p) {

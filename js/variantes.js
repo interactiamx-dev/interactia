@@ -33,7 +33,7 @@ export function editorVariantes(actual) {
       h('label', { class: 'campo' }, h('span', {}, 'Nombre del color'), nomC),
       h('label', { class: 'campo' }, h('span', {}, 'Nombre del tono'), nomT),
       h('label', { class: 'campo' }, h('span', {}, 'Foto de la muestra'), archivo),
-      h('div', { class: 'fila-btn' },
+      h('div', { class: 'fila-acc' },
         v.colores.length > 1 ? h('button', { class: 'btn chico peligro', type: 'button', onclick: () => quitar('colores', c) }, 'Quitar este color') : null,
         v.tonos.length > 1 ? h('button', { class: 'btn chico peligro', type: 'button', onclick: () => quitar('tonos', t) }, 'Quitar este tono') : null),
       h('p', { class: 'sub' }, 'El precio y el costo son los mismos para todos los colores y tonos.'));
