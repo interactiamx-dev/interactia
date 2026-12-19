@@ -74,8 +74,20 @@ async function iniciar() {
     ctx.sub = resto.join('/');
     if (!VISTAS[id] || !menu.some((m) => m.id === id)) { ctx.sub = ''; id = menu.some((m) => m.id === cfg.ui.inicio) ? cfg.ui.inicio : menu[0].id; }
     actual = ruta;
-    nav.replaceChildren(...menu.map((m) => h('a', { href: '#' + m.id, class: m.id === id ? 'activo' : '', 'aria-current': m.id === id ? 'page' : null },
-      h('span', { class: 'ico', 'aria-hidden': 'true' }, m.icono), h('span', {}, cfg.t('menu.' + m.id, m.texto)))));
+    const rutaId = (r) => String(r).split('/')[0];
+    const enlace = (href, texto, activo, extra = {}) => h('a', { href: '#' + href, class: (activo ? 'activo ' : '') + (extra.clase || ''), 'aria-current': activo ? 'page' : null }, texto);
+    const items = menu.filter((m) => !m.oculto).map((m) => {
+      if (!m.hijos) return enlace(m.id, cfg.t('menu.' + m.id, m.texto), m.id === id);
+      const hijos = m.hijos.filter((x) => menu.some((y) => y.id === rutaId(x.ir)));
+      const abierto = id === m.id || (m.hijos.some((x) => rutaId(x.ir) === id));
+      const det = h('details', { class: 'menu-grupo', open: abierto },
+        h('summary', {}, cfg.t('menu.' + m.id, m.texto), h('span', { class: 'flecha-menu', 'aria-hidden': 'true' }, '›')),
+        ...hijos.map((x) => enlace(x.ir, x.texto, actual === x.ir, { clase: 'sub-item' })));
+      det.addEventListener('click', (e) => { if (e.target.closest('summary')) e.stopPropagation(); });
+      return det;
+    });
+    items.push(h('button', { type: 'button', class: 'menu-accion', onclick: () => { cerrarMenu(false); bloquear(); } }, cfg.t('menu.cambiar_perfil', cfg.ui.menu_cambiar_perfil || 'Cambiar perfil de prueba')));
+    nav.replaceChildren(...items);
     try { await VISTAS[id].render(contenido, ctx); }
     catch (e) { console.error(e); contenido.replaceChildren(h('div', { class: 'vista' }, h('h1', {}, 'Algo salió mal'), h('p', {}, e.message))); toast('Error: ' + e.message, 'error'); }
     revisarRespaldo();

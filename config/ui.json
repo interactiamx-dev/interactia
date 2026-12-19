@@ -10,13 +10,13 @@
     {
       "id": "venta",
       "icono": "🧾",
-      "texto": "Venta",
+      "texto": "Ventas",
       "activo": true
     },
     {
-      "id": "catalogo",
-      "icono": "📦",
-      "texto": "Catálogo",
+      "id": "reportes",
+      "icono": "📈",
+      "texto": "Recibos",
       "activo": true
     },
     {
@@ -32,16 +32,47 @@
       "activo": true
     },
     {
-      "id": "reportes",
-      "icono": "📈",
-      "texto": "Reportes",
-      "activo": true
+      "id": "catalogo",
+      "icono": "📦",
+      "texto": "Catálogo",
+      "activo": true,
+      "oculto": true
     },
     {
       "id": "ajustes",
       "icono": "⚙️",
       "texto": "Configuración",
-      "activo": true
+      "activo": true,
+      "hijos": [
+        {
+          "texto": "Catálogo",
+          "ir": "catalogo"
+        },
+        {
+          "texto": "Proveedores",
+          "ir": "ajustes/proveedores"
+        },
+        {
+          "texto": "Formas de pago",
+          "ir": "ajustes/pagos"
+        },
+        {
+          "texto": "Empleados",
+          "ir": "ajustes/empleados"
+        },
+        {
+          "texto": "General",
+          "ir": "ajustes/general"
+        },
+        {
+          "texto": "Respaldo",
+          "ir": "ajustes/respaldo"
+        },
+        {
+          "texto": "Opciones de la demo",
+          "ir": "ajustes/datos"
+        }
+      ]
     }
   ],
   "_menu_nota": "Para ocultar una sección, cambia su 'activo' a false. El orden del menú es el de esta lista.",
@@ -68,5 +99,6 @@
         "reportes"
       ]
     }
-  }
+  },
+  "menu_cambiar_perfil": "Cambiar perfil de prueba"
 }

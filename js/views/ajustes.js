@@ -219,7 +219,7 @@ export default {
       empleados: { titulo: 'Empleados', icono: '🔐', hacer: async () => [secPersonal] },
       general: { titulo: 'General', icono: '🏪', hacer: async () => [secNegocio, secApariencia, ...(await paginaDescuentos())] },
       respaldo: { titulo: 'Respaldo', icono: '💾', hacer: async () => [secRespaldo, secCSV] },
-      datos: { titulo: 'Datos de prueba y aplicación', icono: '🧪', hacer: async () => [secCatalogoInicial, secEjemplos, secApp] },
+      datos: { titulo: 'Opciones de la demo', icono: '🧪', hacer: async () => [secCatalogoInicial, secEjemplos, secApp] },
     };
     const sub = ctx.sub;
     if (sub && PAGINAS[sub]) {
