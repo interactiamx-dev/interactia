@@ -1,0 +1,33 @@
+# Une un pull request SOLO cuando el dueño lo autoriza (etiqueta "autorizado") y las pruebas pasan.
+# Solo aplica a ramas claude/* de este mismo repositorio (nunca a bifurcaciones ni a otras personas).
+# Después de unir, dispara la publicación de la página.
+name: Unir PR autorizado
+on:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+jobs:
+  unir:
+    if: >
+      github.event.label.name == 'autorizado' &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'claude/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.pull_request.head.sha }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test
+      - name: Unir (solo si es exactamente la versión que se probó)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr merge ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --merge --match-head-commit ${{ github.event.pull_request.head.sha }}
+      - name: Publicar la página
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run publicar.yml --repo ${{ github.repository }} --ref main

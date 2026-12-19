@@ -65,3 +65,7 @@ Para recuperar: **Configuración → Respaldo → Restaurar respaldo** y elige e
 | Cambié la configuración y no se ve | Configuración → Opciones de la demo → Actualizar la aplicación |
 | Quiero empezar de cero | Exporta respaldo primero. Luego, en el navegador, borra los datos del sitio. |
 | La impresión sale muy grande | En el cuadro de imprimir elige tu impresora de tickets y papel de 80 mm (o 58 mm) |
+
+
+## Publicar sin estar en la laptop (unión autorizada)
+Cuando me dices "autorizo", le pongo la etiqueta `autorizado` al PR. GitHub corre las pruebas y, si pasan, une el PR y publica la página solo. Solo funciona con PRs de mi rama `claude/…`. Sin tu "autorizo" no pongo la etiqueta y no se une nada. Archivo: `.github/workflows/unir-autorizado.yml`.
