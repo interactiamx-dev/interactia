@@ -151,3 +151,14 @@ input.grande { font-size:1.4rem; text-align:right; }
 .menu a.sub-item { padding-left:1.8rem; font-size:1rem; }
 .menu .menu-accion { text-align:left; background:none; border:0; padding:.8rem .9rem; min-height:48px; border-radius:10px; font-size:1.05rem; color:var(--texto); cursor:pointer; }
 .menu .menu-accion:hover { background:var(--hover); }
+
+.muestra { border-radius:50%; object-fit:cover; display:inline-block; flex:none; border:1px solid var(--borde); }
+.muestra.vacia { background:var(--hover); }
+.var-previa { display:flex; align-items:center; gap:.8rem; padding:.7rem; background:var(--hover); border-radius:14px; margin-bottom:.6rem; }
+.variantes-cab { display:flex; justify-content:space-between; align-items:center; margin-top:.6rem; }
+.chips-var { display:grid; grid-template-columns:repeat(auto-fill,minmax(5.5rem,1fr)); gap:.4rem; margin:.4rem 0; }
+.chip-var { display:flex; flex-direction:column; align-items:center; gap:.3rem; padding:.55rem .4rem; border:1px solid var(--borde); border-radius:12px; background:var(--papel); color:var(--texto); cursor:pointer; font-size:.95rem; }
+.chip-var.on { background:var(--acento); color:#fff; border-color:var(--acento); }
+.fila-btn { display:flex; gap:.5rem; flex-wrap:wrap; margin:.4rem 0; }
+.campo-si { display:flex; gap:.5rem; align-items:center; padding:.4rem 0; }
+.franja { text-align:center; font-size:.82rem; color:var(--suave,var(--texto)); opacity:.8; padding:.4rem .8rem; background:var(--hover); border-bottom:1px solid var(--borde); }

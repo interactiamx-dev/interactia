@@ -197,6 +197,14 @@ try {
   await page.click('text=Cargar catálogo inicial');
   await page.waitForSelector('.toast:has-text("0 categoría")');
   paso('catálogo inicial carga las 5 categorías de Mostrador y no se duplica');
+  // Colores y tonos (Entintado)
+  await ir('venta'); await inicio().catch(() => {}); await cat('Micas');
+  await page.click('.prod:has-text("Entintado")');
+  await page.click('.modal .chip-var:has-text("Azul")');
+  await page.click('.modal .chip-var:has-text("Tono 2")');
+  await page.click('.modal-acciones .primario:has-text("Agregar")');
+  await page.waitForSelector('.tk-lineas :text("Azul · Tono 2"), .ticket :text("Azul · Tono 2")');
+  paso('Entintado pide color y tono; el recibo dice "Azul · Tono 2"');
   await aj('general');
   await page.locator('select[aria-label="Vista del Mostrador"]').selectOption('cuadros');
   await ir('venta');

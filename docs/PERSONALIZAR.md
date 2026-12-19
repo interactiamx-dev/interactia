@@ -69,3 +69,8 @@ Todo lo cargado se puede editar después en **Catálogo**.
 ## `config/ejemplos.json`
 
 Productos y clientes de prueba que se cargan desde Configuración → Opciones de la demo. Los precios van en pesos.
+
+
+## Colores y tonos de un artículo (ej. Entintado)
+En Catálogo, al editar un artículo marca **Este artículo tiene colores y tonos**. Con **+** agregas colores o tonos, cambias su nombre y subes una foto de la muestra de cada combinación. El precio y el costo son los mismos para todos. Al vender, la app pide el color y el tono y el recibo lo anota (ej. "Entintado · Azul · Tono 2").
+En `config/catalogo_inicial.json` el campo `variantes` (`colores`, `tonos` y `fotos`) hace lo mismo; las fotos van en la carpeta `muestras/`.

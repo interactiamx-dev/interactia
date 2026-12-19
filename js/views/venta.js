@@ -1,4 +1,5 @@
 import * as db from '../db.js';
+import { elegirVariante } from '../variantes.js';
 import { calcularTotales, evaluarPagos, sugerenciasEfectivo } from '../calc.js';
 import { registrarVenta } from '../servicios.js';
 import { ticketNodo, imprimirNodo } from '../ticket.js';
@@ -87,7 +88,8 @@ export default {
     }
 
     async function agregar(p) {
-      let cantidad = 1, precio = p.precio;
+      let cantidad = 1, precio = p.precio, sufijo = '';
+      if (p.variantes) { const x = await elegirVariante(p); if (!x) return; sufijo = ' · ' + x; }
       if (p.precioAbierto) {
         const v = await pedirValor({ titulo: p.nombre, etiqueta: 'Precio ($)', texto: 'Agregar' });
         if (v == null) return;
@@ -101,9 +103,9 @@ export default {
         if (!(cantidad > 0)) return toast('Escribe una cantidad mayor a cero', 'error');
       }
       if (!revisarExistencia(p, cantidad)) return;
-      const ya = !p.precioAbierto && p.vendidoPor !== 'peso' && carrito.lineas.find((l) => l.productoId === p.id && !l.nota && l.precio === precio);
+      const ya = !p.precioAbierto && p.vendidoPor !== 'peso' && carrito.lineas.find((l) => l.productoId === p.id && !l.nota && l.precio === precio && l.nombre === p.nombre + sufijo);
       if (ya) ya.cantidad += cantidad;
-      else carrito.lineas.push({ id: uid(), productoId: p.id, nombre: p.nombre, cantidad, precio, costo: p.costo || 0, vendidoPor: p.vendidoPor || 'pieza', gravable: !!p.impuesto, nota: '' });
+      else carrito.lineas.push({ id: uid(), productoId: p.id, nombre: p.nombre + sufijo, cantidad, precio, costo: p.costo || 0, vendidoPor: p.vendidoPor || 'pieza', gravable: !!p.impuesto, nota: '' });
       cambio();
     }
     function revisarExistencia(p, extra) {

@@ -1,4 +1,5 @@
 import * as db from '../db.js';
+import { editorVariantes } from '../variantes.js';
 import { h, money, num, abrirModal, confirmar, formulario, toast, uid, norm, icono, ordenarCategorias } from '../util.js';
 
 const COLORES = ['#007D90', '#164C59', '#2f9e8f', '#5b7fa6', '#8a6d3b', '#e8590c', '#d6336c', '#7048e8'];
@@ -140,11 +141,12 @@ export default {
         { id: 'activo', etiqueta: 'Visible en la pantalla de venta', tipo: 'si_no' },
       ];
       const f = formulario(campos, prod ? { ...prod, vendidoPor: prod.vendidoPor || 'pieza' } : { vendidoPor: 'pieza', activo: true, impuesto: true, categoriaId: catPorDefecto });
+      const ev = editorVariantes(prod?.variantes);
       const fe = extras.length ? formulario(extras, prod?.extra || {}) : null;
       if (!nuevo) f.campo('existencia').disabled = true; // la existencia solo se cambia con ajustes (queda historial)
       abrirModal({
         titulo: nuevo ? 'Nuevo producto' : 'Editar producto',
-        cuerpo: h('div', {}, f.el, fe?.el ? h('div', {}, h('h3', {}, 'Datos adicionales'), fe.el) : null),
+        cuerpo: h('div', {}, f.el, h('h3', {}, 'Colores y tonos'), ev.el, fe?.el ? h('div', {}, h('h3', {}, 'Datos adicionales'), fe.el) : null),
         acciones: [
           nuevo ? { texto: 'Cancelar' } : { texto: 'Eliminar', clase: 'peligro', onClick: async () => {
             if (!(await confirmar(`¿Eliminar “${prod.nombre}”? Los recibos anteriores se conservan. Si solo quieres dejar de venderlo, mejor desmarca “Visible en la pantalla de venta”.`, { si: 'Eliminar', peligro: true }))) return false;
@@ -157,7 +159,7 @@ export default {
             if (!v.precioAbierto && v.precio <= 0 && !(await confirmar('El precio es $0.00. ¿Guardar así?', { si: 'Guardar así' }))) return false;
             if (v.sku && productos.some((p) => p.id !== prod?.id && p.sku && p.sku === v.sku)) { toast('Ya existe otro producto con esa REF', 'error'); return false; }
             const base = prod || { id: uid(), creado: new Date().toISOString(), existencia: 0 };
-            const p = { ...base, ...v, categoriaId: v.categoriaId || null, existencia: nuevo ? v.existencia ?? 0 : base.existencia, minimo: v.minimo ?? 0, extra: fe ? fe.leer() : base.extra || {} };
+            const p = { ...base, ...v, categoriaId: v.categoriaId || null, existencia: nuevo ? v.existencia ?? 0 : base.existencia, minimo: v.minimo ?? 0, extra: fe ? fe.leer() : base.extra || {}, variantes: ev.leer() };
             await db.guardar('productos', p);
             toast('Producto guardado', 'ok'); await cargar();
           } },
