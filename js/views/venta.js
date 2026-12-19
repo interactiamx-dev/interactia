@@ -293,7 +293,7 @@ export default {
       btnOk.onclick = async () => {
         btnOk.disabled = true;
         try {
-          const venta = await registrarVenta(cfg, carrito, pagos);
+          const venta = await registrarVenta(cfg, carrito, pagos, ctx.usuario);
           m.cerrar();
           carrito = vacio(); if (tp?.activo) carrito.tipoPedido = tp.opciones[0]?.id || null;
           await persistir();

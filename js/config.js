@@ -17,11 +17,23 @@ export async function cargarConfig() {
   return cfg;
 }
 
+const CLAVE_TEMA = 'interactia_tema';
+export const modoTema = (ui) => localStorage.getItem(CLAVE_TEMA) || ui.tema?.modo || 'claro';
+
+/** Aplica colores (de config/ui.json) y el modo claro / oscuro / auto. */
 export function aplicarTema(ui) {
   const t = ui.tema || {};
-  const r = document.documentElement.style;
-  if (t.color_principal) r.setProperty('--principal', t.color_principal);
-  if (t.color_fondo) r.setProperty('--fondo', t.color_fondo);
-  if (t.color_texto) r.setProperty('--texto', t.color_texto);
-  if (t.radio) r.setProperty('--radio', t.radio);
+  let st = document.getElementById('tema-config');
+  if (!st) { st = document.createElement('style'); st.id = 'tema-config'; document.head.append(st); }
+  const vars = (o) => Object.entries(o || {}).filter(([k]) => !k.startsWith('_')).map(([k, v]) => `--${k.replace(/_/g, '-')}:${v};`).join('');
+  st.textContent = `:root{${vars(t.claro)}${t.radio ? `--radio:${t.radio};` : ''}}html[data-tema=oscuro]{${vars(t.oscuro)}}`;
+  const poner = () => {
+    const m = modoTema(ui);
+    const oscuro = m === 'oscuro' || (m === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro';
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', oscuro ? '#111C20' : '#007D90');
+  };
+  poner();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', poner);
+  return { cambiar(m) { localStorage.setItem(CLAVE_TEMA, m); poner(); }, actual: () => modoTema(ui) };
 }

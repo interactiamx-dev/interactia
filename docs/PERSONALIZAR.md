@@ -13,7 +13,9 @@ Después de cambiar un archivo: abre la app con internet, y si no ves el cambio 
 
 | Quiero… | Cambio… |
 |---|---|
-| Otro color principal | `"color_principal": "#1f6feb"` por el color que quieras (código de 6 caracteres) |
+| Cambiar un color | En `tema → claro` u `oscuro`, agrega por ejemplo `"principal": "#007D90"`. Nombres: `principal`, `acento`, `fondo`, `papel`, `texto`, `titulo`, `suave`, `borde`, `panel`, `ok`, `aviso`, `peligro` |
+| Que abra en oscuro | `"modo": "oscuro"` (o `"auto"` para seguir al equipo). Cada equipo también lo cambia con el botón de arriba |
+| Qué ve cada puesto | En `roles → vendedor → menu` pon la lista de secciones, por ejemplo `["venta", "clientes"]` |
 | Ocultar una sección | En `menu`, pon `"activo": false` en esa sección |
 | Cambiar el orden del menú | Cambia el orden de las líneas de `menu` |
 | Cambiar una palabra | En `textos`, agrega por ejemplo `"venta.cobrar": "Pagar"` |
@@ -32,6 +34,7 @@ Después de cambiar un archivo: abre la app con internet, y si no ves el cambio 
 
 ## `config/flujos.json` — pasos y datos extra
 
+- `acceso`: largo del PIN (`largo_pin`), minutos sin usar antes de bloquear (`bloquear_tras_minutos`, 0 = nunca) y espera tras fallar (`intentos_antes_de_esperar`, `segundos_de_espera`).
 - `pedir_cliente`: `true` obliga a elegir cliente antes de cobrar.
 - `permitir_descuento`, `permitir_notas_en_linea`, `permitir_cuentas_abiertas`: `true`/`false` para mostrar u ocultar.
 - `vender_sin_existencia`: `false` impide vender más de lo que hay en inventario.
