@@ -16,8 +16,8 @@ page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); })
 const paso = (t) => console.log('✓', t);
 const ir = async (sec) => {
   await page.click('.btn-menu');
-  if (sec === 'ajustes') { await page.evaluate(() => { location.hash = '#ajustes'; }); await page.keyboard.press('Escape'); return; }
-  if (sec === 'catalogo') await page.evaluate(() => { document.querySelector('.menu details').open = true; });
+  
+  if (sec === 'catalogo' || sec === 'inventario' || sec === 'clientes') { await page.click('.menu a[href="#ajustes"]'); await page.click(`.fila-lista:has-text("${{ catalogo: "Catálogo", inventario: "Inventario", clientes: "Clientes" }[sec]}")`); return; }
   await page.click(`.menu a[href="#${sec}"]`);
 };
 const cat = (n) => page.click(`.cat-fila:has-text("${n}")`);
@@ -135,7 +135,7 @@ try {
   await page.waitForTimeout(500);
   for (const d of '5678') await page.click(`.pin-teclado button:text-is("${d}")`);
   await page.waitForSelector('.btn-cab:has-text("Ana")');
-  assert.equal(await page.locator('.menu summary').count(), 0);
+  assert.equal(await page.locator('.menu a[href="#ajustes"]').count(), 0);
   assert.equal(await page.locator('.menu a[href="#catalogo"]').count(), 0);
   assert.equal(await page.locator('.menu a[href="#venta"]').count(), 1);
   paso('vendedor entra por PIN y NO ve Ajustes ni Catálogo');
@@ -146,7 +146,7 @@ try {
   await page.click('.btn-cab:has-text("Ana")');
   await page.waitForSelector('.pin');
   for (const d of '1234') await page.click(`.pin-teclado button:text-is("${d}")`);
-  await page.waitForSelector('.menu summary', { state: 'attached' });
+  await page.waitForSelector('.menu a[href="#ajustes"]', { state: 'attached' });
   paso('cambio de usuario: el dueño vuelve a ver Ajustes');
   await ir('reportes');
   await page.click('.fila-lista:has-text("Recibo #2")');

@@ -230,11 +230,14 @@ export default {
         ...contenido));
       return;
     }
-    const fila2 = (icono_, titulo, ir, sub_) => h('button', { class: 'fila-lista', type: 'button', onclick: ir }, h('span', { class: 'ico-fila', 'aria-hidden': 'true' }, icono_), h('div', { class: 'crece' }, h('strong', {}, titulo), sub_ ? h('div', { class: 'sub' }, sub_) : null), h('span', { class: 'flecha' }, '›'));
+    const fila2 = (titulo, ir) => h('button', { class: 'fila-lista', type: 'button', onclick: ir }, h('div', { class: 'crece' }, h('strong', {}, titulo)));
     root.replaceChildren(h('div', { class: 'vista' },
-      h('div', { class: 'vista-cab' }, h('h1', {}, 'Configuración')),
+      h('div', { class: 'vista-cab' }, h('h1', { class: 'crece' }, 'Configuración'),
+        h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Ir a Ventas', onclick: () => { location.hash = 'venta'; } }, '⌂')),
       h('div', { class: 'lista' },
-        fila2('📦', 'Catálogo', () => { location.hash = 'catalogo'; }, 'Categorías y artículos'),
-        ...Object.entries(PAGINAS).map(([k, pg]) => fila2(pg.icono, pg.titulo, () => { location.hash = 'ajustes/' + k; })))));
+        fila2('Catálogo', () => { location.hash = 'catalogo'; }),
+        ...Object.entries(PAGINAS).map(([k, pg]) => fila2(pg.titulo, () => { location.hash = 'ajustes/' + k; })),
+        fila2('Inventario', () => { location.hash = 'inventario'; }),
+        fila2('Clientes', () => { location.hash = 'clientes'; }))));
   },
 };
