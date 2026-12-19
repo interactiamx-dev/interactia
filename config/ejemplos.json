@@ -1,5 +1,5 @@
 {
-  "_ayuda": "Datos de ejemplo para probar. Precios en pesos. Se cargan desde Ajustes → Cargar datos de ejemplo.",
+  "_ayuda": "Datos de ejemplo para probar. Precios en pesos. Se cargan desde Configuración → Datos de prueba y aplicación → Cargar datos de ejemplo.",
   "categorias": [
     { "nombre": "Bebidas", "color": "#2f81f7" },
     { "nombre": "Comida", "color": "#e8590c" },

@@ -3,7 +3,7 @@ import { calcularTotales, evaluarPagos, sugerenciasEfectivo } from '../calc.js';
 import { registrarVenta } from '../servicios.js';
 import { ticketNodo, imprimirNodo } from '../ticket.js';
 import { abrirFormCliente } from './clientes.js';
-import { h, money, num, uid, norm, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha } from '../util.js';
+import { h, money, num, uid, norm, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias } from '../util.js';
 
 const vacio = () => ({ lineas: [], descuento: null, clienteId: null, clienteNombre: '', tipoPedido: null, nota: '', cuentaId: null, cuentaNombre: '' });
 let carrito = null; // el ticket en curso se conserva aunque cambies de pantalla
@@ -18,7 +18,8 @@ export default {
     carrito ??= (await db.ajuste('carrito', null)) || vacio();
     if (tp?.activo && !carrito.tipoPedido) carrito.tipoPedido = tp.opciones[0]?.id || null;
 
-    const [prodsTodos, categorias, cuentas0] = await Promise.all([db.todos('productos'), db.todos('categorias'), db.todos('cuentas')]);
+    const [prodsTodos, categoriasSin, cuentas0] = await Promise.all([db.todos('productos'), db.todos('categorias'), db.todos('cuentas')]);
+    const categorias = ordenarCategorias(categoriasSin);
     const productos = prodsTodos.filter((p) => p.activo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
     const porId = new Map(productos.map((p) => [p.id, p]));
     let cuentasN = cuentas0.length;
@@ -48,7 +49,7 @@ export default {
 
     function pintarChips() {
       const b = (id, nombre, color) => h('button', { type: 'button', class: 'chip' + (catSel === id ? ' activo' : ''), style: color ? { '--c': color } : null, onclick: () => { catSel = id; pintarChips(); pintarProductos(); } }, nombre);
-      chips.replaceChildren(b('', 'Todo'), ...categorias.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map((c) => b(c.id, c.nombre, c.color)));
+      chips.replaceChildren(b('', 'Todo'), ...categorias.map((c) => b(c.id, c.nombre, c.color)));
     }
     function pintarProductos() {
       const inicio = vista !== 'todo' && catSel === null && !q;
@@ -70,7 +71,7 @@ export default {
           return h('button', { type: 'button', class: 'cat-fila', style: { '--c': c.color || '#8b95a5' }, onclick: () => { catSel = c.id; pintarProductos(); } },
             h('span', {}, c.nombre, h('div', { class: 'sub' }, `${n} artículo${n === 1 ? '' : 's'}`)), h('span', { class: 'flecha', 'aria-hidden': 'true' }, '›'));
         }) : productos.length ? [h('button', { type: 'button', class: 'cat-fila', onclick: () => { catSel = '_sin'; pintarProductos(); } }, h('span', {}, 'Todos los artículos'), h('span', { class: 'flecha' }, '›'))]
-          : [h('p', { class: 'vacio' }, 'No hay productos. Ve a Catálogo para crearlos (o carga el catálogo inicial en Ajustes).')]));
+          : [h('p', { class: 'vacio' }, 'No hay productos. Ve a Catálogo para crearlos (o carga el catálogo inicial en Configuración → Datos de prueba).')]));
         return;
       }
       grid.className = 'cuadricula';

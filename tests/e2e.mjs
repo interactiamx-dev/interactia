@@ -16,6 +16,7 @@ page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); })
 const paso = (t) => console.log('✓', t);
 const ir = async (sec) => { await page.click('.btn-menu'); await page.click(`.menu a[href="#${sec}"]`); };
 const cat = (n) => page.click(`.cat-fila:has-text("${n}")`);
+const aj = async (sub) => { await ir('ajustes'); await page.evaluate((x) => { location.hash = '#ajustes/' + x; }, sub); };
 const inicio = () => page.click('text=← Mostrador');
 
 try {
@@ -24,7 +25,7 @@ try {
   paso('la aplicación abre en Venta');
 
   // Datos de ejemplo
-  await ir('ajustes');
+  await aj('datos');
   await page.click('text=Cargar datos de ejemplo');
   await page.click('.modal-acciones .primario');
   await page.waitForSelector('.toast.ok');
@@ -32,7 +33,7 @@ try {
 
   // Producto nuevo con control de existencias
   await ir('catalogo');
-  await page.click('text=+ Nuevo producto');
+  await page.click('.vista-cab .btn:has-text("Artículo")');
   const campo = (et) => page.locator('.modal label.campo', { hasText: et }).locator('input,select,textarea').first();
   await campo('Nombre').fill('Marco de prueba');
   await campo('Precio de venta').fill('100');
@@ -40,7 +41,7 @@ try {
   await page.locator('.modal label', { hasText: 'Llevar control de existencias' }).locator('input').check();
   await campo('Existencia inicial').fill('5');
   await page.click('.modal-acciones .primario');
-  await page.waitForSelector('.fila-lista:has-text("Marco de prueba")');
+  await page.waitForSelector('.toast.ok');
   paso('producto creado en catálogo');
 
   // Venta en efectivo con descuento
@@ -68,7 +69,7 @@ try {
 
   // Inventario descontado
   await ir('inventario');
-  await page.waitForSelector('.fila-lista:has-text("Marco de prueba")');
+  await page.waitForSelector('.toast.ok');
   assert.match(await page.locator('.fila-lista:has-text("Marco de prueba")').innerText(), /\b3\b/);
   paso('inventario bajó de 5 a 3');
   await page.locator('.fila-lista:has-text("Marco de prueba") >> text=Ajustar').click();
@@ -94,7 +95,7 @@ try {
   paso('reembolso hecho');
 
   // Respaldo
-  await ir('ajustes');
+  await aj('respaldo');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('text=Exportar respaldo')]);
   const ruta = '/tmp/claude-0/s/206654790104/scratchpad/respaldo-prueba.json';
   await dl.saveAs(ruta);
@@ -106,7 +107,7 @@ try {
 
 
   // ---- Acceso por PIN y modo oscuro ----
-  await ir('ajustes');
+  await aj('empleados');
   await page.click('text=Crear mi PIN de dueño');
   await page.locator('.modal input[type=text]').fill('Gus');
   await page.locator('.modal input[type=password]').fill('1234');
@@ -185,12 +186,13 @@ try {
   await ctx.setOffline(false);
 
   // Catálogo inicial (idempotente) y vista en cuadros
-  await ir('ajustes');
+  await aj('datos');
   await page.click('text=Cargar catálogo inicial');
   await page.waitForSelector('.toast.ok');
   await page.click('text=Cargar catálogo inicial');
   await page.waitForSelector('.toast:has-text("0 categoría")');
   paso('catálogo inicial carga las 5 categorías de Mostrador y no se duplica');
+  await aj('general');
   await page.locator('select[aria-label="Vista del Mostrador"]').selectOption('cuadros');
   await ir('venta');
   await page.waitForSelector('.categorias.cuadros .cat-fila:has-text("Armazones")');

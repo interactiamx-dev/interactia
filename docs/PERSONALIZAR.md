@@ -7,7 +7,7 @@ Se editan directamente en GitHub (botón del lápiz ✏️ al abrir el archivo) 
 > Una coma de más o de menos hace que la app avise *"No pude leer la configuración"*. Si pasa, deshaz el último cambio.
 > Las líneas que empiezan con `_` son notas para ti; no hacen nada.
 
-Después de cambiar un archivo: abre la app con internet, y si no ves el cambio ve a **Ajustes → Actualizar la aplicación**.
+Después de cambiar un archivo: abre la app con internet, y si no ves el cambio ve a **Configuración → Datos de prueba y aplicación → Actualizar la aplicación**.
 
 ## `config/ui.json` — cómo se ve
 
@@ -25,11 +25,12 @@ Después de cambiar un archivo: abre la app con internet, y si no ves el cambio 
 ## `config/app.json` — reglas del negocio
 
 - **Impuestos**: `tasa` (16 = 16 %), `modo`: `"incluido"` (el precio ya lo trae) o `"agregado"` (se suma al cobrar). Si no cobras IVA, pon `"activo": false`.
-- **Formas de pago**: agrega líneas como `{ "id": "vales", "nombre": "Vales", "da_cambio": false }`.
+- **Formas de pago y descuentos**: se editan dentro de la app (Configuración → Formas de pago / General). Lo que pongas ahí tiene prioridad sobre este archivo. En el archivo se agregan líneas como `{ "id": "vales", "nombre": "Vales", "da_cambio": false }`.
 - **Descuentos rápidos**: `"tipo": "porcentaje"` (valor = %) o `"monto"` (valor = pesos).
 - **Tipos de pedido** (comer aquí / llevar / domicilio): cambia `"activo": true`.
 - **Motivos de ajuste de inventario**: `"modo"` puede ser `sumar`, `restar` o `fijar`.
-- **Datos del negocio** (nombre, teléfono, mensaje del ticket): también se editan en la app, en Ajustes.
+- **Proveedores**: las pestañas salen de `proveedores → tipos` (ej. `["Laboratorios", "Distribuidoras"]` o solo `["Proveedores"]`). Los registros se capturan en Configuración → Proveedores.
+- **Datos del negocio** (nombre, teléfono, mensaje del ticket): también se editan en la app, en Configuración → General.
 - **Moneda**: `codigo` (MXN, USD…) y `locale` (es-MX, es-CO…).
 
 ## `config/flujos.json` — pasos y datos extra
@@ -53,7 +54,7 @@ Tipos disponibles: `texto`, `numero`, `area` (texto largo), `si_no`, `fecha`, y 
 
 ## `config/catalogo_inicial.json` — tu catálogo de arranque
 
-Aquí van tus categorías y artículos (precios en pesos). Luego, en la app: **Ajustes → Cargar catálogo inicial**.
+Aquí van tus categorías y artículos (precios en pesos). Luego, en la app: **Configuración → Datos de prueba y aplicación → Cargar catálogo inicial**.
 No duplica lo que ya exista, así que se puede volver a pulsar cada vez que se agreguen artículos al archivo.
 Un artículo se escribe así (el campo `_formato_producto` del archivo muestra todos los datos posibles):
 
@@ -63,8 +64,8 @@ Un artículo se escribe así (el campo `_formato_producto` del archivo muestra t
 
 Todo lo cargado se puede editar después en **Catálogo**.
 
-**Vista del Mostrador** (pantalla de Venta): en `config/ui.json → venta → vista_mostrador` pon `"filas"`, `"cuadros"` o `"todo"`. Cada equipo también puede elegirla en Ajustes → Apariencia.
+**Vista del Mostrador** (pantalla de Venta): en `config/ui.json → venta → vista_mostrador` pon `"filas"`, `"cuadros"` o `"todo"`. Cada equipo también puede elegirla en Configuración → General.
 
 ## `config/ejemplos.json`
 
-Productos y clientes de prueba que se cargan desde Ajustes. Los precios van en pesos.
+Productos y clientes de prueba que se cargan desde Configuración → Datos de prueba y aplicación. Los precios van en pesos.

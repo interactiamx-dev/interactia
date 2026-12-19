@@ -1,5 +1,5 @@
 {
-  "_ayuda": "Tu catálogo de arranque. Agrega aquí categorías y artículos (precios en pesos) y luego pulsa Ajustes → Cargar catálogo inicial. No duplica lo que ya exista. Guía: docs/PERSONALIZAR.md",
+  "_ayuda": "Tu catálogo de arranque. Agrega aquí categorías y artículos (precios en pesos) y luego pulsa Configuración → Datos de prueba y aplicación → Cargar catálogo inicial. No duplica lo que ya exista. Guía: docs/PERSONALIZAR.md",
   "categorias": [
     {
       "nombre": "Armazones",
@@ -22,7 +22,176 @@
       "color": "#8a6d3b"
     }
   ],
-  "productos": [],
+  "productos": [
+    {
+      "nombre": "Mica: Monofocal",
+      "categoria": "Micas",
+      "precio": 550,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Mica: Bifocal",
+      "categoria": "Micas",
+      "precio": 899,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Mica: Bifocal Esp.",
+      "categoria": "Micas",
+      "precio": 1125,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Mica: Progresivo",
+      "categoria": "Micas",
+      "precio": 1470,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Mica: Progresivo Esp.",
+      "categoria": "Micas",
+      "precio": 1850,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Mica: Graduación",
+      "categoria": "Micas",
+      "precio": 0,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Material: CR-W",
+      "categoria": "Micas",
+      "precio": 0,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Material: High Index",
+      "categoria": "Micas",
+      "precio": 400,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Material: Super HI",
+      "categoria": "Micas",
+      "precio": 1090,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Material: Policarbonato",
+      "categoria": "Micas",
+      "precio": 700,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Material: Poli-Especial",
+      "categoria": "Micas",
+      "precio": 1650,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Tratamiento: Antirreflejante",
+      "categoria": "Micas",
+      "precio": 290,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Tratamiento: Filtro azul",
+      "categoria": "Micas",
+      "precio": 575,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Tratamiento: Fotocromático",
+      "categoria": "Micas",
+      "precio": 675,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Tratamiento: Entintado",
+      "categoria": "Micas",
+      "precio": 850,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Tratamiento: Polarizado",
+      "categoria": "Micas",
+      "precio": 1800,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Alto índice: Más de 2 dioptrías",
+      "categoria": "Micas",
+      "precio": 350,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Alto índice: Más de 4 dioptrías",
+      "categoria": "Micas",
+      "precio": 650,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Alto índice: Más de 6 dioptrías",
+      "categoria": "Micas",
+      "precio": 950,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Alto índice: Más de 8 dioptrías",
+      "categoria": "Micas",
+      "precio": 1200,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    },
+    {
+      "nombre": "Alto índice: Más de 10 dioptrías",
+      "categoria": "Micas",
+      "precio": 1300,
+      "seguir": false,
+      "impuesto": true,
+      "activo": true
+    }
+  ],
   "_formato_producto": {
     "nombre": "Armazón de ejemplo",
     "categoria": "Armazones",

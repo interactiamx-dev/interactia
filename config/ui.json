@@ -40,7 +40,7 @@
     {
       "id": "ajustes",
       "icono": "⚙️",
-      "texto": "Ajustes",
+      "texto": "Configuración",
       "activo": true
     }
   ],
@@ -55,7 +55,7 @@
     "venta.cobrar": "Cobrar"
   },
   "roles": {
-    "_nota": "Qué secciones ve cada rol. 'todos' = todas. Los roles se asignan en Ajustes → Personal y PIN.",
+    "_nota": "Qué secciones ve cada rol. 'todos' = todas. Los roles se asignan en Configuración → Empleados.",
     "dueno": {
       "nombre": "Dueño",
       "menu": "todos"

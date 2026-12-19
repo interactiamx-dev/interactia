@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { descargar, sello, aCSV, uid } from './util.js';
 
-export const VERSION_APP = '0.3.0';
+export const VERSION_APP = '0.4.0';
 
 export async function armarRespaldo() {
   const datos = {};
@@ -20,7 +20,7 @@ export async function exportarRespaldo() {
 
 export function validarRespaldo(r) {
   if (!r || r.app !== 'interactia' || !r.datos) throw new Error('Este archivo no es un respaldo de Interactia');
-  for (const t of db.TABLAS) if (!Array.isArray(r.datos[t])) throw new Error(`El respaldo está incompleto (falta “${t}”)`);
+  for (const t of db.TABLAS) { if (r.datos[t] === undefined && ['proveedores'].includes(t)) r.datos[t] = []; if (!Array.isArray(r.datos[t])) throw new Error(`El respaldo está incompleto (falta “${t}”)`); }
   return r;
 }
 

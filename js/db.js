@@ -1,12 +1,12 @@
 // Base de datos local del navegador (IndexedDB). Guarda todo en el equipo: funciona sin internet.
 
 const NOMBRE = 'interactia';
-export const TABLAS = ['productos', 'categorias', 'clientes', 'ventas', 'movimientos', 'cuentas', 'ajustes'];
+export const TABLAS = ['productos', 'categorias', 'clientes', 'ventas', 'movimientos', 'cuentas', 'proveedores', 'ajustes'];
 let abierta;
 
 function abrir() {
   abierta ??= new Promise((res, rej) => {
-    const r = indexedDB.open(NOMBRE, 1);
+    const r = indexedDB.open(NOMBRE, 2);
     r.onupgradeneeded = () => {
       for (const t of TABLAS) if (!r.result.objectStoreNames.contains(t)) r.result.createObjectStore(t, { keyPath: 'id' });
     };

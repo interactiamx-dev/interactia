@@ -66,12 +66,14 @@ async function iniciar() {
     if (!hayDatos || (dias !== null && dias < cada)) { aviso.hidden = true; return; }
     aviso.hidden = false;
     aviso.replaceChildren('💾 ' + (dias === null ? 'Aún no has hecho un respaldo.' : `Hace ${dias} días que no haces un respaldo.`) + ' ',
-      h('a', { href: '#ajustes' }, 'Hacerlo ahora'));
+      h('a', { href: '#ajustes/respaldo' }, 'Hacerlo ahora'));
   }
 
-  async function mostrar(id) {
-    if (!VISTAS[id] || !menu.some((m) => m.id === id)) id = menu.some((m) => m.id === cfg.ui.inicio) ? cfg.ui.inicio : menu[0].id;
-    actual = id;
+  async function mostrar(ruta) {
+    let [id, ...resto] = String(ruta || '').split('/');
+    ctx.sub = resto.join('/');
+    if (!VISTAS[id] || !menu.some((m) => m.id === id)) { ctx.sub = ''; id = menu.some((m) => m.id === cfg.ui.inicio) ? cfg.ui.inicio : menu[0].id; }
+    actual = ruta;
     nav.replaceChildren(...menu.map((m) => h('a', { href: '#' + m.id, class: m.id === id ? 'activo' : '', 'aria-current': m.id === id ? 'page' : null },
       h('span', { class: 'ico', 'aria-hidden': 'true' }, m.icono), h('span', {}, cfg.t('menu.' + m.id, m.texto)))));
     try { await VISTAS[id].render(contenido, ctx); }
