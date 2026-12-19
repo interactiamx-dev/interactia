@@ -158,13 +158,13 @@ input.grande { font-size:1.4rem; text-align:right; }
 .variantes-cab { display:flex; justify-content:space-between; align-items:center; margin-top:.6rem; }
 .chips-var { display:grid; grid-template-columns:repeat(auto-fill,minmax(5.5rem,1fr)); gap:.4rem; margin:.4rem 0; }
 .chip-var { display:flex; flex-direction:column; align-items:center; gap:.3rem; padding:.55rem .4rem; border:1px solid var(--borde); border-radius:12px; background:var(--papel); color:var(--texto); cursor:pointer; font-size:.95rem; }
-.chip-var.on { background:var(--acento); color:#fff; border-color:var(--acento); }
-.fila-btn { display:flex; gap:.5rem; flex-wrap:wrap; margin:.4rem 0; }
+.chip-var.on { background:var(--principal); color:#fff; border-color:var(--principal); }
+.fila-acc { display:flex; gap:.5rem; flex-wrap:wrap; margin:.4rem 0; }
 .campo-si { display:flex; gap:.5rem; align-items:center; padding:.4rem 0; }
 .franja { text-align:center; font-size:.82rem; color:var(--suave,var(--texto)); opacity:.8; padding:.4rem .8rem; background:var(--hover); border-bottom:1px solid var(--borde); }
 .grupo-tit { margin:1.2rem 0 .3rem; font-size:1.15rem; }
 [hidden] { display:none !important; }
-.marca img { background:#ECF8F9; border-radius:10px; padding:4px 12px; height:46px; }
+.marca img { background:#fff; border-radius:10px; padding:4px 12px; height:46px; }
 .btn-cab.usuario { border:0; background:none; padding:.3rem; min-height:40px; color:var(--acento); }
 .red.off { margin-left:.3rem; }
 .fila-art .fila-btn { background:none; border:0; text-align:left; padding:0; color:inherit; cursor:pointer; min-width:0; }
@@ -172,4 +172,8 @@ input.grande { font-size:1.4rem; text-align:right; }
 .ejes { margin:.6rem 0 0; }
 .tabs-eje { display:grid; grid-template-columns:1fr 1fr; gap:.6rem; margin:.5rem 0; }
 .tab-eje { padding:.9rem; font-size:1.1rem; font-weight:700; border:1px solid var(--borde); border-radius:14px; background:var(--papel); color:var(--texto); cursor:pointer; }
-.tab-eje.on { background:var(--acento); color:#fff; border-color:var(--acento); }
+.tab-eje.on { background:var(--principal); color:#fff; border-color:var(--principal); }
+
+.lista-opciones { display:grid; gap:.5rem; margin-top:.6rem; }
+.opcion { display:flex; justify-content:space-between; align-items:center; padding:.9rem 1rem; border:1px solid var(--borde); border-radius:14px; background:var(--papel); color:var(--texto); font-size:1.05rem; cursor:pointer; text-align:left; }
+.opcion.suave { color:var(--suave,var(--texto)); opacity:.75; }
