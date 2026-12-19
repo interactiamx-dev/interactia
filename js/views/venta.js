@@ -22,13 +22,16 @@ export default {
     const productos = prodsTodos.filter((p) => p.activo !== false).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
     const porId = new Map(productos.map((p) => [p.id, p]));
     let cuentasN = cuentas0.length;
-    let catSel = '', q = '';
+    const vista = localStorage.getItem('interactia_vista') || cfg.ui.venta?.vista_mostrador || 'filas'; // filas | cuadros | todo
+    let catSel = vista === 'todo' ? '' : null; // null = pantalla de categorías
+    let q = '';
 
     const persistir = () => db.guardarAjuste('carrito', carrito);
     const totales = () => calcularTotales({ lineas: carrito.lineas, descuento: carrito.descuento, impuestos: cfg.app.impuestos });
     const enCarrito = (id) => carrito.lineas.filter((l) => l.productoId === id).reduce((a, l) => a + l.cantidad, 0);
 
     // ---------- Productos ----------
+    const cabMost = h('div', { class: 'mostrador-cab' });
     const chips = h('div', { class: 'chips' });
     const grid = h('div', { class: 'cuadricula' });
     const buscar = h('input', {
@@ -41,13 +44,36 @@ export default {
         if (p) { agregar(p); buscar.value = ''; q = ''; pintarProductos(); } else toast('No encontré ese producto', 'error');
       },
     });
-    const visibles = () => productos.filter((p) => (!catSel || p.categoriaId === catSel) && (!q || norm(p.nombre + ' ' + (p.sku || '') + ' ' + (p.codigo || '')).includes(q)));
+    const visibles = () => productos.filter((p) => (q || !catSel || (catSel === '_sin' ? !p.categoriaId : p.categoriaId === catSel)) && (!q || norm(p.nombre + ' ' + (p.sku || '') + ' ' + (p.codigo || '')).includes(q)));
 
     function pintarChips() {
       const b = (id, nombre, color) => h('button', { type: 'button', class: 'chip' + (catSel === id ? ' activo' : ''), style: color ? { '--c': color } : null, onclick: () => { catSel = id; pintarChips(); pintarProductos(); } }, nombre);
       chips.replaceChildren(b('', 'Todo'), ...categorias.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map((c) => b(c.id, c.nombre, c.color)));
     }
     function pintarProductos() {
+      const inicio = vista !== 'todo' && catSel === null && !q;
+      chips.hidden = vista !== 'todo';
+      // Cabecera del Mostrador (título y fecha, o regreso a las categorías)
+      const sinCat = productos.some((p) => !p.categoriaId);
+      const cats = [...categorias, ...(sinCat && categorias.length ? [{ id: '_sin', nombre: 'Sin categoría', color: '#8b95a5' }] : [])];
+      if (vista === 'todo') cabMost.hidden = true;
+      else {
+        cabMost.hidden = false;
+        if (inicio) cabMost.replaceChildren(h('h1', {}, 'Mostrador'), h('span', { class: 'fecha' }, new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })));
+        else cabMost.replaceChildren(h('button', { class: 'btn chico', type: 'button', onclick: () => { catSel = null; buscar.value = ''; q = ''; pintarProductos(); } }, '← Mostrador'),
+          h('strong', {}, q ? 'Resultados' : cats.find((c) => c.id === catSel)?.nombre || ''));
+      }
+      if (inicio) {
+        grid.className = 'categorias ' + (vista === 'cuadros' ? 'cuadros' : 'filas');
+        grid.replaceChildren(...(cats.length ? cats.map((c) => {
+          const n = productos.filter((p) => (c.id === '_sin' ? !p.categoriaId : p.categoriaId === c.id)).length;
+          return h('button', { type: 'button', class: 'cat-fila', style: { '--c': c.color || '#8b95a5' }, onclick: () => { catSel = c.id; pintarProductos(); } },
+            h('span', {}, c.nombre, h('div', { class: 'sub' }, `${n} artículo${n === 1 ? '' : 's'}`)), h('span', { class: 'flecha', 'aria-hidden': 'true' }, '›'));
+        }) : productos.length ? [h('button', { type: 'button', class: 'cat-fila', onclick: () => { catSel = '_sin'; pintarProductos(); } }, h('span', {}, 'Todos los artículos'), h('span', { class: 'flecha' }, '›'))]
+          : [h('p', { class: 'vacio' }, 'No hay productos. Ve a Catálogo para crearlos (o carga el catálogo inicial en Ajustes).')]));
+        return;
+      }
+      grid.className = 'cuadricula';
       const vis = visibles();
       grid.replaceChildren(...(vis.length ? vis.map((p) => {
         const cat = categorias.find((c) => c.id === p.categoriaId);
@@ -56,7 +82,7 @@ export default {
           h('span', { class: 'prod-nombre' }, p.nombre),
           h('span', { class: 'prod-precio' }, p.precioAbierto ? 'Precio abierto' : money(p.precio) + (p.vendidoPor === 'peso' ? ' /kg' : '')),
           cfg.ui.venta?.mostrar_existencias && p.seguirInventario ? h('span', { class: 'prod-stock' + (bajo ? ' bajo' : '') }, `${num(p.existencia)} disp.`) : null);
-      }) : [h('p', { class: 'vacio' }, productos.length ? 'Sin resultados.' : 'No hay productos. Ve a Catálogo para crearlos (o carga datos de ejemplo en Ajustes).')]));
+      }) : [h('p', { class: 'vacio' }, productos.length ? (catSel ? 'Esta categoría aún no tiene artículos. Agrégalos en Catálogo.' : 'Sin resultados.') : 'No hay productos. Ve a Catálogo para crearlos.')]));
     }
 
     async function agregar(p) {
@@ -314,7 +340,7 @@ export default {
     }
 
     root.replaceChildren(h('div', { class: 'venta' },
-      h('section', { class: 'venta-productos' }, buscar, chips, grid),
+      h('section', { class: 'venta-productos' }, buscar, cabMost, chips, grid),
       panel, barraMovil));
     pintarChips(); pintarProductos(); pintarTicket();
   },

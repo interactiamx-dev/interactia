@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { descargar, sello, aCSV, uid } from './util.js';
 
-export const VERSION_APP = '0.2.0';
+export const VERSION_APP = '0.3.0';
 
 export async function armarRespaldo() {
   const datos = {};
@@ -56,15 +56,33 @@ export async function exportarCSV(que) {
   descargar(`interactia-${que}-${sello()}.csv`, aCSV(filas), 'text/csv');
 }
 
-export async function cargarEjemplos() {
-  const ej = await (await fetch('config/ejemplos.json', { cache: 'no-cache' })).json();
-  const ids = {};
-  for (const c of ej.categorias || []) { const id = uid(); ids[c.nombre] = id; await db.guardar('categorias', { id, nombre: c.nombre, color: c.color }); }
+async function cargarArchivo(ruta, { omitirExistentes }) {
+  const r = await fetch(ruta, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(`No encontré ${ruta}`);
+  let ej;
+  try { ej = await r.json(); } catch { throw new Error(`${ruta} tiene un error de escritura (revisa comas y comillas)`); }
+  const ahora = new Date().toISOString();
+  const catsActuales = omitirExistentes ? await db.todos('categorias') : [];
+  const prodsActuales = omitirExistentes ? await db.todos('productos') : [];
+  const norm = (t) => String(t || '').trim().toLowerCase();
+  const ids = Object.fromEntries(catsActuales.map((c) => [c.nombre, c.id]));
+  const cuenta = { categorias: 0, productos: 0, clientes: 0 };
+  for (const c of ej.categorias || []) {
+    if (omitirExistentes && catsActuales.some((x) => norm(x.nombre) === norm(c.nombre))) { ids[c.nombre] = catsActuales.find((x) => norm(x.nombre) === norm(c.nombre)).id; continue; }
+    const id = uid(); ids[c.nombre] = id; cuenta.categorias++;
+    await db.guardar('categorias', { id, nombre: c.nombre, color: c.color || '#007D90' });
+  }
   for (const p of ej.productos || []) {
+    if (omitirExistentes && prodsActuales.some((x) => norm(x.nombre) === norm(p.nombre))) continue;
+    cuenta.productos++;
     await db.guardar('productos', {
       id: uid(), nombre: p.nombre, categoriaId: ids[p.categoria] || null, precio: Math.round((p.precio || 0) * 100), costo: Math.round((p.costo || 0) * 100),
-      vendidoPor: p.vendidoPor || 'pieza', precioAbierto: !!p.precioAbierto, impuesto: true, sku: '', codigo: '', seguirInventario: !!p.seguir, existencia: p.existencia || 0, minimo: p.minimo || 0, activo: true, extra: {}, creado: new Date().toISOString(),
+      vendidoPor: p.vendidoPor || 'pieza', precioAbierto: !!p.precioAbierto, impuesto: p.impuesto !== false, sku: p.sku || '', codigo: p.codigo || '',
+      seguirInventario: !!p.seguir, existencia: p.existencia || 0, minimo: p.minimo || 0, activo: p.activo !== false, extra: p.extra || {}, creado: ahora,
     });
   }
-  for (const c of ej.clientes || []) await db.guardar('clientes', { id: uid(), ...c, extra: {}, creado: new Date().toISOString() });
+  for (const c of ej.clientes || []) { cuenta.clientes++; await db.guardar('clientes', { id: uid(), ...c, extra: c.extra || {}, creado: ahora }); }
+  return cuenta;
 }
+export const cargarEjemplos = () => cargarArchivo('config/ejemplos.json', { omitirExistentes: false });
+export const cargarCatalogoInicial = () => cargarArchivo('config/catalogo_inicial.json', { omitirExistentes: true });

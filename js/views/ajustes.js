@@ -1,5 +1,5 @@
 import * as db from '../db.js';
-import { exportarRespaldo, restaurarRespaldo, validarRespaldo, exportarCSV, cargarEjemplos, diasDesdeRespaldo, VERSION_APP } from '../respaldo.js';
+import { exportarRespaldo, restaurarRespaldo, validarRespaldo, exportarCSV, cargarEjemplos, cargarCatalogoInicial, diasDesdeRespaldo, VERSION_APP } from '../respaldo.js';
 import { h, abrirModal, confirmar, formulario, toast, fmtFecha } from '../util.js';
 import { cargarPersonal, guardarPersonal, crearEmpleado, nuevoCodigoRecuperacion, hashPin, nuevaSal } from '../acceso.js';
 import { modoTema } from '../config.js';
@@ -116,8 +116,17 @@ export default {
         personal.length ? h('button', { class: 'btn', type: 'button', onclick: () => ctx.bloquear?.() }, '🔒 Bloquear ahora') : null),
 
       seccion('🎨 Apariencia', 'Claro, oscuro o el que use tu equipo. También puedes cambiarlo con el botón de arriba.',
+        h('label', { class: 'campo' }, h('span', {}, 'Vista del Mostrador (pantalla de Venta)'),
+          h('select', { 'aria-label': 'Vista del Mostrador', onchange: (e) => { localStorage.setItem('interactia_vista', e.target.value); toast('Listo. Ve a Venta para verla.', 'ok'); } },
+            [['filas', 'En filas'], ['cuadros', 'En cuadros'], ['todo', 'Todo junto (categorías arriba y productos)']].map(([v, t]) => h('option', { value: v, selected: (localStorage.getItem('interactia_vista') || cfg.ui.venta?.vista_mostrador || 'filas') === v }, t)))),
         h('select', { 'aria-label': 'Modo de pantalla', onchange: (e) => { localStorage.setItem('interactia_tema', e.target.value); location.reload(); } },
           [['claro', 'Claro'], ['oscuro', 'Oscuro'], ['auto', 'Automático']].map(([v, t]) => h('option', { value: v, selected: modoTema(cfg.ui) === v }, t)))),
+
+      seccion('📦 Catálogo inicial', 'Carga las categorías y productos de tu archivo config/catalogo_inicial.json. No duplica lo que ya exista, así que puedes volver a pulsarlo cuando se agreguen artículos nuevos al archivo.',
+        h('button', { class: 'btn primario', type: 'button', onclick: async () => {
+          try { const r = await cargarCatalogoInicial(); toast(`Listo: ${r.categorias} categoría(s) y ${r.productos} producto(s) nuevos`, 'ok'); }
+          catch (e) { toast(e.message, 'error'); }
+        } }, 'Cargar catálogo inicial')),
 
       seccion('🧪 Datos de ejemplo', 'Carga productos y clientes de prueba para practicar. Puedes borrarlos después desde Catálogo.',
         h('button', { class: 'btn', type: 'button', onclick: async () => {

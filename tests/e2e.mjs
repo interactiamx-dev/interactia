@@ -14,6 +14,9 @@ const errores = [];
 page.on('pageerror', (e) => errores.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
 const paso = (t) => console.log('✓', t);
+const ir = async (sec) => { await page.click('.btn-menu'); await page.click(`.menu a[href="#${sec}"]`); };
+const cat = (n) => page.click(`.cat-fila:has-text("${n}")`);
+const inicio = () => page.click('text=← Mostrador');
 
 try {
   await page.goto(base);
@@ -21,14 +24,14 @@ try {
   paso('la aplicación abre en Venta');
 
   // Datos de ejemplo
-  await page.click('a[href="#ajustes"]');
+  await ir('ajustes');
   await page.click('text=Cargar datos de ejemplo');
   await page.click('.modal-acciones .primario');
   await page.waitForSelector('.toast.ok');
   paso('datos de ejemplo cargados');
 
   // Producto nuevo con control de existencias
-  await page.click('a[href="#catalogo"]');
+  await ir('catalogo');
   await page.click('text=+ Nuevo producto');
   const campo = (et) => page.locator('.modal label.campo', { hasText: et }).locator('input,select,textarea').first();
   await campo('Nombre').fill('Marco de prueba');
@@ -41,9 +44,11 @@ try {
   paso('producto creado en catálogo');
 
   // Venta en efectivo con descuento
-  await page.click('a[href="#venta"]');
+  await ir('venta');
+  await cat('Sin categoría');
   await page.click('.prod:has-text("Marco de prueba")');
   await page.click('.prod:has-text("Marco de prueba")');
+  await inicio(); await cat('Bebidas');
   await page.click('.prod:has-text("Café americano")');
   assert.match(await page.locator('.tk-pie .tot.grande').innerText(), /235\.00/);
   await page.click('text=％ Descuento');
@@ -62,7 +67,7 @@ try {
   paso('cobro en efectivo con cambio $88.50, recibo #1');
 
   // Inventario descontado
-  await page.click('a[href="#inventario"]');
+  await ir('inventario');
   await page.waitForSelector('.fila-lista:has-text("Marco de prueba")');
   assert.match(await page.locator('.fila-lista:has-text("Marco de prueba")').innerText(), /\b3\b/);
   paso('inventario bajó de 5 a 3');
@@ -75,7 +80,7 @@ try {
   paso('ajuste de inventario e historial');
 
   // Reporte
-  await page.click('a[href="#reportes"]');
+  await ir('reportes');
   await page.waitForSelector('.tarjeta.destacada');
   assert.match(await page.locator('.tarjeta.destacada').innerText(), /211\.50|235\.00/);
   const netas = await page.locator('.tarjeta.destacada strong').innerText();
@@ -89,7 +94,7 @@ try {
   paso('reembolso hecho');
 
   // Respaldo
-  await page.click('a[href="#ajustes"]');
+  await ir('ajustes');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('text=Exportar respaldo')]);
   const ruta = '/tmp/claude-0/s/206654790104/scratchpad/respaldo-prueba.json';
   await dl.saveAs(ruta);
@@ -101,7 +106,7 @@ try {
 
 
   // ---- Acceso por PIN y modo oscuro ----
-  await page.click('a[href="#ajustes"]');
+  await ir('ajustes');
   await page.click('text=Crear mi PIN de dueño');
   await page.locator('.modal input[type=text]').fill('Gus');
   await page.locator('.modal input[type=password]').fill('1234');
@@ -128,16 +133,16 @@ try {
   assert.equal(await page.locator('.menu a[href="#catalogo"]').count(), 0);
   assert.equal(await page.locator('.menu a[href="#venta"]').count(), 1);
   paso('vendedor entra por PIN y NO ve Ajustes ni Catálogo');
-  await page.click('.prod >> nth=0');
+  await cat('Bebidas'); await page.click('.prod >> nth=0');
   await page.click('.btn.enorme:has-text("Cobrar")');
   await page.click('.modal-acciones .btn.primario:has-text("Confirmar pago")');
   await page.waitForSelector('text=Venta registrada'); await page.click('text=Nueva venta');
   await page.click('.btn-cab:has-text("Ana")');
   await page.waitForSelector('.pin');
   for (const d of '1234') await page.click(`.pin-teclado button:text-is("${d}")`);
-  await page.waitForSelector('.menu a[href="#ajustes"]');
+  await page.waitForSelector('.menu a[href="#ajustes"]', { state: 'attached' });
   paso('cambio de usuario: el dueño vuelve a ver Ajustes');
-  await page.click('a[href="#reportes"]');
+  await ir('reportes');
   await page.click('.fila-lista:has-text("Recibo #2")');
   assert.match(await page.locator('.modal').innerText(), /Recibo #2/);
   await page.click('.modal-acciones >> text=Cerrar');
@@ -167,21 +172,38 @@ try {
   await page.reload();
   await page.waitForSelector('.pin');
   for (const d of '9999') await page.click(`.pin-teclado button:text-is("${d}")`);
-  await page.click('a[href="#venta"]');
+  await ir('venta');
   await page.waitForSelector('.venta');
   assert.match(await page.locator('.red').innerText(), /Sin internet/);
-  await page.click('.prod:has-text("Café americano")');
+  await cat('Bebidas'); await page.click('.prod:has-text("Café americano")');
   await page.click('.btn.enorme:has-text("Cobrar")');
   await page.click('.modal-acciones .btn.primario:has-text("Confirmar pago")');
   await page.waitForSelector('text=Venta registrada');
   assert.match(await page.locator('.modal').innerText(), /Recibo #3/);
   paso('modo sin internet: la app recarga, pide PIN y vende (recibo #3)');
+  await page.click('text=Nueva venta');
   await ctx.setOffline(false);
+
+  // Catálogo inicial (idempotente) y vista en cuadros
+  await ir('ajustes');
+  await page.click('text=Cargar catálogo inicial');
+  await page.waitForSelector('.toast.ok');
+  await page.click('text=Cargar catálogo inicial');
+  await page.waitForSelector('.toast:has-text("0 categoría")');
+  paso('catálogo inicial carga las 5 categorías de Mostrador y no se duplica');
+  await page.locator('select[aria-label="Vista del Mostrador"]').selectOption('cuadros');
+  await ir('venta');
+  await page.waitForSelector('.categorias.cuadros .cat-fila:has-text("Armazones")');
+  paso('vista del Mostrador en cuadros');
 
   // Celular
   const movil = await browser.newPage({ viewport: { width: 390, height: 780 } });
   await movil.goto(base);
   await movil.waitForSelector('.barra-ticket');
+  await movil.click('.btn-menu');
+  await movil.waitForSelector('.menu a:has-text("Reportes")');
+  await movil.screenshot({ path: '/tmp/claude-0/s/206654790104/scratchpad/movil-menu.png' });
+  await movil.keyboard.press('Escape');
   await movil.screenshot({ path: '/tmp/claude-0/s/206654790104/scratchpad/movil.png' });
   paso('vista de celular carga');
   await page.screenshot({ path: '/tmp/claude-0/s/206654790104/scratchpad/escritorio.png' });

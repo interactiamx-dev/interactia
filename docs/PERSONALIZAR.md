@@ -51,6 +51,20 @@ Después de cambiar un archivo: abre la app con internet, y si no ves el cambio 
 
 Tipos disponibles: `texto`, `numero`, `area` (texto largo), `si_no`, `fecha`, y `lista` (con `"opciones": ["Armazón", "Lente", "Accesorio"]`).
 
+## `config/catalogo_inicial.json` — tu catálogo de arranque
+
+Aquí van tus categorías y artículos (precios en pesos). Luego, en la app: **Ajustes → Cargar catálogo inicial**.
+No duplica lo que ya exista, así que se puede volver a pulsar cada vez que se agreguen artículos al archivo.
+Un artículo se escribe así (el campo `_formato_producto` del archivo muestra todos los datos posibles):
+
+```json
+{ "nombre": "Armazón clásico", "categoria": "Armazones", "precio": 850, "costo": 300, "sku": "ARM-001", "seguir": true, "existencia": 5 }
+```
+
+Todo lo cargado se puede editar después en **Catálogo**.
+
+**Vista del Mostrador** (pantalla de Venta): en `config/ui.json → venta → vista_mostrador` pon `"filas"`, `"cuadros"` o `"todo"`. Cada equipo también puede elegirla en Ajustes → Apariencia.
+
 ## `config/ejemplos.json`
 
 Productos y clientes de prueba que se cargan desde Ajustes. Los precios van en pesos.
