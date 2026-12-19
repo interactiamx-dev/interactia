@@ -167,3 +167,9 @@ input.grande { font-size:1.4rem; text-align:right; }
 .marca img { background:#ECF8F9; border-radius:10px; padding:4px 12px; height:46px; }
 .btn-cab.usuario { border:0; background:none; padding:.3rem; min-height:40px; color:var(--acento); }
 .red.off { margin-left:.3rem; }
+.fila-art .fila-btn { background:none; border:0; text-align:left; padding:0; color:inherit; cursor:pointer; min-width:0; }
+.fila-art.inactivo { opacity:.6; }
+.ejes { margin:.6rem 0 0; }
+.tabs-eje { display:grid; grid-template-columns:1fr 1fr; gap:.6rem; margin:.5rem 0; }
+.tab-eje { padding:.9rem; font-size:1.1rem; font-weight:700; border:1px solid var(--borde); border-radius:14px; background:var(--papel); color:var(--texto); cursor:pointer; }
+.tab-eje.on { background:var(--acento); color:#fff; border-color:var(--acento); }
