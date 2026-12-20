@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { descargar, sello, aCSV, uid } from './util.js';
 
-export const VERSION_APP = '0.9.5';
+export const VERSION_APP = '0.9.6';
 
 export async function armarRespaldo() {
   const datos = {};
@@ -76,7 +76,11 @@ async function cargarArchivo(ruta, { omitirExistentes }) {
   // Versiones anteriores cargaban las micas como "Mica: Monofocal"; se reemplazan por la versión con grupos.
   if (omitirExistentes) for (const x of prodsActuales.filter((x) => /^(Mica|Material|Tratamiento|Alto índice): /.test(x.nombre))) { await db.borrar('productos', x.id); prodsActuales.splice(prodsActuales.indexOf(x), 1); }
   for (const p of ej.productos || []) {
-    if (omitirExistentes && prodsActuales.some((x) => norm(x.nombre) === norm(p.nombre))) continue;
+    const igual = omitirExistentes && prodsActuales.find((x) => norm(x.nombre) === norm(p.nombre));
+    if (igual) { // repara precios dañados por un error de versiones anteriores (más de $99,000.00)
+      if ((igual.precio || 0) > 9900000 || (igual.costo || 0) > 9900000) await db.guardar('productos', { ...igual, precio: igual.precio > 9900000 ? Math.round((p.precio || 0) * 100) : igual.precio, costo: igual.costo > 9900000 ? Math.round((p.costo || 0) * 100) : igual.costo });
+      continue;
+    }
     cuenta.productos++;
     await db.guardar('productos', {
       id: uid(), nombre: p.nombre, categoriaId: ids[p.categoria] || null, precio: Math.round((p.precio || 0) * 100), costo: Math.round((p.costo || 0) * 100),
