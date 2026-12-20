@@ -268,7 +268,10 @@ try {
   await aj('general');
   for (const n of ['Plaza Bravo', 'Centro']) {
     await page.click('text=+ Agregar sucursal');
-    await page.locator('.modal input').fill(n);
+    await page.locator('.modal input[type=text]').first().fill(n);
+    await page.locator('.modal input[type=text]').nth(1).fill('Calle 1 #23, ' + n);
+    await page.locator('.modal input[type=url]').fill('https://maps.app.goo.gl/abc');
+    await page.locator('.modal textarea').fill('Lunes a sábado 10:00 a 19:00');
     await page.click('.modal-acciones .primario');
     await page.waitForSelector(`.fila-lista:has-text("${n}")`);
   }

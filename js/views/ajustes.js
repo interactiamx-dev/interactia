@@ -12,8 +12,7 @@ export default {
     const ultimo = await db.ajuste('ultimo_respaldo', null);
     const f = formulario([
       { id: 'nombre', etiqueta: 'Nombre del negocio', tipo: 'texto', requerido: true },
-      { id: 'telefono', etiqueta: 'Teléfono', tipo: 'texto' },
-      { id: 'direccion', etiqueta: 'Dirección', tipo: 'texto' },
+      { id: 'telefono', etiqueta: 'Teléfono del negocio (lo usan las sucursales que no tengan uno propio)', tipo: 'texto' },
       { id: 'rfc', etiqueta: 'RFC (opcional)', tipo: 'texto' },
       { id: 'pie_ticket', etiqueta: 'Mensaje al final del ticket', tipo: 'texto' },
     ], cfg.app.negocio);
@@ -208,21 +207,43 @@ export default {
       const l = cfg.app.sucursales || [];
       cajaSuc.replaceChildren(
         l.length ? h('div', { class: 'lista' }, l.map((s) => h('div', { class: 'fila-lista estatica' },
-          h('div', { class: 'crece' }, h('strong', {}, s.nombre)),
-          h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': `Cambiar el nombre de ${s.nombre}`, onclick: () => formSucursal(s) }, icono('editar')),
+          h('div', { class: 'crece' }, h('strong', {}, s.nombre), s.direccion ? h('div', { class: 'sub' }, s.direccion) : null),
+          h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': `Editar ${s.nombre}`, onclick: () => formSucursal(s) }, icono('editar')),
           h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': `Quitar ${s.nombre}`, onclick: () => quitarSucursal(s) }, icono('borrar')))))
           : h('p', { class: 'vacio' }, 'Aún no hay sucursales. Agrega la primera.'),
         h('button', { class: 'btn', type: 'button', onclick: () => formSucursal(null) }, '+ Agregar sucursal'));
     }
-    async function formSucursal(s) {
-      const n = await pedirValor({ titulo: s ? 'Nombre de la sucursal' : 'Nueva sucursal', etiqueta: 'Nombre (ej. Plaza Bravo)', valor: s?.nombre || '', tipo: 'text', texto: 'Guardar' });
-      if (n == null) return;
-      const nombre = n.trim();
-      if (!nombre) return toast('Escribe el nombre', 'error');
-      const l = cfg.app.sucursales || [];
-      if (l.some((x) => x !== s && x.nombre.toLowerCase() === nombre.toLowerCase())) return toast('Ya existe una sucursal con ese nombre', 'error');
-      await guardarSucursales(s ? l.map((x) => (x === s ? { ...x, nombre } : x)) : [...l, { id: nuevoId(), nombre }]);
-      pintarSucursales(); pintarPersonal(); toast('Sucursal guardada', 'ok');
+    function formSucursal(s) {
+      const val = (k) => s?.[k] || '';
+      const nombre = h('input', { type: 'text', value: val('nombre'), placeholder: 'Ej. Plaza Bravo' });
+      const dir = h('input', { type: 'text', value: s ? val('direccion') : (cfg.app.negocio.direccion || ''), placeholder: 'Calle, número, colonia, ciudad' });
+      const maps = h('input', { type: 'url', value: val('maps'), placeholder: 'https://maps.app.goo.gl/…', autocomplete: 'off' });
+      const mismo = h('input', { type: 'checkbox', checked: !val('telefono') });
+      const tel = h('input', { type: 'tel', inputmode: 'tel', value: val('telefono'), placeholder: 'Teléfono de esta sucursal' });
+      const horarios = h('textarea', { rows: 4, placeholder: 'Lunes a viernes 10:00 a 19:00\nSábado 10:00 a 15:00\nDomingo cerrado' }, val('horarios'));
+      const cajaTel = h('label', { class: 'campo' }, h('span', {}, 'Teléfono de esta sucursal'), tel);
+      const mostrarTel = () => { cajaTel.hidden = mismo.checked; };
+      mismo.addEventListener('change', mostrarTel); mostrarTel();
+      abrirModal({ titulo: s ? 'Editar sucursal' : 'Nueva sucursal',
+        cuerpo: h('div', { class: 'formulario' },
+          h('label', { class: 'campo' }, h('span', {}, 'Nombre *'), nombre),
+          h('label', { class: 'campo' }, h('span', {}, 'Dirección'), dir),
+          h('label', { class: 'campo' }, h('span', {}, 'Link de Google Maps'), maps),
+          h('label', { class: 'campo campo-check' }, mismo, h('span', {}, `Usar el mismo teléfono del negocio${cfg.app.negocio.telefono ? ' (' + cfg.app.negocio.telefono + ')' : ''}`)),
+          cajaTel,
+          h('label', { class: 'campo' }, h('span', {}, 'Horarios'), horarios)),
+        acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
+          const n = nombre.value.trim();
+          if (!n) { toast('Escribe el nombre de la sucursal', 'error'); return false; }
+          const l = cfg.app.sucursales || [];
+          if (l.some((x) => x !== s && x.nombre.toLowerCase() === n.toLowerCase())) { toast('Ya existe una sucursal con ese nombre', 'error'); return false; }
+          const link = maps.value.trim();
+          if (link && !/^https?:\/\//i.test(link)) { toast('El link de Maps debe empezar con https://', 'error'); return false; }
+          if (!mismo.checked && !tel.value.trim()) { toast('Escribe el teléfono o marca “usar el mismo del negocio”', 'error'); return false; }
+          const dato = { nombre: n, direccion: dir.value.trim(), maps: link, telefono: mismo.checked ? '' : tel.value.trim(), horarios: horarios.value.trim() };
+          await guardarSucursales(s ? l.map((x) => (x === s ? { ...x, ...dato } : x)) : [...l, { id: nuevoId(), ...dato }]);
+          pintarSucursales(); pintarPersonal(); toast('Sucursal guardada', 'ok');
+        } }] });
     }
     async function quitarSucursal(s) {
       if (personal.some((p) => p.sucursal === s.id)) return toast('Hay personas en esa sucursal. Cámbialas de sucursal primero.', 'error');
@@ -231,7 +252,7 @@ export default {
       pintarSucursales(); pintarPersonal();
     }
     pintarSucursales();
-    const secSucursales = seccion('📍 Sucursales', 'Si tienes más de una tienda, agrégalas aquí. Al dar de alta a una persona eliges en cuál trabaja; su nombre sale en la parte de arriba de la pantalla y en sus recibos.', cajaSuc);
+    const secSucursales = seccion('📍 Sucursales', 'Agrega aquí cada tienda con su dirección, link de Maps, teléfono y horarios. Al dar de alta a una persona eliges en cuál trabaja; la sucursal sale arriba de la pantalla y en sus recibos. Esta información la podrá usar después el chatbot.', cajaSuc);
     const secApariencia = seccion('🎨 Apariencia', 'Claro, oscuro o el que use tu equipo. También puedes cambiarlo con el botón de arriba.',
         h('label', { class: 'campo' }, h('span', {}, 'Vista del Mostrador (pantalla de Venta)'),
           h('select', { 'aria-label': 'Vista del Mostrador', onchange: (e) => { localStorage.setItem('interactia_vista', e.target.value); toast('Listo. Ve a Venta para verla.', 'ok'); } },

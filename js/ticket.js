@@ -3,14 +3,18 @@ import { h, money, fmtFecha, num } from './util.js';
 
 export function ticketNodo(v, cfg) {
   const n = cfg.app.negocio;
+  const suc = (cfg.app.sucursales || []).find((s) => s.nombre === v.sucursal);
+  const direccion = suc?.direccion || (suc ? '' : n.direccion);
+  const telefono = suc?.telefono || n.telefono;
   const fila = (a, b, cls) => h('div', { class: 'tk-fila ' + (cls || '') }, h('span', {}, a), h('span', {}, b));
   const estado = v.estado === 'completada' ? null : h('div', { class: 'tk-estado' }, v.estado === 'reembolsada' ? 'REEMBOLSADO' : 'CANCELADO');
   const tipo = cfg.app.tipos_pedido?.opciones?.find((o) => o.id === v.tipoPedido)?.nombre;
   return h('div', { class: 'ticket' },
     h('div', { class: 'tk-centro' },
       h('strong', {}, n.nombre),
-      n.direccion ? h('div', {}, n.direccion) : null,
-      n.telefono ? h('div', {}, 'Tel. ' + n.telefono) : null,
+      suc ? h('div', {}, suc.nombre) : null,
+      direccion ? h('div', {}, direccion) : null,
+      telefono ? h('div', {}, 'Tel. ' + telefono) : null,
       n.rfc ? h('div', {}, 'RFC ' + n.rfc) : null),
     h('hr'),
     fila('Recibo #' + v.folio, fmtFecha(v.fecha)),
