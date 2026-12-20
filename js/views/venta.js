@@ -4,7 +4,7 @@ import { calcularTotales, evaluarPagos, sugerenciasEfectivo } from '../calc.js';
 import { registrarVenta } from '../servicios.js';
 import { ticketNodo, imprimirNodo } from '../ticket.js';
 import { abrirFormCliente } from './clientes.js';
-import { h, money, num, uid, norm, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias } from '../util.js';
+import { h, money, num, uid, norm, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias, enBoton } from '../util.js';
 
 const vacio = () => ({ lineas: [], descuento: null, clienteId: null, clienteNombre: '', tipoPedido: null, nota: '', cuentaId: null, cuentaNombre: '' });
 let carrito = null; // el ticket en curso se conserva aunque cambies de pantalla
@@ -47,7 +47,7 @@ export default {
         if (p) { agregar(p); buscar.value = ''; q = ''; pintarProductos(); } else toast('No encontré ese producto', 'error');
       },
     });
-    const visibles = () => productos.filter((p) => (q || !catSel || (catSel === '_sin' ? !p.categoriaId : p.categoriaId === catSel)) && (q || !filtro || p.ejes?.[filtro.eje] === filtro.valor) && (!q || norm(p.nombre + ' ' + (p.sku || '') + ' ' + (p.codigo || '')).includes(q)));
+    const visibles = () => productos.filter((p) => (q || !catSel || (catSel === '_sin' ? !p.categoriaId : p.categoriaId === catSel)) && (q || !filtro || (enBoton(p, filtro.ejes, filtro.eje) && (!filtro.valor || p.ejes?.[filtro.eje] === filtro.valor))) && (!q || norm(p.nombre + ' ' + (p.sku || '') + ' ' + (p.codigo || '')).includes(q)));
 
     function pintarChips() {
       const b = (id, nombre, color) => h('button', { type: 'button', class: 'chip' + (catSel === id ? ' activo' : ''), style: color ? { '--c': color } : null, onclick: () => { catSel = id; pintarChips(); pintarProductos(); } }, nombre);
@@ -65,7 +65,7 @@ export default {
         cabMost.hidden = false;
         if (inicio) cabMost.replaceChildren(h('h1', {}, 'Mostrador'), h('span', { class: 'fecha' }, new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })));
         else cabMost.replaceChildren(h('button', { class: 'btn chico', type: 'button', onclick: () => { catSel = null; filtro = null; buscar.value = ''; q = ''; pintarProductos(); } }, '← Mostrador'),
-          h('strong', {}, q ? 'Resultados' : [cats.find((c) => c.id === catSel)?.nombre || '', filtro?.valor].filter(Boolean).join(' · ')));
+          h('strong', {}, q ? 'Resultados' : [cats.find((c) => c.id === catSel)?.nombre || '', filtro?.eje, filtro?.valor].filter(Boolean).join(' · ')));
       }
       if (inicio) {
         grid.className = 'categorias ' + (vista === 'cuadros' ? 'cuadros' : 'filas');
@@ -92,7 +92,7 @@ export default {
     function abrirCategoria(c) {
       const ejes = c.ejes || [];
       if (!ejes.length) { catSel = c.id; filtro = null; pintarProductos(); return; }
-      const ver = (valor, eje) => { catSel = c.id; filtro = valor ? { eje: eje.nombre, valor } : null; m.cerrar(); pintarProductos(); };
+      const ver = (valor, eje) => { catSel = c.id; filtro = { eje: eje.nombre, valor, ejes }; m.cerrar(); pintarProductos(); };
       const cuerpo = h('div', { class: 'opciones-cat' });
       const paso1 = () => cuerpo.replaceChildren(h('div', { class: 'tabs-eje' }, ejes.map((e) => h('button', { type: 'button', class: 'tab-eje', onclick: () => (e.valores.length ? paso2(e) : ver('', e)) }, e.nombre))));
       const paso2 = (e) => cuerpo.replaceChildren(
