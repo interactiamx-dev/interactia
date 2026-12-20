@@ -44,6 +44,7 @@ try {
   await campo('Precio de venta').fill('100');
   await campo('Costo').fill('40');
   await page.locator('.modal label', { hasText: 'Llevar control de existencias' }).locator('input').check();
+  await page.locator('.modal label', { hasText: 'Permitir cambiar la cantidad' }).locator('input').check();
   await campo('Existencia inicial').fill('5');
   await page.click('.modal-acciones .primario');
   await page.waitForSelector('.toast.ok');

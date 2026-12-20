@@ -206,6 +206,7 @@ export default {
         ...(ejesCat.length ? [{ id: 'tab', etiqueta: 'Botón de la categoría', tipo: 'lista', opciones: ejesCat.map((x) => [x.nombre, x.nombre]) }] : []),
         ...ejesCat.filter((x) => x.valores.length).map((x, i) => ({ id: 'eje_' + i, etiqueta: x.nombre, tipo: 'lista', opciones: [['', '—'], ...x.valores.map((v) => [v, v])] })),
         { id: 'grupo', etiqueta: 'Grupo (ej. Tipo de mica, Material) — opcional', tipo: 'texto' },
+        { id: 'conCantidad', etiqueta: 'Permitir cambiar la cantidad en el ticket (− 1 +)', tipo: 'si_no' },
         { id: 'precioAbierto', etiqueta: 'Preguntar el precio al vender (precio abierto)', tipo: 'si_no' },
         { id: 'vendidoPor', etiqueta: 'Se vende por', tipo: 'lista', opciones: [['pieza', 'Pieza'], ['peso', 'Peso o litros']] },
         { id: 'sku', etiqueta: 'REF / SKU', tipo: 'texto' },
