@@ -197,3 +197,4 @@ input.grande { font-size:1.4rem; text-align:right; }
 .tk-desliza .tk-l { position:relative; background:var(--papel, var(--fondo)); touch-action:pan-y; user-select:none; -webkit-user-select:none; }
 .tk-papelera { position:absolute; inset:0; display:flex; align-items:center; justify-content:flex-end; padding-right:1.2rem; background:#9aa5a8; color:#fff; transition:background .15s; }
 .tk-desliza.listo .tk-papelera { background:#d64545; }
+.fila-puesto { display:flex; gap:.4rem; align-items:center; } .fila-puesto select { flex:1; }
