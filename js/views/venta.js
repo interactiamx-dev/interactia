@@ -4,7 +4,7 @@ import { totalesTicket, evaluarPagos, sugerenciasEfectivo } from '../calc.js';
 import { registrarVenta } from '../servicios.js';
 import { ticketNodo, imprimirNodo } from '../ticket.js';
 import { abrirFormCliente } from './clientes.js';
-import { h, money, num, uid, norm, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias, enBoton } from '../util.js';
+import { h, money, num, uid, norm, icono, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias, enBoton } from '../util.js';
 
 const vacio = () => ({ lineas: [], descuento: null, clienteId: null, clienteNombre: '', tipoPedido: null, nota: '', cuentaId: null, cuentaNombre: '', iva: false });
 let carrito = null; // el ticket en curso se conserva aunque cambies de pantalla
@@ -152,6 +152,32 @@ export default {
     const panel = h('aside', { class: 'venta-ticket' });
     const barraMovil = h('button', { type: 'button', class: 'barra-ticket', onclick: () => root.firstChild.classList.toggle('ver-ticket') });
 
+    // Mantén pulsado un renglón del ticket y deslízalo a la izquierda: aparece la papelera y, al soltar, se quita.
+    function deslizable(fila, quitar) {
+      const papelera = h('div', { class: 'tk-papelera', 'aria-hidden': 'true' }, icono('borrar', 26));
+      const cont = h('div', { class: 'tk-desliza' }, papelera, fila);
+      let x0 = null, y0 = 0, dx = 0, activo = false, movido = false;
+      const UMBRAL = 90;
+      fila.addEventListener('pointerdown', (e) => { if (e.target.closest('.cant')) return; x0 = e.clientX; y0 = e.clientY; dx = 0; activo = false; movido = false; });
+      fila.addEventListener('pointermove', (e) => {
+        if (x0 == null) return;
+        const mx = e.clientX - x0, my = e.clientY - y0;
+        if (!activo) { if (Math.abs(my) > 12 && Math.abs(my) > Math.abs(mx)) { x0 = null; return; } if (mx < -10) { activo = true; fila.setPointerCapture?.(e.pointerId); } else return; }
+        dx = Math.min(0, mx); movido = true;
+        fila.style.transition = 'none'; fila.style.transform = `translateX(${dx}px)`;
+        cont.classList.toggle('listo', dx <= -UMBRAL);
+      });
+      const soltar = () => {
+        if (x0 == null) return; x0 = null;
+        if (!activo) return;
+        fila.style.transition = 'transform .18s';
+        if (dx <= -UMBRAL) { fila.style.transform = 'translateX(-110%)'; setTimeout(quitar, 170); }
+        else { fila.style.transform = ''; cont.classList.remove('listo'); }
+      };
+      fila.addEventListener('pointerup', soltar); fila.addEventListener('pointercancel', soltar);
+      fila.addEventListener('click', (e) => { if (movido) { e.stopPropagation(); e.preventDefault(); movido = false; } }, true);
+      return cont;
+    }
     function cambio() { persistir(); pintarTicket(); if (!grid.className.startsWith('categorias')) pintarProductos(); }
 
     function pintarTicket() {
@@ -166,7 +192,7 @@ export default {
         h('button', { class: 'btn chico ocultar-escritorio', type: 'button', onclick: () => root.firstChild.classList.remove('ver-ticket') }, '← Productos'));
       const lineas = h('div', { class: 'tk-lineas' }, carrito.lineas.length ? carrito.lineas.map((l, i) => {
         const s = tot.lineas[i].subtotal;
-        return h('div', { class: 'tk-l' },
+        const fila = h('div', { class: 'tk-l' },
           h('div', { class: 'tk-l-info', onclick: () => editarLinea(l) },
             h('strong', {}, l.nombre), h('div', { class: 'sub' }, `${num(l.cantidad)}${l.vendidoPor === 'peso' ? ' kg/l' : ''} × ${money(l.precio)}`),
             l.nota ? h('div', { class: 'sub nota' }, '↳ ' + l.nota) : null),
@@ -175,6 +201,7 @@ export default {
             h('span', {}, num(l.cantidad)),
             h('button', { type: 'button', 'aria-label': 'Agregar uno', onclick: () => cantidad(l, +1) }, '+')),
           h('strong', { class: 'tk-l-total' }, money(s)));
+        return deslizable(fila, () => { carrito.lineas = carrito.lineas.filter((x) => x !== l); cambio(); });
       }) : [h('p', { class: 'vacio' }, 'Toca un producto para agregarlo.')]);
 
       const filas = [h('div', { class: 'tot' }, h('span', {}, 'Subtotal'), h('span', {}, money(tot.subtotal)))];

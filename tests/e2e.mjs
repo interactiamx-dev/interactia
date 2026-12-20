@@ -227,6 +227,19 @@ try {
   paso('vista de celular carga');
   await page.screenshot({ path: '/tmp/claude-0/s/206654790104/scratchpad/escritorio.png' });
 
+  // Deslizar un renglón del ticket a la izquierda lo quita
+  await ir('venta');
+  await page.waitForSelector('.cat-fila');
+  const antes = await page.locator('.tk-l').count();
+  await cat('Micas'); await page.click('.prod >> nth=0');
+  assert.equal(await page.locator('.tk-l').count(), antes + 1);
+  const bx = await page.locator('.tk-l').last().boundingBox();
+  await page.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2);
+  await page.mouse.down(); await page.mouse.move(bx.x + bx.width / 2 - 60, bx.y + bx.height / 2, { steps: 4 });
+  await page.mouse.move(bx.x + bx.width / 2 - 200, bx.y + bx.height / 2, { steps: 4 }); await page.mouse.up();
+  await page.waitForFunction((n) => document.querySelectorAll('.tk-l').length === n, antes);
+  paso('deslizar un renglón del ticket lo quita');
+
   assert.deepEqual(errores.filter((e) => !/net::ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(e)), []);
   paso('sin errores en consola');
   console.log('\nTODO BIEN');
