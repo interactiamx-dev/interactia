@@ -177,3 +177,4 @@ input.grande { font-size:1.4rem; text-align:right; }
 .lista-opciones { display:grid; gap:.5rem; margin-top:.6rem; }
 .opcion { display:flex; justify-content:space-between; align-items:center; padding:.9rem 1rem; border:1px solid var(--borde); border-radius:14px; background:var(--papel); color:var(--texto); font-size:1.05rem; cursor:pointer; text-align:left; }
 .opcion.suave { color:var(--suave,var(--texto)); opacity:.75; }
+.aviso-version { position:fixed; left:.8rem; right:.8rem; bottom:.8rem; z-index:60; display:flex; align-items:center; justify-content:space-between; gap:.6rem; padding:.7rem 1rem; background:var(--papel); border:1px solid var(--principal); border-radius:14px; box-shadow:0 8px 30px #0003; color:var(--texto); }

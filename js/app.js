@@ -151,5 +151,12 @@ async function iniciar() {
 iniciar();
 
 if ('serviceWorker' in navigator) {
+  const teniaControl = !!navigator.serviceWorker.controller;
+  // Una versión nueva ya se descargó: se avisa para que la uses cuando termines lo que estás haciendo.
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!teniaControl || document.getElementById('aviso-version')) return;
+    document.body.append(h('div', { id: 'aviso-version', class: 'aviso-version' }, 'Hay una versión nueva. ',
+      h('button', { class: 'btn chico primario', type: 'button', onclick: () => location.reload() }, 'Actualizar')));
+  });
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Sin modo sin-internet:', e)));
 }
