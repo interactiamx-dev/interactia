@@ -1,6 +1,6 @@
 import * as db from '../db.js';
 import { exportarRespaldo, restaurarRespaldo, validarRespaldo, exportarCSV, cargarEjemplos, cargarCatalogoInicial, diasDesdeRespaldo, VERSION_APP } from '../respaldo.js';
-import { h, abrirModal, confirmar, formulario, toast, fmtFecha } from '../util.js';
+import { h, abrirModal, confirmar, formulario, toast, fmtFecha, norm } from '../util.js';
 import { cargarPersonal, guardarPersonal, crearEmpleado, nuevoCodigoRecuperacion, guardarPregunta, leerPregunta, hashPin, nuevaSal } from '../acceso.js';
 import { modoTema } from '../config.js';
 import { icono, aCentavos, dePesos, uid as nuevoId } from '../util.js';
@@ -34,7 +34,8 @@ export default {
     const seccion = (titulo, ayuda, ...cont) => h('section', { class: 'caja' }, h('h3', {}, titulo), ayuda ? h('p', { class: 'sub' }, ayuda) : null, ...cont);
     const dias = await diasDesdeRespaldo();
     let personal = await cargarPersonal();
-    const roles = Object.entries(cfg.ui.roles || {}).filter(([k]) => !k.startsWith('_'));
+    const listaRoles = () => Object.entries(cfg.ui.roles || {}).filter(([k]) => !k.startsWith('_'));
+    const guardarRoles = () => db.guardarAjuste('roles', Object.fromEntries(listaRoles().filter(([k]) => k !== 'dueno')));
     const largo = cfg.flujos.acceso?.largo_pin || 4;
     const cajaPersonal = h('div', {});
 
@@ -71,14 +72,17 @@ export default {
     async function agregar() {
       const primera = !personal.length;
       const nombre = h('input', { type: 'text', placeholder: 'Nombre' });
-      const rol = h('select', {}, roles.map(([k, r]) => h('option', { value: k }, r.nombre)));
-      if (primera) { rol.value = 'dueno'; rol.disabled = true; }
+      const rol = h('select', {});
+      const llenarRoles = (sel) => { rol.replaceChildren(...listaRoles().map(([k, r]) => h('option', { value: k, selected: k === sel }, r.nombre))); };
+      llenarRoles(primera ? 'dueno' : null);
+      if (primera) rol.disabled = true;
+      const lapizRol = primera ? null : h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Editar los puestos', title: 'Editar los puestos', onclick: () => puestos(llenarRoles, rol) }, icono('editar'));
       const pin = h('input', { type: 'password', inputmode: 'numeric', maxlength: largo, placeholder: `${largo} números`, autocomplete: 'off', class: 'grande' });
       abrirModal({
         titulo: primera ? 'Tu PIN de dueño' : 'Agregar persona',
         cuerpo: h('div', { class: 'formulario' },
           h('label', { class: 'campo' }, h('span', {}, 'Nombre'), nombre),
-          h('label', { class: 'campo' }, h('span', {}, 'Puesto'), rol),
+          h('div', { class: 'campo' }, h('span', {}, 'Puesto'), h('div', { class: 'fila-puesto' }, rol, lapizRol)),
           h('label', { class: 'campo' }, h('span', {}, `PIN (${largo} números)`), pin)),
         acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
           if (!nombre.value.trim()) { toast('Escribe el nombre', 'error'); return false; }
@@ -95,6 +99,44 @@ export default {
           toast('Guardado. Desde ahora la app pedirá PIN.', 'ok');
         } }],
       });
+    }
+    // Administrar los puestos (Vendedor, Optometrista, Administrador…) y qué secciones ve cada uno
+    function puestos(alCambiar, selectPuesto) {
+      const secciones = cfg.ui.menu.filter((m) => m.activo !== false).map((m) => [m.id, m.texto]);
+      const caja = h('div', { class: 'lista' });
+      const m = abrirModal({ titulo: 'Puestos', cuerpo: caja, acciones: [{ texto: 'Listo', clase: 'primario' }] });
+      const pintarPuestos = () => caja.replaceChildren(
+        ...listaRoles().map(([k, r]) => h('div', { class: 'fila-lista estatica' },
+          h('div', { class: 'crece' }, h('strong', {}, r.nombre), h('div', { class: 'sub' }, r.menu === 'todos' ? 'Ve todo' : secciones.filter(([id]) => r.menu.includes(id)).map(([, t]) => t).join(', ') || 'Sin secciones')),
+          k === 'dueno' ? null : h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': `Editar ${r.nombre}`, onclick: () => formPuesto(k) }, icono('editar')),
+          k === 'dueno' ? null : h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': `Quitar ${r.nombre}`, onclick: () => quitarPuesto(k) }, icono('borrar')))),
+        h('button', { class: 'btn', type: 'button', onclick: () => formPuesto(null) }, '+ Nuevo puesto'));
+      async function quitarPuesto(k) {
+        if (personal.some((e) => e.rol === k)) return toast('Hay personas con ese puesto. Cámbiales el puesto primero.', 'error');
+        if (!(await confirmar(`¿Quitar el puesto “${cfg.ui.roles[k].nombre}”?`, { si: 'Quitar', peligro: true }))) return;
+        delete cfg.ui.roles[k]; await guardarRoles(); pintarPuestos(); alCambiar(selectPuesto.value === k ? null : selectPuesto.value);
+      }
+      function formPuesto(k) {
+        const r = k ? cfg.ui.roles[k] : { nombre: '', menu: ['venta'] };
+        const nombre = h('input', { type: 'text', value: r.nombre, placeholder: 'Ej. Optometrista' });
+        const marcas = secciones.map(([id, t]) => [id, h('input', { type: 'checkbox', checked: r.menu === 'todos' || r.menu.includes(id) })]);
+        abrirModal({ titulo: k ? 'Editar puesto' : 'Nuevo puesto',
+          cuerpo: h('div', { class: 'formulario' },
+            h('label', { class: 'campo' }, h('span', {}, 'Nombre del puesto'), nombre),
+            h('p', { class: 'sub' }, 'Qué puede ver esta persona:'),
+            ...marcas.map(([id, c]) => h('label', { class: 'campo campo-check' }, c, h('span', {}, secciones.find(([x]) => x === id)[1])))),
+          acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
+            const n = nombre.value.trim();
+            if (!n) { toast('Escribe el nombre del puesto', 'error'); return false; }
+            if (listaRoles().some(([x, y]) => x !== k && y.nombre.toLowerCase() === n.toLowerCase())) { toast('Ya existe un puesto con ese nombre', 'error'); return false; }
+            const menu = marcas.filter(([, c]) => c.checked).map(([id]) => id);
+            if (!menu.length) { toast('Marca al menos una sección', 'error'); return false; }
+            const id = k || (norm(n).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'puesto') + '_' + nuevoId().slice(-4);
+            cfg.ui.roles[id] = { nombre: n, menu };
+            await guardarRoles(); pintarPuestos(); alCambiar(k ? selectPuesto.value : id); pintarPersonal(); toast('Puesto guardado', 'ok');
+          } }] });
+      }
+      pintarPuestos();
     }
     function cambiarPin(e) {
       const pin = h('input', { type: 'password', inputmode: 'numeric', maxlength: largo, placeholder: `${largo} números`, autocomplete: 'off', class: 'grande' });

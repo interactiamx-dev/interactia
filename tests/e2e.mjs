@@ -131,6 +131,18 @@ try {
   await txt.nth(2).fill('Benito Juárez');
   await page.click('.modal-acciones .primario');
   await page.waitForSelector('.toast.ok:has-text("Pregunta secreta guardada")');
+  // Puestos propios: crear "Optometrista" desde el lápiz
+  await page.click('text=Agregar persona');
+  await page.click('button[aria-label="Editar los puestos"]');
+  await page.click('text=+ Nuevo puesto');
+  await page.locator('.modal input[type=text]').last().fill('Optometrista');
+  await page.locator('.modal:has(h2:text-is("Nuevo puesto")) input[type=checkbox]').nth(2).check();
+  await page.click('.modal:has(h2:text-is("Nuevo puesto")) .primario');
+  await page.waitForSelector('.modal:has(h2:text-is("Puestos")) .fila-lista:has-text("Optometrista")');
+  await page.click('.modal:has(h2:text-is("Puestos")) .modal-acciones .primario');
+  assert.equal(await page.locator('.modal select option:has-text("Optometrista")').count(), 1);
+  await page.click('.modal-acciones:has-text("Cancelar") >> text=Cancelar');
+  paso('el lápiz de Puesto permite crear el puesto Optometrista');
   await page.click('text=Agregar persona');
   await page.locator('.modal input[type=text]').fill('Ana');
   await page.locator('.modal select').selectOption('vendedor');

@@ -17,6 +17,9 @@ export async function cargarConfig() {
   app.formas_pago_todas = fp || app.metodos_pago.map((m) => ({ ...m, activo: true }));
   app.metodos_pago = app.formas_pago_todas.filter((m) => m.activo !== false);
   app.descuentos = (await ajuste('descuentos', null)) || app.descuentos;
+  // Puestos creados o editados dentro de la app (Configuración → Empleados) se suman a los del archivo
+  const rolesPropios = await ajuste('roles', null);
+  if (rolesPropios) ui.roles = { ...ui.roles, ...rolesPropios, dueno: ui.roles.dueno };
   const cfg = { app, ui, flujos };
   cfg.t = (clave, defecto) => ui.textos?.[clave] ?? defecto ?? clave;
   return cfg;
