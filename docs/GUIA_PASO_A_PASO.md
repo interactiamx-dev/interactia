@@ -69,3 +69,11 @@ Para recuperar: **Configuración → Respaldo → Restaurar respaldo** y elige e
 
 ## Publicar sin estar en la laptop (unión autorizada)
 Cuando me dices "autorizo", le pongo la etiqueta `autorizado` al PR. GitHub corre las pruebas y, si pasan, une el PR y publica la página solo. Solo funciona con PRs de mi rama `claude/…`. Sin tu "autorizo" no pongo la etiqueta y no se une nada. Archivo: `.github/workflows/unir-autorizado.yml`.
+
+
+## Si olvidas tu PIN de dueño
+
+Hay tres caminos, del más fácil al último recurso:
+1. **Pregunta secreta:** en la pantalla del PIN toca "¿Olvidé mi PIN?" → "No tengo el código: usar mi pregunta secreta". Se configura en Configuración → Empleados → Pregunta secreta.
+2. **Código de recuperación:** el que se mostró al crear tu PIN.
+3. **Otra persona con puesto Dueño:** entra y te cambia el PIN en Configuración → Empleados.

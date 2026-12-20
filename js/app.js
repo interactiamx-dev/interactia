@@ -1,6 +1,6 @@
 import { cargarConfig, aplicarTema } from './config.js';
 import { configurarMoneda, h, toast, abrirModal, icono } from './util.js';
-import { cargarPersonal, guardarPersonal, pedirAcceso, puedeVer, codigoValido, hashPin, nuevaSal } from './acceso.js';
+import { cargarPersonal, guardarPersonal, pedirAcceso, puedeVer, codigoValido, hashPin, nuevaSal, leerPregunta, respuestaValida } from './acceso.js';
 import { diasDesdeRespaldo } from './respaldo.js';
 import * as db from './db.js';
 import venta from './views/venta.js';
@@ -93,17 +93,26 @@ async function iniciar() {
   addEventListener('hashchange', () => mostrar(location.hash.slice(1)));
 
   // ---- Acceso por PIN (solo si ya hay personal dado de alta) ----
-  async function recuperar(overlay, entrar) {
+  let fallosRecuperar = 0, esperaRecuperar = 0;
+  async function recuperar(overlay, entrar, modo = 'codigo') {
     const largo = cfg.flujos.acceso?.largo_pin || 4;
-    const codigo = h('input', { type: 'text', placeholder: 'XXXX-XXXX', autocomplete: 'off', class: 'grande' });
+    const pregunta = await leerPregunta();
+    const porPregunta = modo === 'pregunta' && pregunta;
+    const codigo = h('input', { type: 'text', placeholder: porPregunta ? 'Tu respuesta' : 'XXXX-XXXX', autocomplete: 'off', class: 'grande' });
     const nuevo = h('input', { type: 'password', inputmode: 'numeric', maxlength: largo, placeholder: `Nuevo PIN de ${largo} números`, autocomplete: 'off' });
-    abrirModal({
+    const m = abrirModal({
       titulo: 'Recuperar acceso',
       cuerpo: h('div', { class: 'formulario' },
-        h('label', { class: 'campo' }, h('span', {}, 'Código de recuperación (te lo dimos al crear tu PIN)'), codigo),
-        h('label', { class: 'campo' }, h('span', {}, 'Nuevo PIN'), nuevo)),
+        h('label', { class: 'campo' }, h('span', {}, porPregunta ? pregunta : 'Código de recuperación (te lo dimos al crear tu PIN)'), codigo),
+        h('label', { class: 'campo' }, h('span', {}, 'Nuevo PIN'), nuevo),
+        pregunta ? h('button', { class: 'btn chico', type: 'button', onclick: () => { m.cerrar(); recuperar(overlay, entrar, porPregunta ? 'codigo' : 'pregunta'); } }, porPregunta ? 'Mejor uso mi código de recuperación' : 'No tengo el código: usar mi pregunta secreta') : null),
       acciones: [{ texto: 'Cancelar' }, { texto: 'Cambiar PIN', clase: 'primario', onClick: async () => {
-        if (!(await codigoValido(codigo.value))) { toast('Código incorrecto', 'error'); return false; }
+        if (Date.now() < esperaRecuperar) { toast(`Espera ${Math.ceil((esperaRecuperar - Date.now()) / 1000)} segundos`, 'error'); return false; }
+        if (!(await (porPregunta ? respuestaValida(codigo.value) : codigoValido(codigo.value)))) {
+          if (++fallosRecuperar >= 5) { fallosRecuperar = 0; esperaRecuperar = Date.now() + 30000; }
+          toast(porPregunta ? 'Respuesta incorrecta' : 'Código incorrecto', 'error'); return false;
+        }
+        fallosRecuperar = 0;
         if (!new RegExp(`^\\d{${largo}}$`).test(nuevo.value)) { toast(`El PIN debe tener ${largo} números`, 'error'); return false; }
         const lista = await cargarPersonal();
         const otro = (await Promise.all(lista.map(async (e) => (await hashPin(nuevo.value, e.sal)) === e.pin))).some(Boolean);
