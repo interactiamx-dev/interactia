@@ -192,3 +192,4 @@ input.grande { font-size:1.4rem; text-align:right; }
 .articulos-filas .prod.elegido { background:var(--principal); border-color:var(--principal); color:#fff; }
 .articulos-filas .prod.elegido .prod-precio, .articulos-filas .prod.elegido .prod-sub { color:#fff; opacity:1; }
 .tot-iva { cursor:pointer; } .tot-iva input { width:1.15rem; height:1.15rem; vertical-align:-.2rem; accent-color:var(--principal); }
+.grupo-cab { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-top:1.2rem; } .grupo-cab .grupo-tit { margin:0; }
