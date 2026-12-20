@@ -83,7 +83,7 @@ export default {
         const bajo = p.seguirInventario && p.existencia <= (p.minimo || 0);
         const precio = p.precioAbierto ? 'Precio manual' : p.precio > 0 ? money(p.precio) + (p.vendidoPor === 'peso' ? ' /kg' : '') : 'Incluido';
         return h('button', { type: 'button', class: 'prod', style: { '--c': p.color || cat?.color || '#8b95a5' }, onclick: () => agregar(p) },
-          h('span', { class: 'prod-nombre' }, p.nombre, [p.variante, p.grupo].filter(Boolean).length ? h('small', { class: 'prod-sub' }, [p.variante, p.grupo].filter(Boolean).join(' · ')) : null),
+          h('span', { class: 'prod-nombre' }, p.nombre, p.variante ? h('small', { class: 'prod-sub' }, p.variante) : null),
           h('span', { class: 'prod-precio' }, precio),
           cfg.ui.venta?.mostrar_existencias && p.seguirInventario ? h('span', { class: 'prod-stock' + (bajo ? ' bajo' : '') }, `${num(p.existencia)} disp.`) : null);
       }) : [h('p', { class: 'vacio' }, productos.length ? (catSel ? 'Esta categoría aún no tiene artículos. Agrégalos en Catálogo.' : 'Sin resultados.') : 'No hay productos. Ve a Catálogo para crearlos.')]));
