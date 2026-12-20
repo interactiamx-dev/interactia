@@ -82,7 +82,7 @@ export default {
         const cat = categorias.find((c) => c.id === p.categoriaId);
         const bajo = p.seguirInventario && p.existencia <= (p.minimo || 0);
         const precio = p.precioAbierto ? 'Precio manual' : p.precio > 0 ? money(p.precio) + (p.vendidoPor === 'peso' ? ' /kg' : '') : 'Incluido';
-        return h('button', { type: 'button', class: 'prod' + (enCarrito(p.id) ? ' elegido' : ''), style: { '--c': p.color || cat?.color || '#8b95a5' }, onclick: () => agregar(p) },
+        return h('button', { type: 'button', class: 'prod' + (enCarrito(p.id) ? ' elegido' : ''), style: { '--c': p.color || cat?.color || '#8b95a5' }, onclick: () => alternar(p) },
           h('span', { class: 'prod-nombre' }, p.nombre, p.variante ? h('small', { class: 'prod-sub' }, p.variante) : null),
           h('span', { class: 'prod-precio' }, precio),
           cfg.ui.venta?.mostrar_existencias && p.seguirInventario ? h('span', { class: 'prod-stock' + (bajo ? ' bajo' : '') }, `${num(p.existencia)} disp.`) : null);
@@ -113,6 +113,11 @@ export default {
       paso1();
     }
 
+    // Un toque agrega el artículo; otro toque sobre uno ya elegido lo quita del ticket.
+    function alternar(p) {
+      if (enCarrito(p.id)) { carrito.lineas = carrito.lineas.filter((l) => l.productoId !== p.id); cambio(); return; }
+      return agregar(p);
+    }
     async function agregar(p) {
       let cantidad = 1, precio = p.precio, sufijo = (p.variante ? ` · ${p.variante}` : '');
       if (p.variantes) { const x = await elegirVariante(p); if (!x) return; sufijo += ' · ' + x; }
