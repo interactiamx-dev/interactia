@@ -1,5 +1,5 @@
 import * as db from '../db.js';
-import { exportarRespaldo, restaurarRespaldo, validarRespaldo, exportarCSV, cargarEjemplos, cargarCatalogoInicial, diasDesdeRespaldo, VERSION_APP } from '../respaldo.js';
+import { exportarRespaldo, restaurarRespaldo, validarRespaldo, exportarCSV, contarPruebas, limpiarPruebas, cargarEjemplos, cargarCatalogoInicial, diasDesdeRespaldo, VERSION_APP } from '../respaldo.js';
 import { h, abrirModal, confirmar, formulario, toast, fmtFecha, norm, pedirValor } from '../util.js';
 import { cargarPersonal, guardarPersonal, crearEmpleado, etiquetaSucursal, nuevoCodigoRecuperacion, guardarPregunta, leerPregunta, hashPin, nuevaSal } from '../acceso.js';
 import { modoTema } from '../config.js';
@@ -269,6 +269,16 @@ export default {
           if (!(await confirmar('Se agregarán productos, categorías y un cliente de ejemplo. ¿Continuar?', { si: 'Cargar ejemplos' }))) return;
           await cargarEjemplos(); toast('Datos de ejemplo cargados', 'ok');
         } }, 'Cargar datos de ejemplo'));
+    const enProduccion = await db.ajuste('en_produccion', null);
+    const secTiempoReal = enProduccion
+      ? seccion('🚀 Trabajando en tiempo real', `Desde el ${fmtFecha(enProduccion)} la app está limpia y lista. Las ventas y los clientes ya son reales y no se pueden borrar en bloque.`)
+      : seccion('🚀 Empezar a trabajar en tiempo real', 'Cuando termines de probar, borra las ventas, cuentas guardadas y clientes de prueba. Se quedan: catálogo, sucursales, personal y puestos, formas de pago y todos tus ajustes. Las existencias regresan a como estaban antes de las ventas de prueba. Solo se puede hacer una vez.',
+        h('button', { class: 'btn peligro', type: 'button', onclick: async () => {
+          const n = await contarPruebas();
+          if (!(await confirmar(`Se borrarán ${n.ventas} venta(s), ${n.cuentas} cuenta(s) guardada(s) y ${n.clientes} cliente(s) de prueba. No se borra el catálogo, ni las sucursales, ni el personal. Antes se descargará un respaldo por seguridad. Después de esto la app queda en tiempo real y ya no se podrá repetir. ¿Continuar?`, { si: 'Borrar y empezar', peligro: true }))) return;
+          try { await exportarRespaldo(); await limpiarPruebas(); toast('Listo: la app quedó limpia para trabajar', 'ok'); setTimeout(() => location.reload(), 900); }
+          catch (e) { toast(e.message || 'No se pudo limpiar', 'error'); }
+        } }, 'Borrar pruebas y empezar'));
     const secApp = seccion('🔄 Aplicación', `Versión ${VERSION_APP}. Si cambiaste archivos de configuración y no ves el cambio, actualiza.`,
         h('div', { class: 'botones-grid' },
           h('button', { class: 'btn', type: 'button', onclick: async () => {
@@ -362,7 +372,7 @@ export default {
       empleados: { titulo: 'Empleados', icono: '🔐', hacer: async () => [secPersonal] },
       general: { titulo: 'General', icono: '🏪', hacer: async () => [secNegocio, secSucursales, secApariencia, ...(await paginaDescuentos())] },
       respaldo: { titulo: 'Respaldo', icono: '💾', hacer: async () => [secRespaldo, secCSV] },
-      datos: { titulo: 'Opciones de la demo', icono: '🧪', hacer: async () => [secCatalogoInicial, secEjemplos, secApp] },
+      datos: { titulo: 'Opciones de la demo', icono: '🧪', hacer: async () => [secCatalogoInicial, ...(enProduccion ? [] : [secEjemplos]), secTiempoReal, secApp] },
     };
     const sub = ctx.sub;
     if (sub && PAGINAS[sub]) {

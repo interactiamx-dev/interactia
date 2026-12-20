@@ -264,6 +264,23 @@ try {
   paso('vista de celular carga');
   await page.screenshot({ path: '/tmp/claude-0/s/206654790104/scratchpad/escritorio.png' });
 
+  // Empezar en tiempo real: borra ventas/clientes de prueba, conserva catálogo y regresa existencias
+  const estado = () => page.evaluate(async () => { const d = await import('/js/db.js'); const p = (await d.todos('productos')); return { ventas: (await d.todos('ventas')).length, clientes: (await d.todos('clientes')).length, productos: p.length, marco: p.find((x) => x.nombre === 'Marco de prueba')?.existencia, pers: (await d.ajuste('personal', [])).length, neto: (await d.todos('movimientos')).filter((m) => m.ref && m.productoId === p.find((x) => x.nombre === 'Marco de prueba')?.id).reduce((a, m) => a + m.cantidad, 0) }; });
+  const antes0 = await estado();
+  assert.ok(antes0.ventas > 0);
+  await aj('datos');
+  await page.click('text=Borrar pruebas y empezar');
+  const [desc] = await Promise.all([page.waitForEvent('download'), page.click('.modal-acciones .peligro')]);
+  await page.waitForSelector('.toast.ok:has-text("limpia")');
+  await page.waitForLoadState('load'); await page.waitForTimeout(1500);
+  if (await page.locator('.pin').count()) { await page.keyboard.type('9999'); }
+  await page.waitForSelector('.btn-cab.usuario:not([hidden])');
+  const despues0 = await estado();
+  assert.equal(despues0.ventas, 0); assert.equal(despues0.clientes, 0);
+  assert.equal(despues0.productos, antes0.productos); assert.equal(despues0.pers, antes0.pers);
+  assert.equal(despues0.marco, antes0.marco - antes0.neto, 'las existencias regresan a antes de las ventas (el ajuste manual se conserva)');
+  paso('empezar en tiempo real: borra ventas y clientes de prueba, conserva catálogo y personal, y regresa existencias');
+
   // Sucursales: se crean, se asignan a una persona y salen arriba junto a su nombre
   await aj('general');
   for (const n of ['Plaza Bravo', 'Centro']) {
