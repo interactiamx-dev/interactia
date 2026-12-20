@@ -20,6 +20,7 @@ export async function cargarConfig() {
   // Puestos creados o editados dentro de la app (Configuración → Empleados) se suman a los del archivo
   const rolesPropios = await ajuste('roles', null);
   if (rolesPropios) ui.roles = { ...ui.roles, ...rolesPropios, dueno: ui.roles.dueno };
+  app.sucursales = (await ajuste('sucursales', null)) || [];
   const cfg = { app, ui, flujos };
   cfg.t = (clave, defecto) => ui.textos?.[clave] ?? defecto ?? clave;
   return cfg;

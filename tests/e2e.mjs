@@ -264,6 +264,26 @@ try {
   paso('vista de celular carga');
   await page.screenshot({ path: '/tmp/claude-0/s/206654790104/scratchpad/escritorio.png' });
 
+  // Sucursales: se crean, se asignan a una persona y salen arriba junto a su nombre
+  await aj('general');
+  for (const n of ['Plaza Bravo', 'Centro']) {
+    await page.click('text=+ Agregar sucursal');
+    await page.locator('.modal input').fill(n);
+    await page.click('.modal-acciones .primario');
+    await page.waitForSelector(`.fila-lista:has-text("${n}")`);
+  }
+  await aj('empleados');
+  await page.click('button[aria-label="Editar a Ana"]');
+  await page.locator('.modal select').last().selectOption({ label: 'Plaza Bravo' });
+  await page.click('.modal-acciones .primario');
+  await page.waitForSelector('.fila-lista:has-text("Ana"):has-text("Plaza Bravo")');
+  await page.click('.btn-cab.usuario');
+  await page.waitForSelector('.pin');
+  await page.keyboard.type('5678');
+  await page.waitForSelector('.btn-cab.usuario:not([hidden])');
+  assert.match(await page.locator('.franja').innerText(), /Plaza Bravo · Ana/);
+  paso('la sucursal y el nombre salen bajo el logotipo (Plaza Bravo · Ana)');
+
   // Deslizar un renglón del ticket a la izquierda lo quita
   await ir('venta');
   await page.waitForSelector('.cat-fila');

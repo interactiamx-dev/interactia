@@ -1,7 +1,7 @@
 import * as db from '../db.js';
 import { exportarRespaldo, restaurarRespaldo, validarRespaldo, exportarCSV, cargarEjemplos, cargarCatalogoInicial, diasDesdeRespaldo, VERSION_APP } from '../respaldo.js';
-import { h, abrirModal, confirmar, formulario, toast, fmtFecha, norm } from '../util.js';
-import { cargarPersonal, guardarPersonal, crearEmpleado, nuevoCodigoRecuperacion, guardarPregunta, leerPregunta, hashPin, nuevaSal } from '../acceso.js';
+import { h, abrirModal, confirmar, formulario, toast, fmtFecha, norm, pedirValor } from '../util.js';
+import { cargarPersonal, guardarPersonal, crearEmpleado, etiquetaSucursal, nuevoCodigoRecuperacion, guardarPregunta, leerPregunta, hashPin, nuevaSal } from '../acceso.js';
 import { modoTema } from '../config.js';
 import { icono, aCentavos, dePesos, uid as nuevoId } from '../util.js';
 
@@ -42,7 +42,8 @@ export default {
     function pintarPersonal() {
       cajaPersonal.replaceChildren(
         personal.length ? h('div', { class: 'lista' }, personal.map((e) => h('div', { class: 'fila-lista estatica' },
-          h('div', { class: 'crece' }, h('strong', {}, e.nombre), h('div', { class: 'sub' }, cfg.ui.roles?.[e.rol]?.nombre || e.rol)),
+          h('div', { class: 'crece' }, h('strong', {}, e.nombre), h('div', { class: 'sub' }, [cfg.ui.roles?.[e.rol]?.nombre || e.rol, etiquetaSucursal(cfg, e)].filter(Boolean).join(' · '))),
+          h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': `Editar a ${e.nombre}`, onclick: () => editarPersona(e) }, icono('editar')),
           h('button', { class: 'btn chico', type: 'button', onclick: () => cambiarPin(e) }, 'Cambiar PIN'),
           h('button', { class: 'btn chico peligro', type: 'button', onclick: () => quitar(e) }, 'Quitar'))))
           : h('p', { class: 'vacio' }, 'Sin personal: cualquiera que abra la app puede vender y ver todo.'),
@@ -78,16 +79,18 @@ export default {
       if (primera) rol.disabled = true;
       const lapizRol = primera ? null : h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Editar los puestos', title: 'Editar los puestos', onclick: () => puestos(llenarRoles, rol) }, icono('editar'));
       const pin = h('input', { type: 'password', inputmode: 'numeric', maxlength: largo, placeholder: `${largo} números`, autocomplete: 'off', class: 'grande' });
+      const suc = selectSucursal(primera ? 'todas' : null);
       abrirModal({
         titulo: primera ? 'Tu PIN de dueño' : 'Agregar persona',
         cuerpo: h('div', { class: 'formulario' },
           h('label', { class: 'campo' }, h('span', {}, 'Nombre'), nombre),
           h('div', { class: 'campo' }, h('span', {}, 'Puesto'), h('div', { class: 'fila-puesto' }, rol, lapizRol)),
+          suc ? h('label', { class: 'campo' }, h('span', {}, 'Sucursal donde trabaja'), suc) : null,
           h('label', { class: 'campo' }, h('span', {}, `PIN (${largo} números)`), pin)),
         acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
           if (!nombre.value.trim()) { toast('Escribe el nombre', 'error'); return false; }
           if (!new RegExp(`^\\d{${largo}}$`).test(pin.value)) { toast(`El PIN debe tener ${largo} números`, 'error'); return false; }
-          try { personal = [...personal, await crearEmpleado(personal, { nombre: nombre.value, rol: rol.value, pin: pin.value })]; }
+          try { personal = [...personal, { ...(await crearEmpleado(personal, { nombre: nombre.value, rol: rol.value, pin: pin.value })), sucursal: suc ? suc.value : 'todas' }]; }
           catch (e) { toast(e.message, 'error'); return false; }
           await guardarPersonal(personal); pintarPersonal();
           if (primera) {
@@ -100,6 +103,31 @@ export default {
         } }],
       });
     }
+    // Lista de sucursales para elegir dónde trabaja una persona (no aparece si no hay sucursales)
+    function selectSucursal(valor) {
+      const lista = cfg.app.sucursales || [];
+      if (!lista.length) return null;
+      const opts = [...lista.map((s) => [s.id, s.nombre]), ...(lista.length > 1 ? [['todas', 'Ambas sucursales']] : [])];
+      const sel = valor && opts.some(([k]) => k === valor) ? valor : opts[0][0];
+      return h('select', {}, opts.map(([k, t]) => h('option', { value: k, selected: k === sel }, t)));
+    }
+    function editarPersona(e) {
+      const nombre = h('input', { type: 'text', value: e.nombre });
+      const rol = h('select', {}, listaRoles().map(([k, r]) => h('option', { value: k, selected: k === e.rol }, r.nombre)));
+      if (e.rol === 'dueno') rol.disabled = true;
+      const suc = selectSucursal(e.sucursal || 'todas');
+      abrirModal({ titulo: `Editar a ${e.nombre}`,
+        cuerpo: h('div', { class: 'formulario' },
+          h('label', { class: 'campo' }, h('span', {}, 'Nombre'), nombre),
+          h('label', { class: 'campo' }, h('span', {}, 'Puesto'), rol),
+          suc ? h('label', { class: 'campo' }, h('span', {}, 'Sucursal donde trabaja'), suc) : null),
+        acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
+          if (!nombre.value.trim()) { toast('Escribe el nombre', 'error'); return false; }
+          e.nombre = nombre.value.trim(); if (e.rol !== 'dueno') e.rol = rol.value; if (suc) e.sucursal = suc.value;
+          await guardarPersonal(personal); pintarPersonal(); toast('Guardado', 'ok');
+        } }] });
+    }
+
     // Administrar los puestos (Vendedor, Optometrista, Administrador…) y qué secciones ve cada uno
     function puestos(alCambiar, selectPuesto) {
       const secciones = cfg.ui.menu.filter((m) => m.activo !== false).map((m) => [m.id, m.texto]);
@@ -173,6 +201,37 @@ export default {
         } }, 'Guardar datos'));
     const secPersonal = seccion('🔐 Personal y PIN', 'Cada persona entra con su PIN y ve solo lo que su puesto permite. El PIN es un candado de este equipo, no una cuenta en internet.', cajaPersonal,
         personal.length ? h('button', { class: 'btn', type: 'button', onclick: () => ctx.bloquear?.() }, '🔒 Bloquear ahora') : null);
+    // Sucursales: se crean y se les cambia el nombre aquí; cada persona elige dónde trabaja.
+    const cajaSuc = h('div', {});
+    const guardarSucursales = (l) => { cfg.app.sucursales = l; return db.guardarAjuste('sucursales', l); };
+    function pintarSucursales() {
+      const l = cfg.app.sucursales || [];
+      cajaSuc.replaceChildren(
+        l.length ? h('div', { class: 'lista' }, l.map((s) => h('div', { class: 'fila-lista estatica' },
+          h('div', { class: 'crece' }, h('strong', {}, s.nombre)),
+          h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': `Cambiar el nombre de ${s.nombre}`, onclick: () => formSucursal(s) }, icono('editar')),
+          h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': `Quitar ${s.nombre}`, onclick: () => quitarSucursal(s) }, icono('borrar')))))
+          : h('p', { class: 'vacio' }, 'Aún no hay sucursales. Agrega la primera.'),
+        h('button', { class: 'btn', type: 'button', onclick: () => formSucursal(null) }, '+ Agregar sucursal'));
+    }
+    async function formSucursal(s) {
+      const n = await pedirValor({ titulo: s ? 'Nombre de la sucursal' : 'Nueva sucursal', etiqueta: 'Nombre (ej. Plaza Bravo)', valor: s?.nombre || '', tipo: 'text', texto: 'Guardar' });
+      if (n == null) return;
+      const nombre = n.trim();
+      if (!nombre) return toast('Escribe el nombre', 'error');
+      const l = cfg.app.sucursales || [];
+      if (l.some((x) => x !== s && x.nombre.toLowerCase() === nombre.toLowerCase())) return toast('Ya existe una sucursal con ese nombre', 'error');
+      await guardarSucursales(s ? l.map((x) => (x === s ? { ...x, nombre } : x)) : [...l, { id: nuevoId(), nombre }]);
+      pintarSucursales(); pintarPersonal(); toast('Sucursal guardada', 'ok');
+    }
+    async function quitarSucursal(s) {
+      if (personal.some((p) => p.sucursal === s.id)) return toast('Hay personas en esa sucursal. Cámbialas de sucursal primero.', 'error');
+      if (!(await confirmar(`¿Quitar la sucursal “${s.nombre}”? Los recibos anteriores se conservan.`, { si: 'Quitar', peligro: true }))) return;
+      await guardarSucursales((cfg.app.sucursales || []).filter((x) => x !== s));
+      pintarSucursales(); pintarPersonal();
+    }
+    pintarSucursales();
+    const secSucursales = seccion('📍 Sucursales', 'Si tienes más de una tienda, agrégalas aquí. Al dar de alta a una persona eliges en cuál trabaja; su nombre sale en la parte de arriba de la pantalla y en sus recibos.', cajaSuc);
     const secApariencia = seccion('🎨 Apariencia', 'Claro, oscuro o el que use tu equipo. También puedes cambiarlo con el botón de arriba.',
         h('label', { class: 'campo' }, h('span', {}, 'Vista del Mostrador (pantalla de Venta)'),
           h('select', { 'aria-label': 'Vista del Mostrador', onchange: (e) => { localStorage.setItem('interactia_vista', e.target.value); toast('Listo. Ve a Venta para verla.', 'ok'); } },
@@ -280,7 +339,7 @@ export default {
       proveedores: { titulo: 'Proveedores', icono: '🚚', hacer: paginaProveedores },
       pagos: { titulo: 'Formas de pago', icono: '💳', hacer: paginaFormasPago },
       empleados: { titulo: 'Empleados', icono: '🔐', hacer: async () => [secPersonal] },
-      general: { titulo: 'General', icono: '🏪', hacer: async () => [secNegocio, secApariencia, ...(await paginaDescuentos())] },
+      general: { titulo: 'General', icono: '🏪', hacer: async () => [secNegocio, secSucursales, secApariencia, ...(await paginaDescuentos())] },
       respaldo: { titulo: 'Respaldo', icono: '💾', hacer: async () => [secRespaldo, secCSV] },
       datos: { titulo: 'Opciones de la demo', icono: '🧪', hacer: async () => [secCatalogoInicial, secEjemplos, secApp] },
     };

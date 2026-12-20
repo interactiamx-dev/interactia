@@ -46,6 +46,15 @@ export async function respuestaValida(respuesta) {
   return !!r && (await hashPin(limpiarRespuesta(respuesta), r.sal)) === r.hash;
 }
 
+/** Texto de la sucursal de una persona ("Plaza Bravo", "Ambas sucursales"). null si el negocio no usa sucursales. */
+export function etiquetaSucursal(cfg, persona) {
+  const lista = cfg.app.sucursales || [];
+  if (!lista.length) return null;
+  const s = persona?.sucursal;
+  if (!s || s === 'todas') return lista.length > 1 ? 'Ambas sucursales' : lista[0].nombre;
+  return lista.find((x) => x.id === s)?.nombre || 'Sin sucursal';
+}
+
 export const puedeVer = (cfg, usuario, seccion) => {
   if (!usuario) return true;
   const m = cfg.ui.roles?.[usuario.rol]?.menu;
