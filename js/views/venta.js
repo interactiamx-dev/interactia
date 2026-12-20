@@ -136,7 +136,7 @@ export default {
       if (!revisarExistencia(p, cantidad)) return;
       const ya = !p.precioAbierto && p.vendidoPor !== 'peso' && carrito.lineas.find((l) => l.productoId === p.id && !l.nota && l.precio === precio && l.nombre === p.nombre + sufijo);
       if (ya) ya.cantidad += cantidad;
-      else carrito.lineas.push({ id: uid(), productoId: p.id, nombre: p.nombre + sufijo, cantidad, precio, costo: p.costo || 0, vendidoPor: p.vendidoPor || 'pieza', gravable: !!p.impuesto, nota: '' });
+      else carrito.lineas.push({ id: uid(), productoId: p.id, nombre: p.nombre + sufijo, cantidad, precio, costo: p.costo || 0, vendidoPor: p.vendidoPor || 'pieza', gravable: !!p.impuesto, conCantidad: !!p.conCantidad, nota: '' });
       cambio();
     }
     function revisarExistencia(p, extra) {
@@ -170,7 +170,7 @@ export default {
           h('div', { class: 'tk-l-info', onclick: () => editarLinea(l) },
             h('strong', {}, l.nombre), h('div', { class: 'sub' }, `${num(l.cantidad)}${l.vendidoPor === 'peso' ? ' kg/l' : ''} × ${money(l.precio)}`),
             l.nota ? h('div', { class: 'sub nota' }, '↳ ' + l.nota) : null),
-          l.vendidoPor === 'peso' ? null : h('div', { class: 'cant' },
+          l.vendidoPor === 'peso' || !l.conCantidad ? null : h('div', { class: 'cant' },
             h('button', { type: 'button', 'aria-label': 'Quitar uno', onclick: () => cantidad(l, -1) }, '−'),
             h('span', {}, num(l.cantidad)),
             h('button', { type: 'button', 'aria-label': 'Agregar uno', onclick: () => cantidad(l, +1) }, '+')),
