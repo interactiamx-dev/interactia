@@ -1,13 +1,13 @@
 // Operaciones que tocan varias tablas a la vez (venta, anulación, ajuste de inventario).
 import * as db from './db.js';
-import { calcularTotales, evaluarPagos } from './calc.js';
+import { totalesTicket, evaluarPagos } from './calc.js';
 import { uid, hoyISO } from './util.js';
 
 /** Registra una venta completa. Descuenta inventario y guarda todo junto. */
 export async function registrarVenta(cfg, carrito, pagos, usuario = null) {
   const { app } = cfg;
   const imp = app.impuestos;
-  const tot = calcularTotales({ lineas: carrito.lineas, descuento: carrito.descuento, impuestos: imp });
+  const tot = totalesTicket(carrito, imp);
   const ev = evaluarPagos(tot.total, pagos, app.metodos_pago);
   if (!carrito.lineas.length) throw new Error('El ticket está vacío');
   if (!ev.ok) throw new Error('El pago no cubre el total');

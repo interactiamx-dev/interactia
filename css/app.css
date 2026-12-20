@@ -187,3 +187,8 @@ input.grande { font-size:1.4rem; text-align:right; }
 .articulos-filas .prod-sub { font-weight:400; font-size:.85rem; opacity:.75; }
 .articulos-filas .prod-precio { font-weight:650; white-space:nowrap; color:var(--texto); }
 @media (min-width:740px) { .articulos-filas { padding-bottom:1rem; } }
+.articulos-filas .grupo-tit { margin:.8rem 0 0; font-size:1.1rem; color:var(--titulo); }
+.articulos-filas .grupo-tit:first-child { margin-top:0; }
+.articulos-filas .prod.elegido { background:var(--principal); border-color:var(--principal); color:#fff; }
+.articulos-filas .prod.elegido .prod-precio, .articulos-filas .prod.elegido .prod-sub { color:#fff; opacity:1; }
+.tot-iva { cursor:pointer; } .tot-iva input { width:1.15rem; height:1.15rem; vertical-align:-.2rem; accent-color:var(--principal); }
