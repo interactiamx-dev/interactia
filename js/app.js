@@ -1,6 +1,6 @@
 import { cargarConfig, aplicarTema } from './config.js';
 import { configurarMoneda, h, toast, abrirModal, icono } from './util.js';
-import { cargarPersonal, guardarPersonal, pedirAcceso, puedeVer, codigoValido, hashPin, nuevaSal, leerPregunta, respuestaValida } from './acceso.js';
+import { cargarPersonal, guardarPersonal, pedirAcceso, puedeVer, codigoValido, hashPin, nuevaSal, leerPregunta, respuestaValida, etiquetaSucursal } from './acceso.js';
 import { diasDesdeRespaldo } from './respaldo.js';
 import * as db from './db.js';
 import venta from './views/venta.js';
@@ -37,7 +37,7 @@ async function iniciar() {
   addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarMenu(false); });
   const estadoRed = h('span', { class: 'red' });
   const franja = h('div', { class: 'franja' });
-  const pintarFranja = () => { franja.replaceChildren([cfg.app.negocio.nombre, usuario ? (cfg.ui.roles?.[usuario.rol]?.nombre || usuario.rol) : null].filter(Boolean).join(' · '), ' ', estadoRed); };
+  const pintarFranja = () => { franja.replaceChildren((usuario ? [etiquetaSucursal(cfg, usuario) || cfg.app.negocio.nombre, usuario.nombre] : [cfg.app.negocio.nombre]).join(' · '), ' ', estadoRed); };
   pintarFranja();
   const aviso = h('div', { class: 'aviso-top', hidden: true });
   const esOscuro = () => document.documentElement.dataset.tema === 'oscuro';
