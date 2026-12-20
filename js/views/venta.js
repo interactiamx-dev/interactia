@@ -21,7 +21,7 @@ export default {
 
     const [prodsTodos, categoriasSin, cuentas0] = await Promise.all([db.todos('productos'), db.todos('categorias'), db.todos('cuentas')]);
     const categorias = ordenarCategorias(categoriasSin);
-    const productos = prodsTodos.filter((p) => p.activo !== false).sort((a, b) => (a.orden ?? 1e9) - (b.orden ?? 1e9) || a.nombre.localeCompare(b.nombre, 'es'));
+    const productos = prodsTodos.filter((p) => p.activo !== false).sort((a, b) => (a.orden ?? 1e9) - (b.orden ?? 1e9) || (a.creado || '').localeCompare(b.creado || '') || a.nombre.localeCompare(b.nombre, 'es'));
     const porId = new Map(productos.map((p) => [p.id, p]));
     let cuentasN = cuentas0.length;
     const vista = localStorage.getItem('interactia_vista') || cfg.ui.venta?.vista_mostrador || 'filas'; // filas | cuadros | todo
@@ -76,14 +76,15 @@ export default {
           : [h('p', { class: 'vacio' }, 'No hay productos. Ve a Catálogo para crearlos (o carga el catálogo inicial en Configuración → Opciones de la demo).')]));
         return;
       }
-      grid.className = 'cuadricula';
+      grid.className = vista === 'todo' ? 'cuadricula' : 'articulos-filas';
       const vis = visibles();
       grid.replaceChildren(...(vis.length ? vis.map((p) => {
         const cat = categorias.find((c) => c.id === p.categoriaId);
         const bajo = p.seguirInventario && p.existencia <= (p.minimo || 0);
+        const precio = p.precioAbierto ? 'Precio manual' : p.precio > 0 ? money(p.precio) + (p.vendidoPor === 'peso' ? ' /kg' : '') : 'Incluido';
         return h('button', { type: 'button', class: 'prod', style: { '--c': p.color || cat?.color || '#8b95a5' }, onclick: () => agregar(p) },
-          h('span', { class: 'prod-nombre' }, p.nombre),
-          h('span', { class: 'prod-precio' }, p.precioAbierto ? 'Precio abierto' : money(p.precio) + (p.vendidoPor === 'peso' ? ' /kg' : '')),
+          h('span', { class: 'prod-nombre' }, p.nombre, [p.variante, p.grupo].filter(Boolean).length ? h('small', { class: 'prod-sub' }, [p.variante, p.grupo].filter(Boolean).join(' · ')) : null),
+          h('span', { class: 'prod-precio' }, precio),
           cfg.ui.venta?.mostrar_existencias && p.seguirInventario ? h('span', { class: 'prod-stock' + (bajo ? ' bajo' : '') }, `${num(p.existencia)} disp.`) : null);
       }) : [h('p', { class: 'vacio' }, productos.length ? (catSel ? 'Esta categoría aún no tiene artículos. Agrégalos en Catálogo.' : 'Sin resultados.') : 'No hay productos. Ve a Catálogo para crearlos.')]));
     }
