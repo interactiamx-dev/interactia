@@ -1,6 +1,6 @@
 import * as db from '../db.js';
 import { editorVariantes } from '../variantes.js';
-import { h, money, num, abrirModal, confirmar, formulario, toast, uid, norm, icono, ordenarCategorias, enBoton } from '../util.js';
+import { h, money, num, abrirModal, confirmar, pedirValor, formulario, toast, uid, norm, icono, ordenarCategorias, enBoton } from '../util.js';
 
 const COLORES = ['#007D90', '#164C59', '#2f9e8f', '#5b7fa6', '#8a6d3b', '#e8590c', '#d6336c', '#7048e8'];
 
@@ -127,7 +127,16 @@ export default {
       const sin = grupos.get('') || []; grupos.delete('');
       return h('div', {},
         sin.length ? h('div', {}, h('h3', { class: 'grupo-tit' }, 'Artículos y variantes'), listaArt(sin, false)) : null,
-        ...[...grupos].map(([g, ps]) => h('div', {}, h('h3', { class: 'grupo-tit' }, g), listaArt(ps, false))));
+        ...[...grupos].map(([g, ps]) => h('div', {}, h('div', { class: 'grupo-cab' }, h('h3', { class: 'grupo-tit' }, g), accion('editar', `Cambiar el título “${g}”`, () => renombrarGrupo(g, ps))), listaArt(ps, false))));
+    }
+
+    // Cambia el título de un grupo (ej. "Tipo de mica") en todos los artículos de la categoría que lo usan.
+    async function renombrarGrupo(g, ps) {
+      const nuevo = await pedirValor({ titulo: 'Título del grupo', etiqueta: 'Nombre del grupo (déjalo vacío para quitar el título)', valor: g, tipo: 'text', texto: 'Guardar' });
+      if (nuevo == null || nuevo.trim() === g) return;
+      const cid = ps[0].categoriaId || null;
+      for (const p of productos.filter((x) => (x.categoriaId || null) === cid && x.grupo === g)) await db.guardar('productos', { ...p, grupo: nuevo.trim() });
+      toast('Título cambiado', 'ok'); await cargar();
     }
 
     // Botones de agrupación de la categoría (ej. Línea / Marca) y su lápiz de edición
@@ -179,9 +188,8 @@ export default {
             h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Volver a categorías', onclick: () => ir('catalogo') }, icono('atras')),
             h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Ir a Ventas', onclick: () => ir('venta') }, icono('casa'))),
           h('button', { class: 'btn', type: 'button', onclick: () => editar(null, abierta === '_sin' ? '' : abierta, eje?.nombre) }, icono('mas', 18), ' Agregar'),
-          barraEjes(cat),
-          pintarArticulos(lista, 'Esta categoría aún no tiene artículos. Toca “Agregar”.', true));
-      } else cuerpo.replaceChildren(...pintarCategorias());
+          ...[barraEjes(cat), pintarArticulos(lista, 'Esta categoría aún no tiene artículos. Toca “Agregar”.', true)].filter(Boolean));
+      } else cuerpo.replaceChildren(...pintarCategorias().filter(Boolean));
     }
 
     function editar(prod, catPorDefecto = '', tabPorDefecto = '') {
