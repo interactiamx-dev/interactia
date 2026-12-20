@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { descargar, sello, aCSV, uid } from './util.js';
 
-export const VERSION_APP = '0.9.15';
+export const VERSION_APP = '0.9.16';
 
 export async function armarRespaldo() {
   const datos = {};
@@ -93,3 +93,30 @@ async function cargarArchivo(ruta, { omitirExistentes }) {
 }
 export const cargarEjemplos = () => cargarArchivo('config/ejemplos.json', { omitirExistentes: false });
 export const cargarCatalogoInicial = () => cargarArchivo('config/catalogo_inicial.json', { omitirExistentes: true });
+
+/** Cuenta lo que se borraría al "empezar en tiempo real" (solo ventas, cuentas guardadas y clientes). */
+export async function contarPruebas() {
+  const [ventas, cuentas, clientes] = await Promise.all(['ventas', 'cuentas', 'clientes'].map((t) => db.todos(t)));
+  return { ventas: ventas.length, cuentas: cuentas.length, clientes: clientes.length };
+}
+
+/**
+ * Deja la app limpia para trabajar de verdad: borra ventas, cuentas guardadas y clientes (lo de prueba)
+ * y regresa las existencias a como estaban antes de esas ventas. NO toca catálogo, sucursales, personal ni ajustes.
+ */
+export async function limpiarPruebas() {
+  const ventas = await db.todos('ventas');
+  const ids = new Set(ventas.map((v) => v.id));
+  const deVenta = (await db.todos('movimientos')).filter((m) => m.ref && ids.has(m.ref));
+  const porProducto = new Map();
+  for (const m of deVenta) porProducto.set(m.productoId, (porProducto.get(m.productoId) || 0) + (Number(m.cantidad) || 0));
+  for (const [id, suma] of porProducto) {
+    const p = await db.obtener('productos', id);
+    if (p) await db.guardar('productos', { ...p, existencia: Math.round(((p.existencia || 0) - suma) * 1000) / 1000 });
+  }
+  for (const m of deVenta) await db.borrar('movimientos', m.id);
+  for (const t of ['ventas', 'cuentas', 'clientes']) await db.vaciar(t);
+  await db.guardarAjuste('folio', 0);
+  await db.guardarAjuste('carrito', null);
+  await db.guardarAjuste('en_produccion', new Date().toISOString());
+}
