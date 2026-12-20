@@ -34,7 +34,7 @@ export default {
         accion('borrar', `Retirar ${c.nombre}`, () => retirarCat(c)))));
       hacerArrastrable(lista, () => categorias, 'categorias', () => { categorias = ordenarCategorias(categorias); });
       return [
-        h('div', { class: 'vista-cab' }, h('h2', {}, 'Categorías'), h('button', { class: 'btn', type: 'button', onclick: () => formCat(null) }, icono('mas', 18), ' Agregar')),
+        h('div', { class: 'vista-cab' }, h('h2', {}, 'Categorías'), h('button', { class: 'btn', type: 'button', onclick: () => formCat(null) }, icono('mas', 18), ' Categoría')),
         categorias.length ? lista : h('p', { class: 'vacio' }, 'Aún no hay categorías. Toca “Agregar”, o carga tu catálogo inicial en Configuración → Opciones de la demo.'),
         sinCat ? h('button', { class: 'fila-lista', type: 'button', onclick: () => ir('catalogo/_sin') }, h('div', { class: 'crece' }, h('strong', {}, 'Sin categoría'), h('div', { class: 'sub' }, `${sinCat} artículo(s)`)), h('span', { class: 'flecha' }, '›')) : null,
       ];
