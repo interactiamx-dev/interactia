@@ -3,7 +3,7 @@
 import { ajuste } from './db.js';
 
 async function leer(ruta) {
-  const r = await fetch(ruta, { cache: 'no-cache' });
+  const r = await fetch(ruta);
   if (!r.ok) throw new Error(`No se pudo leer ${ruta}`);
   return r.json();
 }
