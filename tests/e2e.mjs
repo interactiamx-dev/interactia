@@ -124,6 +124,13 @@ try {
   await page.waitForSelector('text=Anota tu código de recuperación');
   const codigo = (await page.locator('.cobro-total strong').innerText()).trim();
   await page.click('text=Ya lo anoté');
+  await page.waitForSelector('.modal-titulo:has-text("Pregunta secreta")');
+  const txt = page.locator('.modal input[type=text]');
+  await txt.nth(0).fill('¿Cómo se llamaba mi primera escuela?');
+  await txt.nth(1).fill('Benito Juárez');
+  await txt.nth(2).fill('Benito Juárez');
+  await page.click('.modal-acciones .primario');
+  await page.waitForSelector('.toast.ok:has-text("Pregunta secreta guardada")');
   await page.click('text=Agregar persona');
   await page.locator('.modal input[type=text]').fill('Ana');
   await page.locator('.modal select').selectOption('vendedor');
@@ -172,6 +179,24 @@ try {
   await page.click('.modal-acciones .primario');
   await page.waitForSelector('.btn-cab.usuario:not([hidden])');
   paso('recuperación con el código: PIN del dueño cambiado y entra');
+  // Recuperación con la pregunta secreta (sin el código)
+  await page.click('.btn-cab.usuario');
+  await page.waitForSelector('.pin');
+  await page.click('text=¿Olvidé mi PIN?');
+  await page.click('text=No tengo el código');
+  await page.waitForSelector('.modal label:has-text("primera escuela")');
+  await page.locator('.modal input[type=text]').fill('beníto  JUAREZ');
+  await page.locator('.modal input[type=password]').fill('3456');
+  await page.click('.modal-acciones .primario');
+  await page.waitForSelector('.btn-cab.usuario:not([hidden])');
+  paso('recuperación con la pregunta secreta (sin acentos ni mayúsculas) cambia el PIN');
+  await page.click('.btn-cab.usuario');
+  await page.waitForSelector('.pin');
+  await page.click('text=¿Olvidé mi PIN?');
+  await page.locator('.modal input[type=text]').fill(codigo);
+  await page.locator('.modal input[type=password]').fill('9999');
+  await page.click('.modal-acciones .primario');
+  await page.waitForSelector('.btn-cab.usuario:not([hidden])');
 
   // Sin internet
   await page.waitForTimeout(1500);

@@ -1,7 +1,7 @@
 import * as db from '../db.js';
 import { exportarRespaldo, restaurarRespaldo, validarRespaldo, exportarCSV, cargarEjemplos, cargarCatalogoInicial, diasDesdeRespaldo, VERSION_APP } from '../respaldo.js';
 import { h, abrirModal, confirmar, formulario, toast, fmtFecha } from '../util.js';
-import { cargarPersonal, guardarPersonal, crearEmpleado, nuevoCodigoRecuperacion, hashPin, nuevaSal } from '../acceso.js';
+import { cargarPersonal, guardarPersonal, crearEmpleado, nuevoCodigoRecuperacion, guardarPregunta, leerPregunta, hashPin, nuevaSal } from '../acceso.js';
 import { modoTema } from '../config.js';
 import { icono, aCentavos, dePesos, uid as nuevoId } from '../util.js';
 
@@ -45,7 +45,28 @@ export default {
           h('button', { class: 'btn chico', type: 'button', onclick: () => cambiarPin(e) }, 'Cambiar PIN'),
           h('button', { class: 'btn chico peligro', type: 'button', onclick: () => quitar(e) }, 'Quitar'))))
           : h('p', { class: 'vacio' }, 'Sin personal: cualquiera que abra la app puede vender y ver todo.'),
-        h('button', { class: 'btn primario', type: 'button', onclick: agregar }, personal.length ? '+ Agregar persona' : '+ Crear mi PIN de dueño'));
+        h('button', { class: 'btn primario', type: 'button', onclick: agregar }, personal.length ? '+ Agregar persona' : '+ Crear mi PIN de dueño'),
+        personal.length ? h('div', { class: 'fila-lista estatica', style: { marginTop: '.8rem' } },
+          h('div', { class: 'crece' }, h('strong', {}, '🔑 Pregunta secreta'), h('div', { class: 'sub' }, tienePregunta ? 'Lista: te sirve si olvidas el PIN y el código.' : 'Aún no la configuras. Es otra forma de recuperar tu PIN.')),
+          h('button', { class: 'btn chico', type: 'button', onclick: preguntaSecreta }, tienePregunta ? 'Cambiar' : 'Configurar')) : null);
+    }
+    let tienePregunta = !!(await leerPregunta());
+    function preguntaSecreta() {
+      const preg = h('input', { type: 'text', placeholder: 'Ej. ¿Cómo se llamaba mi primera escuela?', autocomplete: 'off' });
+      const r1 = h('input', { type: 'text', placeholder: 'Tu respuesta', autocomplete: 'off' });
+      const r2 = h('input', { type: 'text', placeholder: 'Repite la respuesta', autocomplete: 'off' });
+      abrirModal({ titulo: 'Pregunta secreta',
+        cuerpo: h('div', { class: 'formulario' },
+          h('p', { class: 'sub' }, 'Si olvidas tu PIN, podrás cambiarlo contestando esta pregunta. Elige algo que solo tú sepas y que no cambie. No importan mayúsculas ni acentos.'),
+          h('label', { class: 'campo' }, h('span', {}, 'Pregunta'), preg),
+          h('label', { class: 'campo' }, h('span', {}, 'Respuesta'), r1),
+          h('label', { class: 'campo' }, h('span', {}, 'Repite la respuesta'), r2)),
+        acciones: [{ texto: 'Ahora no' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
+          if (preg.value.trim().length < 6) { toast('Escribe la pregunta completa', 'error'); return false; }
+          if (r1.value.trim().length < 3) { toast('La respuesta es muy corta', 'error'); return false; }
+          if (r1.value.trim().toLowerCase() !== r2.value.trim().toLowerCase()) { toast('Las respuestas no son iguales', 'error'); return false; }
+          await guardarPregunta(preg.value, r1.value); tienePregunta = true; pintarPersonal(); toast('Pregunta secreta guardada', 'ok');
+        } }] });
     }
     async function agregar() {
       const primera = !personal.length;
@@ -69,7 +90,7 @@ export default {
             const codigo = await nuevoCodigoRecuperacion();
             setTimeout(() => abrirModal({ titulo: 'Anota tu código de recuperación',
               cuerpo: h('div', {}, h('p', {}, 'Si olvidas tu PIN, este código es la única forma de recuperarlo. Se muestra una sola vez.'), h('p', { class: 'cobro-total' }, h('strong', {}, codigo))),
-              acciones: [{ texto: 'Ya lo anoté', clase: 'primario' }] }));
+              acciones: [{ texto: 'Ya lo anoté', clase: 'primario', onClick: () => setTimeout(preguntaSecreta, 50) }] }));
           }
           toast('Guardado. Desde ahora la app pedirá PIN.', 'ok');
         } }],

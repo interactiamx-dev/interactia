@@ -1,7 +1,7 @@
 // Acceso por PIN (candado local del equipo). Sirve para saber quién vende y limitar secciones
 // según el rol. No sustituye a una seguridad de servidor: protege contra el uso casual.
 import * as db from './db.js';
-import { h, uid } from './util.js';
+import { h, uid, norm } from './util.js';
 
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 export async function hashPin(pin, sal) {
@@ -32,6 +32,18 @@ export async function nuevoCodigoRecuperacion() {
 export async function codigoValido(texto) {
   const r = await db.ajuste('recuperacion', null);
   return !!r && (await hashPin(texto.replace(/[^A-Za-z0-9]/g, '').toUpperCase(), r.sal)) === r.hash;
+}
+
+// Pregunta secreta del dueño: segunda forma de recuperar el PIN si se pierde el código.
+const limpiarRespuesta = (t) => norm(t).replace(/[^a-z0-9ñ ]/g, '').replace(/\s+/g, ' ').trim();
+export async function guardarPregunta(texto, respuesta) {
+  const sal = nuevaSal();
+  await db.guardarAjuste('pregunta', { texto: texto.trim(), sal, hash: await hashPin(limpiarRespuesta(respuesta), sal) });
+}
+export const leerPregunta = async () => (await db.ajuste('pregunta', null))?.texto || null;
+export async function respuestaValida(respuesta) {
+  const r = await db.ajuste('pregunta', null);
+  return !!r && (await hashPin(limpiarRespuesta(respuesta), r.sal)) === r.hash;
 }
 
 export const puedeVer = (cfg, usuario, seccion) => {
