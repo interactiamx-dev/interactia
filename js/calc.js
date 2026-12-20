@@ -56,6 +56,12 @@ export function calcularTotales({ lineas, descuento = null, impuestos = [] }) {
   };
 }
 
+/** Totales de un ticket: el IVA solo se suma si la casilla "IVA" del ticket está marcada. */
+export function totalesTicket(carrito, impuestos = []) {
+  const imp = carrito.iva ? impuestos.filter((i) => i.activo !== false).map((i) => ({ ...i, modo: 'agregado' })) : [];
+  return calcularTotales({ lineas: carrito.lineas.map((l) => ({ ...l, gravable: true })), descuento: carrito.descuento, impuestos: imp });
+}
+
 export const sumaPagos = (pagos) => pagos.reduce((a, p) => a + (Number(p.monto) || 0), 0);
 
 /** Revisa si los pagos alcanzan y calcula el cambio. El cambio solo sale del efectivo. */

@@ -200,7 +200,6 @@ export default {
         { id: 'grupo', etiqueta: 'Grupo (ej. Tipo de mica, Material) — opcional', tipo: 'texto' },
         { id: 'precioAbierto', etiqueta: 'Preguntar el precio al vender (precio abierto)', tipo: 'si_no' },
         { id: 'vendidoPor', etiqueta: 'Se vende por', tipo: 'lista', opciones: [['pieza', 'Pieza'], ['peso', 'Peso o litros']] },
-        { id: 'impuesto', etiqueta: 'Lleva impuesto (según Ajustes de impuestos)', tipo: 'si_no' },
         { id: 'sku', etiqueta: 'REF / SKU', tipo: 'texto' },
         { id: 'codigo', etiqueta: 'Código de barras', tipo: 'texto' },
         { id: 'seguirInventario', etiqueta: 'Llevar control de existencias', tipo: 'si_no' },

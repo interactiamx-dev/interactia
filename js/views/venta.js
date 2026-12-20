@@ -1,12 +1,12 @@
 import * as db from '../db.js';
 import { elegirVariante } from '../variantes.js';
-import { calcularTotales, evaluarPagos, sugerenciasEfectivo } from '../calc.js';
+import { totalesTicket, evaluarPagos, sugerenciasEfectivo } from '../calc.js';
 import { registrarVenta } from '../servicios.js';
 import { ticketNodo, imprimirNodo } from '../ticket.js';
 import { abrirFormCliente } from './clientes.js';
 import { h, money, num, uid, norm, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias, enBoton } from '../util.js';
 
-const vacio = () => ({ lineas: [], descuento: null, clienteId: null, clienteNombre: '', tipoPedido: null, nota: '', cuentaId: null, cuentaNombre: '' });
+const vacio = () => ({ lineas: [], descuento: null, clienteId: null, clienteNombre: '', tipoPedido: null, nota: '', cuentaId: null, cuentaNombre: '', iva: false });
 let carrito = null; // el ticket en curso se conserva aunque cambies de pantalla
 
 export default {
@@ -30,7 +30,7 @@ export default {
     let filtro = null; // {eje, valor}: opción elegida dentro de una categoría (ej. Línea → Económica)
 
     const persistir = () => db.guardarAjuste('carrito', carrito);
-    const totales = () => calcularTotales({ lineas: carrito.lineas, descuento: carrito.descuento, impuestos: cfg.app.impuestos });
+    const totales = () => totalesTicket(carrito, cfg.app.impuestos);
     const enCarrito = (id) => carrito.lineas.filter((l) => l.productoId === id).reduce((a, l) => a + l.cantidad, 0);
 
     // ---------- Productos ----------
@@ -78,15 +78,24 @@ export default {
       }
       grid.className = vista === 'todo' ? 'cuadricula' : 'articulos-filas';
       const vis = visibles();
-      grid.replaceChildren(...(vis.length ? vis.map((p) => {
+      const fila = (p) => {
         const cat = categorias.find((c) => c.id === p.categoriaId);
         const bajo = p.seguirInventario && p.existencia <= (p.minimo || 0);
         const precio = p.precioAbierto ? 'Precio manual' : p.precio > 0 ? money(p.precio) + (p.vendidoPor === 'peso' ? ' /kg' : '') : 'Incluido';
-        return h('button', { type: 'button', class: 'prod', style: { '--c': p.color || cat?.color || '#8b95a5' }, onclick: () => agregar(p) },
+        return h('button', { type: 'button', class: 'prod' + (enCarrito(p.id) ? ' elegido' : ''), style: { '--c': p.color || cat?.color || '#8b95a5' }, onclick: () => agregar(p) },
           h('span', { class: 'prod-nombre' }, p.nombre, p.variante ? h('small', { class: 'prod-sub' }, p.variante) : null),
           h('span', { class: 'prod-precio' }, precio),
           cfg.ui.venta?.mostrar_existencias && p.seguirInventario ? h('span', { class: 'prod-stock' + (bajo ? ' bajo' : '') }, `${num(p.existencia)} disp.`) : null);
-      }) : [h('p', { class: 'vacio' }, productos.length ? (catSel ? 'Esta categoría aún no tiene artículos. Agrégalos en Catálogo.' : 'Sin resultados.') : 'No hay productos. Ve a Catálogo para crearlos.')]));
+      };
+      // En filas, los artículos se acomodan bajo el título de su grupo (ej. Tipo de mica, Material).
+      const conGrupos = vista !== 'todo' && vis.some((p) => p.grupo);
+      const bloques = [];
+      if (conGrupos) {
+        const grupos = new Map();
+        for (const p of vis) { const g = p.grupo || ''; if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(p); }
+        for (const [g, ps] of grupos) { if (g) bloques.push(h('h3', { class: 'grupo-tit' }, g)); bloques.push(...ps.map(fila)); }
+      }
+      grid.replaceChildren(...(vis.length ? (conGrupos ? bloques : vis.map(fila)) : [h('p', { class: 'vacio' }, productos.length ? (catSel ? 'Esta categoría aún no tiene artículos. Agrégalos en Catálogo.' : 'Sin resultados.') : 'No hay productos. Ve a Catálogo para crearlos.')]));
     }
 
     // Al tocar una categoría con botones (ej. Armazones → Línea / Marca) se elige primero el botón y luego su opción.
@@ -138,7 +147,7 @@ export default {
     const panel = h('aside', { class: 'venta-ticket' });
     const barraMovil = h('button', { type: 'button', class: 'barra-ticket', onclick: () => root.firstChild.classList.toggle('ver-ticket') });
 
-    function cambio() { persistir(); pintarTicket(); }
+    function cambio() { persistir(); pintarTicket(); if (!grid.className.startsWith('categorias')) pintarProductos(); }
 
     function pintarTicket() {
       const tot = totales();
@@ -165,7 +174,10 @@ export default {
 
       const filas = [h('div', { class: 'tot' }, h('span', {}, 'Subtotal'), h('span', {}, money(tot.subtotal)))];
       if (tot.descuento) filas.push(h('div', { class: 'tot' }, h('span', {}, 'Descuento' + (carrito.descuento?.nombre ? ` (${carrito.descuento.nombre})` : '')), h('span', {}, '−' + money(tot.descuento))));
-      for (const i of tot.impuestos) filas.push(h('div', { class: 'tot sub' }, h('span', {}, `${i.nombre} ${i.tasa}%${i.modo === 'incluido' ? ' incluido' : ''}`), h('span', {}, money(i.monto))));
+      const iva = (cfg.app.impuestos || []).find((i) => i.activo !== false);
+      if (iva) filas.push(h('label', { class: 'tot sub tot-iva' },
+        h('span', {}, h('input', { type: 'checkbox', checked: !!carrito.iva, onchange: (e) => { carrito.iva = e.target.checked; cambio(); } }), ` ${iva.nombre} ${iva.tasa}%`),
+        h('span', {}, carrito.iva ? '+' + money(tot.impuestoAgregado) : money(0))));
       filas.push(h('div', { class: 'tot grande' }, h('span', {}, 'Total'), h('span', {}, money(tot.total))));
 
       const vacioTk = !carrito.lineas.length;
@@ -280,7 +292,7 @@ export default {
       const m = abrirModal({
         titulo: 'Cuentas abiertas',
         cuerpo: cs.length ? h('div', { class: 'lista' }, cs.map((c) => {
-          const tot = calcularTotales({ lineas: c.lineas, descuento: c.descuento, impuestos: cfg.app.impuestos }).total;
+          const tot = totalesTicket(c, cfg.app.impuestos).total;
           return h('div', { class: 'fila-lista' },
             h('button', { class: 'fila-btn', type: 'button', onclick: () => cargarCuenta(c, m.cerrar) }, h('strong', {}, c.cuentaNombre), h('div', { class: 'sub' }, `${c.lineas.length} artículo(s) · ${fmtFecha(c.fecha)}`)),
             h('strong', {}, money(tot)),
