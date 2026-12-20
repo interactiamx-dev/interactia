@@ -117,7 +117,7 @@ export default {
           ? accion('archivar', `Archivar ${p.nombre}`, async () => { await db.guardar('productos', { ...p, activo: false, archivado: true }); toast('Archivado: ya no sale en Ventas, los recibos se conservan', 'ok'); await cargar(); })
           : accion('borrar', `Eliminar ${p.nombre}`, async () => { if (!(await confirmar(`¿Eliminar “${p.nombre}”?`, { si: 'Eliminar', peligro: true }))) return; await db.borrar('productos', p.id); toast('Artículo eliminado'); await cargar(); }));
     }
-    const porOrden = (a, b) => (a.orden ?? 1e9) - (b.orden ?? 1e9) || a.nombre.localeCompare(b.nombre, 'es');
+    const porOrden = (a, b) => (a.orden ?? 1e9) - (b.orden ?? 1e9) || (a.creado || '').localeCompare(b.creado || '') || a.nombre.localeCompare(b.nombre, 'es');
     const listaArt = (ps, conCat) => { const l = h('div', { class: 'lista-cat' }, ps.map((p) => filaProducto(p, conCat))); hacerArrastrable(l, () => productos, 'productos'); return l; };
     function pintarArticulos(lista, vacio, agrupar = false) {
       if (!lista.length) return h('div', { class: 'lista' }, h('p', { class: 'vacio' }, vacio));
