@@ -1,6 +1,6 @@
 import * as db from '../db.js';
 import { editorVariantes } from '../variantes.js';
-import { h, money, num, abrirModal, confirmar, formulario, toast, uid, norm, icono, ordenarCategorias } from '../util.js';
+import { h, money, num, abrirModal, confirmar, formulario, toast, uid, norm, icono, ordenarCategorias, enBoton } from '../util.js';
 
 const COLORES = ['#007D90', '#164C59', '#2f9e8f', '#5b7fa6', '#8a6d3b', '#e8590c', '#d6336c', '#7048e8'];
 
@@ -156,6 +156,7 @@ export default {
           { texto: 'Guardar', clase: 'primario', onClick: async () => {
             const n = nombre.value.trim(); if (!n) { toast('Escribe un nombre', 'error'); return false; }
             const vs = [...new Set(valores.value.split('\n').map((t) => t.trim()).filter(Boolean))];
+            if (n !== eje.nombre) for (const p of productos.filter((x) => x.tab === eje.nombre)) await db.guardar('productos', { ...p, tab: n });
             if (n !== eje.nombre) for (const p of productos.filter((x) => x.ejes?.[eje.nombre] != null)) { const e2 = { ...p.ejes, [n]: p.ejes[eje.nombre] }; delete e2[eje.nombre]; await db.guardar('productos', { ...p, ejes: e2 }); }
             cat.ejes[i] = { nombre: n, valores: vs }; await db.guardar('categorias', cat); valorSel = ''; toast('Guardado', 'ok'); await cargar();
           } }],
@@ -169,19 +170,21 @@ export default {
       } else if (abierta) {
         const cat = categorias.find((c) => c.id === abierta);
         let lista = productos.filter((p) => (abierta === '_sin' ? !p.categoriaId : p.categoriaId === abierta));
+        if (cat?.ejes?.length && ejeSel >= cat.ejes.length) ejeSel = 0;
         const eje = cat?.ejes?.[ejeSel];
+        if (eje) lista = lista.filter((p) => enBoton(p, cat.ejes, eje.nombre));
         if (eje && valorSel) lista = lista.filter((p) => p.ejes?.[eje.nombre] === valorSel);
         cuerpo.replaceChildren(
           h('div', { class: 'vista-cab' }, h('h2', { class: 'crece' }, cat?.nombre || 'Sin categoría'),
             h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Volver a categorías', onclick: () => ir('catalogo') }, icono('atras')),
             h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Ir a Ventas', onclick: () => ir('venta') }, icono('casa'))),
-          h('button', { class: 'btn', type: 'button', onclick: () => editar(null, abierta === '_sin' ? '' : abierta) }, icono('mas', 18), ' Agregar'),
+          h('button', { class: 'btn', type: 'button', onclick: () => editar(null, abierta === '_sin' ? '' : abierta, eje?.nombre) }, icono('mas', 18), ' Agregar'),
           barraEjes(cat),
           pintarArticulos(lista, 'Esta categoría aún no tiene artículos. Toca “Agregar”.', true));
       } else cuerpo.replaceChildren(...pintarCategorias());
     }
 
-    function editar(prod, catPorDefecto = '') {
+    function editar(prod, catPorDefecto = '', tabPorDefecto = '') {
       const nuevo = !prod;
       const extras = cfg.flujos.campos_extra?.productos || [];
       const ejesCat = (categorias.find((c) => c.id === (prod ? prod.categoriaId : catPorDefecto)) || {}).ejes || [];
@@ -192,6 +195,7 @@ export default {
         { id: 'variante', etiqueta: 'Variante', tipo: 'texto' },
         { id: 'costo', etiqueta: 'Costo interno opcional (MXN)', tipo: 'dinero' },
         { id: 'categoriaId', etiqueta: 'Categoría', tipo: 'lista', opciones: categorias.map((c) => [c.id, c.nombre]) },
+        ...(ejesCat.length ? [{ id: 'tab', etiqueta: 'Botón de la categoría', tipo: 'lista', opciones: ejesCat.map((x) => [x.nombre, x.nombre]) }] : []),
         ...ejesCat.filter((x) => x.valores.length).map((x, i) => ({ id: 'eje_' + i, etiqueta: x.nombre, tipo: 'lista', opciones: [['', '—'], ...x.valores.map((v) => [v, v])] })),
         { id: 'grupo', etiqueta: 'Grupo (ej. Tipo de mica, Material) — opcional', tipo: 'texto' },
         { id: 'precioAbierto', etiqueta: 'Preguntar el precio al vender (precio abierto)', tipo: 'si_no' },
@@ -204,7 +208,7 @@ export default {
         { id: 'minimo', etiqueta: 'Avisar cuando queden menos de', tipo: 'numero' },
         { id: 'activo', etiqueta: 'Visible en la pantalla de venta', tipo: 'si_no' },
       ];
-      const f = formulario(campos, prod ? { ...prod, ...Object.fromEntries(ejesCon.map((x, i) => ['eje_' + i, prod.ejes?.[x.nombre] || ''])), vendidoPor: prod.vendidoPor || 'pieza' } : { vendidoPor: 'pieza', activo: true, impuesto: true, categoriaId: catPorDefecto });
+      const f = formulario(campos, prod ? { ...prod, tab: ejesCat.length ? (ejesCat.some((x) => x.nombre === prod.tab) ? prod.tab : ejesCat[0].nombre) : '', ...Object.fromEntries(ejesCon.map((x, i) => ['eje_' + i, prod.ejes?.[x.nombre] || ''])), vendidoPor: prod.vendidoPor || 'pieza' } : { vendidoPor: 'pieza', activo: true, impuesto: true, categoriaId: catPorDefecto, tab: tabPorDefecto || ejesCat[0]?.nombre || '' });
       const ev = editorVariantes(prod?.variantes);
       const fe = extras.length ? formulario(extras, prod?.extra || {}) : null;
       if (!nuevo) f.campo('existencia').disabled = true; // la existencia solo se cambia con ajustes (queda historial)

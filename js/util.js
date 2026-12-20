@@ -170,3 +170,6 @@ export function icono(nombre, tam = 22) {
   const path = document.createElementNS(ns, 'path'); path.setAttribute('d', ICONOS[nombre]); svg.append(path);
   return svg;
 }
+
+/** ¿El artículo pertenece a este botón (ej. Línea / Marca) de su categoría? Sin botón asignado cuenta para el primero. */
+export const enBoton = (p, ejes, nombre) => (p.tab && ejes.some((e) => e.nombre === p.tab) ? p.tab === nombre : ejes[0]?.nombre === nombre);
