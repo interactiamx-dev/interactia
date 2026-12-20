@@ -1,5 +1,11 @@
 {
-  "_ayuda": "Tu catálogo de arranque. Agrega aquí categorías y artículos (precios en pesos) y luego pulsa Configuración → Opciones de la demo → Cargar catálogo inicial. No duplica lo que ya exista. Guía: docs/PERSONALIZAR.md",
+  "_ayuda": "Perfil propio de MX Óptica (no es una plantilla para vender). Se aplica con ?perfil=mxoptica o automáticamente en los equipos que ya tenían datos.",
+  "tipo": "mxoptica",
+  "nombre_tipo": "MX Óptica",
+  "negocio": {
+    "nombre": "MX Óptica",
+    "logo": "icons/logo.png"
+  },
   "categorias": [
     {
       "nombre": "Armazones",

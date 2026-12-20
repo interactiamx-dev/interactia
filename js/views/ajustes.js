@@ -3,6 +3,7 @@ import { exportarRespaldo, restaurarRespaldo, validarRespaldo, exportarCSV, cont
 import { h, abrirModal, confirmar, formulario, toast, fmtFecha, norm, pedirValor } from '../util.js';
 import { cargarPersonal, guardarPersonal, crearEmpleado, etiquetaSucursal, nuevoCodigoRecuperacion, guardarPregunta, leerPregunta, hashPin, nuevaSal } from '../acceso.js';
 import { modoTema } from '../config.js';
+import { reducirLogo } from '../perfil.js';
 import { icono, aCentavos, dePesos, uid as nuevoId } from '../util.js';
 
 export default {
@@ -196,10 +197,15 @@ export default {
     const secNegocio = seccion('🏪 Datos del negocio', 'Aparecen en el ticket.', f.el,
         h('button', { class: 'btn primario', type: 'button', onclick: async () => {
           const err = f.validar(); if (err) return toast(err, 'error');
-          await db.guardarAjuste('negocio', f.leer()); toast('Datos guardados', 'ok'); setTimeout(() => location.reload(), 600);
+          await db.guardarAjuste('negocio', { ...(await db.ajuste('negocio', {})), ...f.leer() }); toast('Datos guardados', 'ok'); setTimeout(() => location.reload(), 600);
         } }, 'Guardar datos'));
     const secPersonal = seccion('🔐 Personal y PIN', 'Cada persona entra con su PIN y ve solo lo que su puesto permite. El PIN es un candado de este equipo, no una cuenta en internet.', cajaPersonal,
         personal.length ? h('button', { class: 'btn', type: 'button', onclick: () => ctx.bloquear?.() }, '🔒 Bloquear ahora') : null);
+    const vistaLogo = h('img', { class: 'bienv-logo', alt: 'Logotipo', src: cfg.app.negocio.logo || '', hidden: !cfg.app.negocio.logo });
+    const guardarLogo = async (logo) => { await db.guardarAjuste('negocio', { ...(await db.ajuste('negocio', {})), logo }); toast('Logotipo guardado', 'ok'); setTimeout(() => location.reload(), 600); };
+    const secLogo = seccion('🖼️ Logotipo', 'Aparece arriba de la pantalla. Usa una imagen cuadrada o ancha, con fondo claro.', vistaLogo,
+        h('input', { type: 'file', accept: 'image/*', onchange: async (e) => { const f = e.target.files[0]; if (!f) return; try { await guardarLogo(await reducirLogo(f)); } catch (er) { toast(er.message, 'error'); } } }),
+        cfg.app.negocio.logo ? h('button', { class: 'btn chico', type: 'button', onclick: () => guardarLogo('') }, 'Quitar logotipo') : null);
     // Sucursales: se crean y se les cambia el nombre aquí; cada persona elige dónde trabaja.
     const cajaSuc = h('div', {});
     const guardarSucursales = (l) => { cfg.app.sucursales = l; return db.guardarAjuste('sucursales', l); };
@@ -259,7 +265,7 @@ export default {
             [['filas', 'En filas'], ['cuadros', 'En cuadros'], ['todo', 'Todo junto (categorías arriba y productos)']].map(([v, t]) => h('option', { value: v, selected: (localStorage.getItem('interactia_vista') || cfg.ui.venta?.vista_mostrador || 'filas') === v }, t)))),
         h('select', { 'aria-label': 'Modo de pantalla', onchange: (e) => { localStorage.setItem('interactia_tema', e.target.value); location.reload(); } },
           [['claro', 'Claro'], ['oscuro', 'Oscuro'], ['auto', 'Automático']].map(([v, t]) => h('option', { value: v, selected: modoTema(cfg.ui) === v }, t))));
-    const secCatalogoInicial = seccion('📦 Catálogo inicial', 'Carga las categorías y productos de tu archivo config/catalogo_inicial.json. No duplica lo que ya exista, así que puedes volver a pulsarlo cuando se agreguen artículos nuevos al archivo.',
+    const secCatalogoInicial = seccion('📦 Catálogo inicial', 'Carga los artículos de ejemplo de tu tipo de negocio. No duplica lo que ya exista, así que puedes volver a pulsarlo cuando se agreguen artículos nuevos al archivo.',
         h('button', { class: 'btn primario', type: 'button', onclick: async () => {
           try { const r = await cargarCatalogoInicial(); toast(`Listo: ${r.categorias} categoría(s) y ${r.productos} producto(s) nuevos`, 'ok'); }
           catch (e) { toast(e.message, 'error'); }
@@ -370,7 +376,7 @@ export default {
       proveedores: { titulo: 'Proveedores', icono: '🚚', hacer: paginaProveedores },
       pagos: { titulo: 'Formas de pago', icono: '💳', hacer: paginaFormasPago },
       empleados: { titulo: 'Empleados', icono: '🔐', hacer: async () => [secPersonal] },
-      general: { titulo: 'General', icono: '🏪', hacer: async () => [secNegocio, secSucursales, secApariencia, ...(await paginaDescuentos())] },
+      general: { titulo: 'General', icono: '🏪', hacer: async () => [secNegocio, secLogo, secSucursales, secApariencia, ...(await paginaDescuentos())] },
       respaldo: { titulo: 'Respaldo', icono: '💾', hacer: async () => [secRespaldo, secCSV] },
       datos: { titulo: 'Opciones de la demo', icono: '🧪', hacer: async () => [secCatalogoInicial, ...(enProduccion ? [] : [secEjemplos]), secTiempoReal, secApp] },
     };

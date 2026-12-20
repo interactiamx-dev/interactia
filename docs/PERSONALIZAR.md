@@ -52,7 +52,9 @@ Después de cambiar un archivo: abre la app con internet, y si no ves el cambio 
 
 Tipos disponibles: `texto`, `numero`, `area` (texto largo), `si_no`, `fecha`, y `lista` (con `"opciones": ["Armazón", "Lente", "Accesorio"]`).
 
-## `config/catalogo_inicial.json` — tu catálogo de arranque
+## `config/perfiles/*.json` — artículos de ejemplo por tipo de negocio
+
+Cada tipo de negocio (óptica, salón de eventos, cafetería, taquería, restaurante) tiene su archivo en `config/perfiles/`. El asistente de bienvenida (primer arranque) carga el que elija el cliente. `mxoptica.json` es el perfil propio de MX Óptica: se activa solo en los equipos que ya tenían datos, o abriendo la app con `?perfil=mxoptica`. Lo que sigue explica el formato de esos archivos (antes se llamaba `catalogo_inicial.json`).
 
 Aquí van tus categorías y artículos (precios en pesos). Luego, en la app: **Configuración → Opciones de la demo → Cargar catálogo inicial**.
 No duplica lo que ya exista, así que se puede volver a pulsar cada vez que se agreguen artículos al archivo.
@@ -73,4 +75,4 @@ Productos y clientes de prueba que se cargan desde Configuración → Opciones d
 
 ## Colores y tonos de un artículo (ej. Entintado)
 En Catálogo, al editar un artículo marca **Este artículo tiene colores y tonos**. Con **+** agregas colores o tonos, cambias su nombre y subes una foto de la muestra de cada combinación. El precio y el costo son los mismos para todos. Al vender, la app pide el color y el tono y el recibo lo anota (ej. "Entintado · Azul · Tono 2").
-En `config/catalogo_inicial.json` el campo `variantes` (`colores`, `tonos` y `fotos`) hace lo mismo; las fotos van en la carpeta `muestras/`.
+En `config/perfiles/mxoptica.json` el campo `variantes` (`colores`, `tonos` y `fotos`) hace lo mismo; las fotos van en la carpeta `muestras/`.

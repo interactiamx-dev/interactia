@@ -25,7 +25,7 @@ const aj = async (sub) => { await ir('ajustes'); await page.evaluate((x) => { lo
 const inicio = () => page.click('text=← Mostrador');
 
 try {
-  await page.goto(base);
+  await page.goto(base + '?perfil=mxoptica');
   await page.waitForSelector('.venta');
   paso('la aplicación abre en Venta');
 
@@ -254,7 +254,7 @@ try {
 
   // Celular
   const movil = await browser.newPage({ viewport: { width: 390, height: 780 } });
-  await movil.goto(base);
+  await movil.goto(base + '?perfil=mxoptica');
   await movil.waitForSelector('.venta');
   await movil.click('.btn-menu');
   await movil.waitForSelector('.menu a:has-text("Recibos")');
@@ -316,6 +316,26 @@ try {
   await page.mouse.move(bx.x + bx.width / 2 - 200, bx.y + bx.height / 2, { steps: 4 }); await page.mouse.up();
   await page.waitForFunction((n) => document.querySelectorAll('.tk-l').length === n, antes);
   paso('deslizar un renglón del ticket lo quita');
+
+  // Cliente nuevo: el asistente de bienvenida deja una app limpia con artículos de ejemplo de su tipo
+  const ctx2 = await browser.newContext({ viewport: { width: 412, height: 860 } });
+  const nuevo = await ctx2.newPage();
+  nuevo.on('pageerror', (e) => errores.push(e.message));
+  await nuevo.goto(base);
+  await nuevo.waitForSelector('.bienvenida');
+  await nuevo.click('text=Empezar');
+  await nuevo.waitForSelector('.pin-msg:has-text("Escribe el nombre")');
+  await nuevo.locator('.bienvenida input[type=text]').fill('Taquería El Güero');
+  await nuevo.click('.bienv-tipo[data-tipo="taqueria"]');
+  await nuevo.click('text=Empezar');
+  await nuevo.waitForSelector('.venta');
+  assert.match(await nuevo.locator('.franja').innerText(), /Taquería El Güero/);
+  assert.doesNotMatch(await nuevo.locator('body').innerText(), /MX Óptica/);
+  await nuevo.click('.cat-fila:has-text("Tacos")');
+  await nuevo.waitForSelector('.prod:has-text("Taco de pastor")');
+  assert.equal(await nuevo.locator('.prod').count(), 5);
+  await ctx2.close();
+  paso('cliente nuevo: bienvenida, nombre, tipo Taquería y catálogo de ejemplo sin rastro de MX Óptica');
 
   assert.deepEqual(errores.filter((e) => !/net::ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(e)), []);
   paso('sin errores en consola');

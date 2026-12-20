@@ -77,3 +77,13 @@ Hay tres caminos, del más fácil al último recurso:
 1. **Pregunta secreta:** en la pantalla del PIN toca "¿Olvidé mi PIN?" → "No tengo el código: usar mi pregunta secreta". Se configura en Configuración → Empleados → Pregunta secreta.
 2. **Código de recuperación:** el que se mostró al crear tu PIN.
 3. **Otra persona con puesto Dueño:** entra y te cambia el PIN en Configuración → Empleados.
+
+
+## Dar Interactia a un cliente nuevo
+
+1. El cliente abre la dirección de la app en su equipo (vacío, sin nada tuyo).
+2. Le sale **Bienvenido a Interactia**: escribe el nombre de su negocio, elige el tipo (óptica, salón de eventos, cafetería, taquería, restaurante u otro) y, si quiere, sube su logotipo.
+3. Se cargan artículos de ejemplo de su tipo, que puede cambiar o borrar en Configuración → Catálogo.
+4. Cuando termine de probar: Configuración → Opciones de la demo → **Borrar pruebas y empezar**.
+
+Tus datos de MX Óptica no se ven: cada equipo y cada dirección guardan sus datos aparte.
