@@ -3,6 +3,7 @@ import { configurarMoneda, h, toast, abrirModal, icono } from './util.js';
 import { cargarPersonal, guardarPersonal, pedirAcceso, puedeVer, codigoValido, hashPin, nuevaSal, leerPregunta, respuestaValida, etiquetaSucursal } from './acceso.js';
 import { diasDesdeRespaldo } from './respaldo.js';
 import * as db from './db.js';
+import { asegurarPerfil } from './perfil.js';
 import venta from './views/venta.js';
 import catalogo from './views/catalogo.js';
 import inventario from './views/inventario.js';
@@ -15,7 +16,7 @@ const app = document.getElementById('app');
 
 async function iniciar() {
   let cfg;
-  try { cfg = await cargarConfig(); }
+  try { await asegurarPerfil(app); cfg = await cargarConfig(); }
   catch (e) {
     app.replaceChildren(h('div', { class: 'error-config' }, h('h1', {}, 'No pude leer la configuración'), h('p', {}, e.message),
       h('p', {}, 'Revisa que los archivos de la carpeta config no tengan errores (una coma de más o de menos suele ser la causa).')));

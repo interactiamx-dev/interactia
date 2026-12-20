@@ -198,3 +198,10 @@ input.grande { font-size:1.4rem; text-align:right; }
 .tk-papelera { position:absolute; inset:0; display:flex; align-items:center; justify-content:flex-end; padding-right:1.2rem; background:#9aa5a8; color:#fff; transition:background .15s; }
 .tk-desliza.listo .tk-papelera { background:#d64545; }
 .fila-puesto { display:flex; gap:.4rem; align-items:center; } .fila-puesto select { flex:1; }
+.bienvenida { max-width:560px; margin:0 auto; padding:1.5rem 1rem 3rem; display:flex; flex-direction:column; gap:.9rem; }
+.bienvenida h1 { margin:.2rem 0 0; color:var(--titulo); } .bienv-marca { width:72px; height:72px; border-radius:16px; }
+.bienv-tipos { display:grid; grid-template-columns:1fr 1fr; gap:.6rem; margin-top:.3rem; }
+.bienv-tipo { display:flex; align-items:center; gap:.6rem; padding:.8rem; border:2px solid var(--borde); border-radius:var(--radio); background:var(--papel); color:var(--titulo); font-size:1rem; cursor:pointer; text-align:left; }
+.bienv-tipo.on { border-color:var(--principal); background:var(--hover); font-weight:700; } .bienv-emoji { font-size:1.6rem; }
+.bienv-logo { max-height:64px; margin-top:.4rem; background:#fff; border-radius:8px; padding:4px; align-self:flex-start; }
+.bienvenida input.grande { text-align:left; }

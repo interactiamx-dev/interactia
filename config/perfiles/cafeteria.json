@@ -1,0 +1,104 @@
+{
+  "_ayuda": "Artículos de ejemplo de esta plantilla. El cliente los puede cambiar o borrar.",
+  "tipo": "cafeteria",
+  "nombre_tipo": "Cafetería",
+  "emoji": "☕",
+  "categorias": [
+    {
+      "nombre": "Bebidas calientes",
+      "color": "#8B5A2B"
+    },
+    {
+      "nombre": "Bebidas frías",
+      "color": "#2E9E8F"
+    },
+    {
+      "nombre": "Alimentos",
+      "color": "#C47F2C"
+    },
+    {
+      "nombre": "Postres",
+      "color": "#B04A6A"
+    }
+  ],
+  "productos": [
+    {
+      "nombre": "Café americano",
+      "categoria": "Bebidas calientes",
+      "precio": 35,
+      "impuesto": true
+    },
+    {
+      "nombre": "Capuchino",
+      "categoria": "Bebidas calientes",
+      "precio": 50,
+      "impuesto": true
+    },
+    {
+      "nombre": "Latte",
+      "categoria": "Bebidas calientes",
+      "precio": 55,
+      "impuesto": true
+    },
+    {
+      "nombre": "Chocolate caliente",
+      "categoria": "Bebidas calientes",
+      "precio": 50,
+      "impuesto": true
+    },
+    {
+      "nombre": "Frappé",
+      "categoria": "Bebidas frías",
+      "precio": 65,
+      "impuesto": true
+    },
+    {
+      "nombre": "Limonada",
+      "categoria": "Bebidas frías",
+      "precio": 40,
+      "impuesto": true
+    },
+    {
+      "nombre": "Té helado",
+      "categoria": "Bebidas frías",
+      "precio": 35,
+      "impuesto": true
+    },
+    {
+      "nombre": "Refresco",
+      "categoria": "Bebidas frías",
+      "precio": 30,
+      "impuesto": true
+    },
+    {
+      "nombre": "Sándwich",
+      "categoria": "Alimentos",
+      "precio": 70,
+      "impuesto": true
+    },
+    {
+      "nombre": "Baguette de jamón y queso",
+      "categoria": "Alimentos",
+      "precio": 75,
+      "impuesto": true
+    },
+    {
+      "nombre": "Rebanada de pastel",
+      "categoria": "Postres",
+      "precio": 60,
+      "impuesto": true
+    },
+    {
+      "nombre": "Galleta",
+      "categoria": "Postres",
+      "precio": 25,
+      "impuesto": true
+    },
+    {
+      "nombre": "Pan dulce",
+      "categoria": "Postres",
+      "precio": 20,
+      "impuesto": true
+    }
+  ]
+}

@@ -1,8 +1,8 @@
 {
   "_ayuda": "Este archivo controla los datos y reglas del negocio. Las líneas que empiezan con _ son solo notas, no hacen nada. Guía: docs/PERSONALIZAR.md",
   "negocio": {
-    "nombre": "MX Óptica",
-    "logo": "icons/logo.png",
+    "nombre": "Mi negocio",
+    "logo": "",
     "tipo": "general",
     "telefono": "",
     "direccion": "",

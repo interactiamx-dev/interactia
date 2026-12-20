@@ -1,0 +1,110 @@
+{
+  "_ayuda": "Artículos de ejemplo de esta plantilla. El cliente los puede cambiar o borrar.",
+  "tipo": "restaurante",
+  "nombre_tipo": "Restaurante",
+  "emoji": "🍽️",
+  "categorias": [
+    {
+      "nombre": "Entradas",
+      "color": "#6B8E23"
+    },
+    {
+      "nombre": "Platos fuertes",
+      "color": "#B04A2B"
+    },
+    {
+      "nombre": "Bebidas",
+      "color": "#2E7DAF"
+    },
+    {
+      "nombre": "Postres",
+      "color": "#B04A6A"
+    }
+  ],
+  "productos": [
+    {
+      "nombre": "Guacamole",
+      "categoria": "Entradas",
+      "precio": 95,
+      "impuesto": true
+    },
+    {
+      "nombre": "Sopa del día",
+      "categoria": "Entradas",
+      "precio": 70,
+      "impuesto": true
+    },
+    {
+      "nombre": "Ensalada",
+      "categoria": "Entradas",
+      "precio": 85,
+      "impuesto": true
+    },
+    {
+      "nombre": "Pollo a la plancha",
+      "categoria": "Platos fuertes",
+      "precio": 160,
+      "impuesto": true
+    },
+    {
+      "nombre": "Arrachera",
+      "categoria": "Platos fuertes",
+      "precio": 240,
+      "impuesto": true
+    },
+    {
+      "nombre": "Pasta Alfredo",
+      "categoria": "Platos fuertes",
+      "precio": 150,
+      "impuesto": true
+    },
+    {
+      "nombre": "Enchiladas",
+      "categoria": "Platos fuertes",
+      "precio": 130,
+      "impuesto": true
+    },
+    {
+      "nombre": "Hamburguesa",
+      "categoria": "Platos fuertes",
+      "precio": 140,
+      "impuesto": true
+    },
+    {
+      "nombre": "Refresco",
+      "categoria": "Bebidas",
+      "precio": 35,
+      "impuesto": true
+    },
+    {
+      "nombre": "Jarra de agua de sabor",
+      "categoria": "Bebidas",
+      "precio": 60,
+      "impuesto": true
+    },
+    {
+      "nombre": "Café",
+      "categoria": "Bebidas",
+      "precio": 35,
+      "impuesto": true
+    },
+    {
+      "nombre": "Cerveza",
+      "categoria": "Bebidas",
+      "precio": 50,
+      "impuesto": true
+    },
+    {
+      "nombre": "Flan",
+      "categoria": "Postres",
+      "precio": 65,
+      "impuesto": true
+    },
+    {
+      "nombre": "Pastel de chocolate",
+      "categoria": "Postres",
+      "precio": 80,
+      "impuesto": true
+    }
+  ]
+}

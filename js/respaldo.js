@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { descargar, sello, aCSV, uid } from './util.js';
 
-export const VERSION_APP = '0.9.16';
+export const VERSION_APP = '0.9.17';
 
 export async function armarRespaldo() {
   const datos = {};
@@ -92,7 +92,11 @@ async function cargarArchivo(ruta, { omitirExistentes }) {
   return cuenta;
 }
 export const cargarEjemplos = () => cargarArchivo('config/ejemplos.json', { omitirExistentes: false });
-export const cargarCatalogoInicial = () => cargarArchivo('config/catalogo_inicial.json', { omitirExistentes: true });
+export async function cargarCatalogoInicial() {
+  const perfil = await db.ajuste('perfil', null);
+  if (!perfil || perfil === 'vacio') throw new Error('Tu negocio empezó vacío: no hay artículos de ejemplo para cargar');
+  return cargarArchivo(`config/perfiles/${perfil}.json`, { omitirExistentes: true });
+}
 
 /** Cuenta lo que se borraría al "empezar en tiempo real" (solo ventas, cuentas guardadas y clientes). */
 export async function contarPruebas() {

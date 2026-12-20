@@ -1,0 +1,98 @@
+{
+  "_ayuda": "Artículos de ejemplo de esta plantilla. El cliente los puede cambiar o borrar.",
+  "tipo": "salon",
+  "nombre_tipo": "Salón de eventos",
+  "emoji": "🎉",
+  "categorias": [
+    {
+      "nombre": "Paquetes",
+      "color": "#7B4FA0"
+    },
+    {
+      "nombre": "Renta del salón",
+      "color": "#007D90"
+    },
+    {
+      "nombre": "Mobiliario",
+      "color": "#8B6B3A"
+    },
+    {
+      "nombre": "Servicios",
+      "color": "#2E9E8F"
+    }
+  ],
+  "productos": [
+    {
+      "nombre": "Paquete básico (100 personas)",
+      "categoria": "Paquetes",
+      "precio": 18000,
+      "impuesto": true
+    },
+    {
+      "nombre": "Paquete completo (150 personas)",
+      "categoria": "Paquetes",
+      "precio": 32000,
+      "impuesto": true
+    },
+    {
+      "nombre": "Renta del salón por 5 horas",
+      "categoria": "Renta del salón",
+      "precio": 9000,
+      "impuesto": true
+    },
+    {
+      "nombre": "Hora extra",
+      "categoria": "Renta del salón",
+      "precio": 1200,
+      "impuesto": true
+    },
+    {
+      "nombre": "Mesa redonda",
+      "categoria": "Mobiliario",
+      "precio": 120,
+      "impuesto": true
+    },
+    {
+      "nombre": "Silla",
+      "categoria": "Mobiliario",
+      "precio": 15,
+      "impuesto": true
+    },
+    {
+      "nombre": "Mantel",
+      "categoria": "Mobiliario",
+      "precio": 60,
+      "impuesto": true
+    },
+    {
+      "nombre": "Cubresilla",
+      "categoria": "Mobiliario",
+      "precio": 25,
+      "impuesto": true
+    },
+    {
+      "nombre": "Mesero (por persona)",
+      "categoria": "Servicios",
+      "precio": 450,
+      "impuesto": true
+    },
+    {
+      "nombre": "Sonido y DJ",
+      "categoria": "Servicios",
+      "precio": 4500,
+      "impuesto": true
+    },
+    {
+      "nombre": "Decoración básica",
+      "categoria": "Servicios",
+      "precio": 3500,
+      "impuesto": true
+    },
+    {
+      "nombre": "Limpieza posterior",
+      "categoria": "Servicios",
+      "precio": 800,
+      "impuesto": true
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "_ayuda": "Artículos de ejemplo de esta plantilla. El cliente los puede cambiar o borrar.",
+  "tipo": "taqueria",
+  "nombre_tipo": "Taquería",
+  "emoji": "🌮",
+  "categorias": [
+    {
+      "nombre": "Tacos",
+      "color": "#C0482B"
+    },
+    {
+      "nombre": "Especialidades",
+      "color": "#8B5A2B"
+    },
+    {
+      "nombre": "Bebidas",
+      "color": "#2E7DAF"
+    },
+    {
+      "nombre": "Extras",
+      "color": "#6B8E23"
+    }
+  ],
+  "productos": [
+    {
+      "nombre": "Taco de pastor",
+      "categoria": "Tacos",
+      "precio": 18,
+      "impuesto": true
+    },
+    {
+      "nombre": "Taco de bistec",
+      "categoria": "Tacos",
+      "precio": 22,
+      "impuesto": true
+    },
+    {
+      "nombre": "Taco de suadero",
+      "categoria": "Tacos",
+      "precio": 20,
+      "impuesto": true
+    },
+    {
+      "nombre": "Taco de chorizo",
+      "categoria": "Tacos",
+      "precio": 20,
+      "impuesto": true
+    },
+    {
+      "nombre": "Taco de tripa",
+      "categoria": "Tacos",
+      "precio": 22,
+      "impuesto": true
+    },
+    {
+      "nombre": "Gringa",
+      "categoria": "Especialidades",
+      "precio": 45,
+      "impuesto": true
+    },
+    {
+      "nombre": "Alambre",
+      "categoria": "Especialidades",
+      "precio": 90,
+      "impuesto": true
+    },
+    {
+      "nombre": "Quesadilla",
+      "categoria": "Especialidades",
+      "precio": 40,
+      "impuesto": true
+    },
+    {
+      "nombre": "Torta",
+      "categoria": "Especialidades",
+      "precio": 60,
+      "impuesto": true
+    },
+    {
+      "nombre": "Refresco",
+      "categoria": "Bebidas",
+      "precio": 25,
+      "impuesto": true
+    },
+    {
+      "nombre": "Agua fresca",
+      "categoria": "Bebidas",
+      "precio": 25,
+      "impuesto": true
+    },
+    {
+      "nombre": "Cerveza",
+      "categoria": "Bebidas",
+      "precio": 40,
+      "impuesto": true
+    },
+    {
+      "nombre": "Cebollitas",
+      "categoria": "Extras",
+      "precio": 20,
+      "impuesto": true
+    },
+    {
+      "nombre": "Queso extra",
+      "categoria": "Extras",
+      "precio": 15,
+      "impuesto": true
+    },
+    {
+      "nombre": "Guacamole",
+      "categoria": "Extras",
+      "precio": 20,
+      "impuesto": true
+    }
+  ]
+}
