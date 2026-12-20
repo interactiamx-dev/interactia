@@ -30,6 +30,16 @@ export const aCentavos = (texto) => {
   const n = parseFloat(String(texto ?? '').replace(/[^0-9.\-]/g, ''));
   return Number.isFinite(n) ? Math.round(n * 100) : 0;
 };
+export const MAX_PRECIO = 9900000; // $99,000.00 en centavos
+export const conComas = (texto) => {
+  let t = String(texto ?? '').replace(/[^0-9.]/g, '');
+  const i = t.indexOf('.');
+  let ent = i < 0 ? t : t.slice(0, i), dec = i < 0 ? null : t.slice(i + 1).replace(/\./g, '').slice(0, 2);
+  ent = ent.replace(/^0+(?=\d)/, '');
+  if (Number(ent || 0) > 99000) { ent = '99000'; dec = dec == null ? null : '00'; }
+  if (ent === '99000' && dec && Number(dec) > 0) dec = '00';
+  return (ent || (dec != null ? '0' : '')).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (dec != null ? '.' + dec : '');
+};
 export const dePesos = (centavos) => ((Number(centavos) || 0) / 100).toFixed(2);
 export const num = (n) => (Math.round((Number(n) || 0) * 1000) / 1000).toString();
 
@@ -107,7 +117,12 @@ export function formulario(campos, valores = {}) {
       return h('option', { value: val, selected: String(v ?? '') === String(val) }, txt);
     })]);
     else if (c.tipo === 'area') ent = h('textarea', { rows: 3 }, v ?? '');
-    else ent = h('input', { type: { numero: 'number', dinero: 'number', fecha: 'date' }[c.tipo] || 'text', step: c.tipo === 'dinero' ? '0.01' : 'any', inputmode: ['numero', 'dinero'].includes(c.tipo) ? 'decimal' : null, value: v ?? '', placeholder: c.ayuda || '' });
+    else if (c.tipo === 'dinero') {
+      ent = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', value: conComas(dePesos(v)), placeholder: '0.00' });
+      ent.addEventListener('input', () => { ent.value = conComas(ent.value); });
+      ent.addEventListener('blur', () => { ent.value = conComas(dePesos(Math.min(aCentavos(ent.value), MAX_PRECIO))); });
+    }
+    else ent = h('input', { type: { numero: 'number', fecha: 'date' }[c.tipo] || 'text', step: 'any', inputmode: c.tipo === 'numero' ? 'decimal' : null, value: v ?? '', placeholder: c.ayuda || '' });
     ctl[c.id] = ent;
     return h('label', { class: 'campo' + (c.tipo === 'si_no' ? ' campo-check' : '') },
       c.tipo === 'si_no' ? [ent, h('span', {}, c.etiqueta)] : [h('span', {}, c.etiqueta + (c.requerido ? ' *' : '')), ent]);
@@ -116,7 +131,7 @@ export function formulario(campos, valores = {}) {
     const e = ctl[c.id];
     if (c.tipo === 'si_no') return e.checked;
     if (c.tipo === 'numero') return e.value === '' ? null : Number(e.value);
-    if (c.tipo === 'dinero') return aCentavos(e.value);
+    if (c.tipo === 'dinero') return Math.min(aCentavos(e.value), MAX_PRECIO);
     return e.value.trim();
   };
   return {
