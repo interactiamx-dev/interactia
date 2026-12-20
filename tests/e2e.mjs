@@ -53,7 +53,10 @@ try {
   await ir('venta');
   await cat('Sin categoría');
   await page.click('.prod:has-text("Marco de prueba")');
+  await page.click('.prod:has-text("Marco de prueba")'); // el segundo toque lo quita
+  assert.match(await page.locator('.tk-pie .tot.grande').innerText(), /0\.00/);
   await page.click('.prod:has-text("Marco de prueba")');
+  await page.click('.tk-l .cant button[aria-label="Agregar uno"]');
   await inicio(); await cat('Bebidas');
   await page.click('.prod:has-text("Café americano")');
   assert.match(await page.locator('.tk-pie .tot.grande').innerText(), /235\.00/);
