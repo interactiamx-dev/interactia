@@ -66,13 +66,24 @@ async function iniciar() {
   addEventListener('online', pintarRed); addEventListener('offline', pintarRed); pintarRed();
 
   // Copia automática en Google Drive (si el dueño la conectó): al abrir, al volver el internet y cada 30 minutos.
-  const copiaDrive = () => copiaAutomatica(cfg, { alNecesitarToque: () => {
+  // Chrome solo deja abrir la ventanita de Google si hay un toque del usuario. Por eso, cuando toca copia,
+  // se hace sola en el siguiente toque normal (al vender, etc.), sin avisos. Solo si falla varias veces
+  // y quien usa la app es el dueño, se le muestra el botón.
+  let esperaToque = false, fallos = 0;
+  const copiaDrive = () => copiaAutomatica(cfg, { alNecesitarToque: () => { esperaToque = true; } }).catch(() => {});
+  const botonCopia = () => {
     avisoDrive.hidden = false;
-    avisoDrive.replaceChildren('☁️ Toca para guardar la copia de hoy en tu Drive. ',
+    avisoDrive.replaceChildren('☁️ Falta renovar el permiso de Google para la copia en Drive. ',
       h('button', { class: 'btn chico primario', type: 'button', onclick: async () => {
-        try { await respaldarAhora(cfg); avisoDrive.hidden = true; toast('Copia guardada en tu Drive', 'ok'); } catch (e) { toast(e.message || 'No se pudo guardar la copia', 'error'); }
-      } }, 'Guardar copia'));
-  } }).catch(() => {});
+        try { await respaldarAhora(cfg); fallos = 0; avisoDrive.hidden = true; toast('Copia guardada en tu Drive', 'ok'); } catch (e) { toast(e.message || 'No se pudo guardar la copia', 'error'); }
+      } }, 'Renovar y guardar copia'));
+  };
+  document.addEventListener('pointerdown', async () => {
+    if (!esperaToque) return;
+    esperaToque = false;
+    try { await respaldarAhora(cfg, { silencioso: true }); fallos = 0; avisoDrive.hidden = true; }
+    catch (e) { if (++fallos >= 3 && usuario?.rol === 'dueno') botonCopia(); }
+  }, true);
   addEventListener('online', copiaDrive);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) copiaDrive(); });
   setInterval(copiaDrive, 30 * 60000);
