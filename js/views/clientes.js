@@ -221,6 +221,46 @@ export async function abrirFormCliente(cfg, cliente, alGuardar, opciones = {}) {
   modalCli.el.querySelector('.modal-acciones')?.classList.add('compactas');
 }
 
+/**
+ * Lista "Añadir cliente al ticket" (como en el piloto): buscar, AÑADIR CLIENTE NUEVO y clientes recientes.
+ * En negocios que no son óptica abre directo el formulario sencillo.
+ * o: { actualId, sinAdicion, alPoner(c), alQuitar() }
+ */
+export async function elegirClienteRecibo(cfg, o = {}) {
+  const perfil = await db.ajuste('perfil', '');
+  const optica = perfil === 'optica' || perfil === 'mxoptica';
+  const opts = { texto: 'Añadir al recibo', secundario: { texto: 'Añadir cliente', alGuardar: () => toast('Cliente agregado', 'ok') }, sinAdicion: !!o.sinAdicion, quitar: o.actualId ? o.alQuitar : null };
+  if (!optica) return abrirFormCliente(cfg, o.actualId ? await db.obtener('clientes', o.actualId) : null, o.alPoner, opts);
+  const todos = (await db.todos('clientes')).sort((a, b) => (b.creado || '').localeCompare(a.creado || ''));
+  let f = '';
+  const lista = h('div', { class: 'lista cli-lista' });
+  const poner = (c) => { m.cerrar(); o.alPoner?.(c); };
+  const editar = (c) => { m.cerrar(); abrirFormCliente(cfg, c, o.alPoner, { ...opts, quitar: c.id === o.actualId ? o.alQuitar : null }); };
+  const fila = (c, actual) => h('div', { class: 'fila-lista cli-fila' + (actual ? ' actual' : '') },
+    h('button', { class: 'fila-btn', type: 'button', onclick: () => poner(c) },
+      h('strong', {}, c.nombre), h('div', { class: 'sub' }, [c.telefono || 'Sin teléfono', c.edad ? `${c.edad} años` : ''].filter(Boolean).join(' · '))),
+    h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Editar cliente', onclick: () => editar(c) }, '✎'));
+  const pintar = () => {
+    const vis = todos.filter((c) => !f || norm(c.nombre + ' ' + (c.telefono || '')).includes(f)).slice(0, 80);
+    const act = !f && o.actualId ? todos.find((c) => c.id === o.actualId) : null;
+    lista.replaceChildren(...[
+      act ? h('div', { class: 'cli-seccion' }, 'En este ticket') : null,
+      act ? h('div', { class: 'cli-actual' }, fila(act, true), o.alQuitar ? h('button', { class: 'btn chico', type: 'button', onclick: () => { m.cerrar(); o.alQuitar(); } }, 'Quitar del ticket') : null) : null,
+      h('div', { class: 'cli-seccion' }, f ? 'Resultados' : 'Clientes recientes'),
+      ...(vis.length ? vis.map((c) => fila(c)) : [h('p', { class: 'vacio' }, todos.length ? 'No hay resultados.' : 'Todavía no hay clientes.')])].filter(Boolean));
+  };
+  const m = abrirModal({
+    titulo: 'Añadir cliente al ticket',
+    cuerpo: h('div', {},
+      h('input', { type: 'search', class: 'cli-buscar', placeholder: 'Buscar por nombre o teléfono…', autocomplete: 'off', oninput: (e) => { f = norm(e.target.value); pintar(); } }),
+      h('button', { class: 'btn primario enorme cli-nuevo', type: 'button', onclick: () => { m.cerrar(); abrirFormCliente(cfg, null, o.alPoner, opts); } }, 'AÑADIR CLIENTE NUEVO'),
+      lista),
+    acciones: [{ texto: 'Cerrar' }],
+  });
+  m.el.firstChild.classList.add('modal-pantalla');
+  pintar();
+}
+
 /** Lista para buscar un cliente que ya existe. alElegir(cliente); alCerrar() si no elige ninguno. */
 export async function buscarCliente(alElegir, alCerrar) {
   const todos = (await db.todos('clientes')).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));

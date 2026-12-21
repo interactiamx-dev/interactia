@@ -1,7 +1,7 @@
 import { cargarConfig, aplicarTema } from './config.js';
 import { configurarMoneda, h, toast, abrirModal, icono } from './util.js';
-import { abrirFormCliente } from './views/clientes.js';
-import { ponerClienteEnRecibo, reciboConMonofocal } from './views/venta.js';
+import { elegirClienteRecibo } from './views/clientes.js';
+import { ponerClienteEnRecibo, reciboConMonofocal, clienteDelRecibo } from './views/venta.js';
 import { cargarPersonal, guardarPersonal, pedirAcceso, puedeVer, codigoValido, hashPin, nuevaSal, leerPregunta, respuestaValida, etiquetaSucursal } from './acceso.js';
 import { diasDesdeRespaldo } from './respaldo.js';
 import * as db from './db.js';
@@ -48,7 +48,7 @@ async function iniciar() {
   const esOscuro = () => document.documentElement.dataset.tema === 'oscuro';
   const btnUsuario = h('button', { class: 'btn-cab usuario', type: 'button', 'aria-label': 'Agregar cliente', title: 'Agregar cliente', onclick: async () => {
     const sinAdicion = await reciboConMonofocal();
-    abrirFormCliente(cfg, null, async (c) => { await ponerClienteEnRecibo(c); toast('Cliente añadido al recibo', 'ok'); if (actual === 'venta') mostrar('venta'); }, { texto: 'Añadir al recibo', secundario: { texto: 'Añadir cliente', alGuardar: () => toast('Cliente agregado', 'ok') }, sinAdicion });
+    elegirClienteRecibo(cfg, { sinAdicion, actualId: await clienteDelRecibo(), alPoner: async (c) => { await ponerClienteEnRecibo(c); toast('Cliente añadido al recibo', 'ok'); if (actual === 'venta') mostrar('venta'); }, alQuitar: async () => { await ponerClienteEnRecibo(null); if (actual === 'venta') mostrar('venta'); } });
   } }, icono('usuario', 24));
   app.replaceChildren(h('div', { class: 'marco' },
     h('header', { class: 'cab' }, btnMenu, h('strong', { class: 'marca' }, cfg.app.negocio.logo ? h('img', { src: cfg.app.negocio.logo, alt: cfg.app.negocio.nombre }) : cfg.app.negocio.nombre), h('div', { class: 'cab-der' }, btnUsuario), nav),

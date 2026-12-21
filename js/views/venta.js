@@ -2,10 +2,10 @@ import * as db from '../db.js';
 import { elegirVariante } from '../variantes.js';
 import { visualArticulo } from '../imagen.js';
 import { totalesTicket, evaluarPagos, sugerenciasEfectivo } from '../calc.js';
-import { registrarVenta, guardarCotizacion, cotizacionComoRecibo, limpiarCotizaciones } from '../servicios.js';
+import { registrarVenta, cobrarSaldo, guardarCotizacion, cotizacionComoRecibo, limpiarCotizaciones } from '../servicios.js';
 import { reciboActual, abrirCobro } from '../cobro.js';
 import { ticketNodo, imprimirNodo } from '../ticket.js';
-import { abrirFormCliente } from './clientes.js';
+import { elegirClienteRecibo } from './clientes.js';
 import { h, money, num, uid, norm, icono, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias, enBoton } from '../util.js';
 
 const vacio = () => ({ lineas: [], descuento: null, clienteId: null, clienteNombre: '', tipoPedido: null, nota: '', cuentaId: null, cuentaNombre: '', iva: false, plazo: null, sucursalId: null });
@@ -18,9 +18,13 @@ export async function reciboConMonofocal() {
 }
 
 /** Pone un cliente en el recibo en curso (lo usa el botón de arriba a la derecha). */
+export async function clienteDelRecibo() {
+  carrito ??= (await db.ajuste('carrito', null)) || vacio();
+  return carrito.clienteId || null;
+}
 export async function ponerClienteEnRecibo(c) {
   carrito ??= (await db.ajuste('carrito', null)) || vacio();
-  carrito.clienteId = c.id; carrito.clienteNombre = c.nombre;
+  carrito.clienteId = c?.id || null; carrito.clienteNombre = c?.nombre || '';
   await db.guardarAjuste('carrito', carrito);
 }
 
@@ -40,7 +44,8 @@ export default {
     const categorias = ordenarCategorias(categoriasSin);
     const productos = prodsTodos.filter((p) => p.activo !== false).sort((a, b) => (a.orden ?? 1e9) - (b.orden ?? 1e9) || (a.creado || '').localeCompare(b.creado || '') || a.nombre.localeCompare(b.nombre, 'es'));
     const porId = new Map(productos.map((p) => [p.id, p]));
-    let cuentasN = cuentas0.length;
+    let cuentasN = cuentas0.filter((c) => c.tipo !== 'ticket').length; // cotizaciones y cuentas guardadas
+    let ticketsN = cuentas0.filter((c) => c.tipo === 'ticket').length; // otros tickets en espera
     const vista = localStorage.getItem('interactia_vista') || cfg.ui.venta?.vista_mostrador || 'filas'; // filas | cuadros | todo
     let catSel = vista === 'todo' ? '' : null; // null = pantalla de categorías
     let q = '';
@@ -234,8 +239,9 @@ export default {
       const vacioTk = !carrito.lineas.length;
       const acc = h('div', { class: 'tk-acc' },
         fl.permitir_descuento ? h('button', { class: 'btn', type: 'button', disabled: vacioTk, onclick: elegirDescuento }, '％ Descuento') : null,
-        fl.permitir_cuentas_abiertas ? h('button', { class: 'btn', type: 'button', onclick: abrirCuentas }, `📋 Cuentas${cuentasN ? ` (${cuentasN})` : ''}`) : null,
-        optica ? h('button', { class: 'btn', type: 'button', disabled: vacioTk, onclick: guardarComoCotizacion }, '🧾 Cotización')
+        optica ? h('button', { class: 'btn', type: 'button', onclick: abrirCuentas }, `🧾 Cotizaciones${cuentasN ? ` (${cuentasN})` : ''}`)
+          : fl.permitir_cuentas_abiertas ? h('button', { class: 'btn', type: 'button', onclick: abrirCuentas }, `📋 Cuentas${cuentasN ? ` (${cuentasN})` : ''}`) : null,
+        optica ? h('button', { class: 'btn', type: 'button', onclick: abrirTickets }, `🎫 Tickets (${ticketsN + 1})`)
           : fl.permitir_cuentas_abiertas ? h('button', { class: 'btn', type: 'button', disabled: vacioTk, onclick: guardarCuenta }, '💾 Guardar') : null,
         h('button', { class: 'btn', type: 'button', disabled: vacioTk && !carrito.cuentaId, onclick: vaciar }, '🗑 Vaciar'));
       panel.replaceChildren(cab, lineas, h('div', { class: 'tk-pie' }, filas, acc,
@@ -306,9 +312,11 @@ export default {
 
     // ---------- Cliente ----------
     async function elegirCliente() {
-      const actual = carrito.clienteId ? await db.obtener('clientes', carrito.clienteId) : null;
-      abrirFormCliente(cfg, actual || null, (c) => { carrito.clienteId = c.id; carrito.clienteNombre = c.nombre; cambio(); },
-        { texto: 'Añadir al recibo', secundario: { texto: 'Añadir cliente', alGuardar: () => toast('Cliente agregado', 'ok') }, sinAdicion: carrito.lineas.some((l) => /monofocal/i.test(l.nombre)), quitar: carrito.clienteId ? () => { carrito.clienteId = null; carrito.clienteNombre = ''; cambio(); } : null });
+      elegirClienteRecibo(cfg, {
+        actualId: carrito.clienteId, sinAdicion: carrito.lineas.some((l) => /monofocal/i.test(l.nombre)),
+        alPoner: (c) => { carrito.clienteId = c.id; carrito.clienteNombre = c.nombre; cambio(); },
+        alQuitar: () => { carrito.clienteId = null; carrito.clienteNombre = ''; cambio(); },
+      });
     }
 
     // ---------- Cuentas abiertas (mesas / pedidos en espera) ----------
@@ -318,31 +326,105 @@ export default {
       const id = carrito.cuentaId || uid();
       await db.guardar('cuentas', { ...carrito, id, cuentaId: id, cuentaNombre: nombre.trim() || 'Sin nombre', fecha: new Date().toISOString() });
       carrito = vacio(); if (tp?.activo) carrito.tipoPedido = tp.opciones[0]?.id || null;
-      cuentasN = (await db.todos('cuentas')).length;
+      await refrescarCuentas();
       toast('Cuenta guardada', 'ok'); cambio();
     }
+    const refrescarCuentas = async () => {
+      const todas = await db.todos('cuentas');
+      cuentasN = todas.filter((c) => c.tipo !== 'ticket').length; ticketsN = todas.filter((c) => c.tipo === 'ticket').length;
+    };
+    const nuevoCarrito = () => { const c = vacio(); if (tp?.activo) c.tipoPedido = tp.opciones[0]?.id || null; return c; };
+    /** Guarda el ticket en curso como "ticket en espera" (otra venta al mismo tiempo). */
+    async function aparcarActual() {
+      if (!carrito.lineas.length && !carrito.clienteId) return;
+      const id = carrito.ticketId || uid();
+      await db.guardar('cuentas', { ...carrito, id, ticketId: id, tipo: 'ticket', cuentaNombre: carrito.clienteNombre || 'Sin cliente', fecha: new Date().toISOString() });
+    }
+    const quitarMarcas = (c) => { const { fecha, ticketId, tipo, ...resto } = c; return resto; };
+
     async function abrirCuentas() {
-      const cs = (await db.todos('cuentas')).sort((a, b) => b.fecha.localeCompare(a.fecha));
+      const cs = (await db.todos('cuentas')).filter((c) => c.tipo !== 'ticket').sort((a, b) => b.fecha.localeCompare(a.fecha));
       const cargarCuenta = async (c, cerrar) => {
-        if (carrito.lineas.length && !(await confirmar('El ticket actual se reemplazará. ¿Continuar?', { si: 'Continuar' }))) return;
+        if (optica) await aparcarActual();
+        else if (carrito.lineas.length && !(await confirmar('El ticket actual se reemplazará. ¿Continuar?', { si: 'Continuar' }))) return;
         const { fecha, ...resto } = c;
-        carrito = { ...vacio(), ...resto, cuentaId: c.id };
-        cerrar(); cambio();
+        carrito = { ...vacio(), ...resto, cuentaId: c.id, ticketId: undefined };
+        await refrescarCuentas(); cerrar(); cambio(); pintarPend();
       };
       const m = abrirModal({
-        titulo: 'Cuentas abiertas',
+        titulo: optica ? 'Cotizaciones' : 'Cuentas abiertas',
         cuerpo: cs.length ? h('div', { class: 'lista' }, cs.map((c) => {
           const tot = totalesTicket(c, cfg.app.impuestos).total;
           return h('div', { class: 'fila-lista' },
             h('button', { class: 'fila-btn', type: 'button', onclick: () => cargarCuenta(c, m.cerrar) }, h('strong', {}, (c.tipo === 'cotizacion' ? `Cotización C${c.folioCot} · ` : '') + c.cuentaNombre), h('div', { class: 'sub' }, `${c.lineas.length} artículo(s) · ${fmtFecha(c.fecha)}${c.tipo === 'cotizacion' ? ' · vigencia hasta ' + new Date(c.venceVigencia).toLocaleDateString('es-MX') : ''}`)),
             h('strong', {}, money(tot)),
-            h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Eliminar cuenta', onclick: async () => {
-              if (!(await confirmar(`¿Eliminar la cuenta “${c.cuentaNombre}”?`, { si: 'Eliminar', peligro: true }))) return;
+            h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Eliminar', onclick: async () => {
+              if (!(await confirmar(`¿Eliminar “${c.cuentaNombre}”?`, { si: 'Eliminar', peligro: true }))) return;
               await db.borrar('cuentas', c.id); if (carrito.cuentaId === c.id) carrito.cuentaId = null;
-              cuentasN = (await db.todos('cuentas')).length; m.cerrar(); cambio(); abrirCuentas();
+              await refrescarCuentas(); m.cerrar(); cambio(); pintarPend(); abrirCuentas();
             } }, '🗑'));
-        })) : h('p', { class: 'vacio' }, 'No hay cuentas guardadas. Agrega productos y toca “Guardar”.'),
-        acciones: [{ texto: 'Cerrar' }],
+        })) : h('p', { class: 'vacio' }, optica ? 'Todavía no hay cotizaciones. Arma un ticket y toca “Guardar ticket como cotización”.' : 'No hay cuentas guardadas. Agrega productos y toca “Guardar”.'),
+        acciones: [{ texto: 'Cerrar' }, optica ? { texto: 'Guardar ticket como cotización', clase: 'primario', onClick: () => { if (!carrito.lineas.some((l) => l.precio > 0)) { toast('Agrega al menos un artículo con precio', 'error'); return false; } guardarComoCotizacion(); } } : null].filter(Boolean),
+      });
+    }
+
+    // ---------- Tickets simultáneos (varios clientes a la vez) ----------
+    async function abrirTickets() {
+      const otros = (await db.todos('cuentas')).filter((c) => c.tipo === 'ticket').sort((a, b) => b.fecha.localeCompare(a.fecha));
+      const activar = async (c, cerrar) => {
+        await aparcarActual();
+        await db.borrar('cuentas', c.id);
+        carrito = { ...vacio(), ...quitarMarcas(c) };
+        await refrescarCuentas(); cerrar(); cambio();
+      };
+      const resumen = (c) => `${c.lineas.filter((l) => l.precio > 0).length} artículo(s)`;
+      const m = abrirModal({
+        titulo: 'Tickets abiertos',
+        cuerpo: h('div', { class: 'lista' },
+          h('div', { class: 'fila-lista actual' }, h('div', { class: 'fila-btn' }, h('strong', {}, (carrito.clienteNombre || 'Sin cliente') + ' · en pantalla'), h('div', { class: 'sub' }, resumen(carrito))), h('strong', {}, money(totales().total))),
+          otros.map((c) => h('div', { class: 'fila-lista' },
+            h('button', { class: 'fila-btn', type: 'button', onclick: () => activar(c, m.cerrar) }, h('strong', {}, c.cuentaNombre), h('div', { class: 'sub' }, `${resumen(c)} · ${fmtFecha(c.fecha)}`)),
+            h('strong', {}, money(totalesTicket(c, cfg.app.impuestos).total)),
+            h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Eliminar ticket', onclick: async () => {
+              if (!(await confirmar(`¿Eliminar el ticket de “${c.cuentaNombre}”?`, { si: 'Eliminar', peligro: true }))) return;
+              await db.borrar('cuentas', c.id); await refrescarCuentas(); m.cerrar(); cambio(); abrirTickets();
+            } }, '🗑')))),
+        acciones: [{ texto: 'Cerrar' }, { texto: '+ Nuevo ticket', clase: 'primario', onClick: async () => {
+          if (!carrito.lineas.length && !carrito.clienteId && !carrito.ticketId) { toast('Este ticket ya está vacío: úsalo', 'aviso'); return false; }
+          await aparcarActual(); carrito = nuevoCarrito(); await refrescarCuentas(); cambio();
+        } }],
+      });
+    }
+
+    // ---------- Cotizaciones y anticipos a la vista (abajo del mostrador) ----------
+    const pend = h('div', { class: 'pend' });
+    async function pintarPend() {
+      if (!optica) return;
+      const [cs, vs] = await Promise.all([db.todos('cuentas'), db.todos('ventas')]);
+      const cots = cs.filter((c) => c.tipo === 'cotizacion').sort((a, b) => b.fecha.localeCompare(a.fecha));
+      const ants = vs.filter((v) => v.estado === 'pendiente').sort((a, b) => b.fecha.localeCompare(a.fecha));
+      const fila = (titulo, n, chips, vacioTxt, clase) => h('div', { class: 'pend-fila ' + clase },
+        h('div', { class: 'pend-tit' }, titulo, h('span', { class: 'pend-n' }, String(n))),
+        h('div', { class: 'pend-chips' }, chips.length ? chips : [h('span', { class: 'sub' }, vacioTxt)]));
+      pend.replaceChildren(
+        fila('Cotizaciones', cots.length, cots.map((c) => h('button', { class: 'pend-chip', type: 'button', onclick: () => cargarCotizacion(c) },
+          h('strong', {}, c.cuentaNombre), h('span', {}, `C${c.folioCot} · ${money(totalesTicket(c, cfg.app.impuestos).total)}`))), 'Sin cotizaciones', 'cot'),
+        fila('Anticipos', ants.length, ants.map((v) => h('button', { class: 'pend-chip ant', type: 'button', onclick: () => abrirAnticipo(v) },
+          h('strong', {}, v.clienteNombre || `Recibo #${v.folio}`), h('span', {}, `Debe ${money(v.saldo)}`))), 'Sin anticipos pendientes', 'ant'));
+    }
+    async function cargarCotizacion(c) {
+      await aparcarActual();
+      carrito = { ...vacio(), ...quitarMarcas(c), cuentaId: c.id };
+      await refrescarCuentas(); cambio(); pintarPend();
+      toast(`Cotización C${c.folioCot} en el ticket`, 'ok');
+    }
+    function abrirAnticipo(v) {
+      const m = abrirModal({
+        titulo: `Anticipo · Recibo #${v.folio}`, cuerpo: ticketNodo(v, cfg),
+        acciones: [{ texto: 'Cerrar' }, { texto: 'Cobrar saldo', clase: 'primario', onClick: () => {
+          abrirCobro({ cfg, total: v.saldo, permitirAnticipo: false, titulo: 'Cobrar saldo', alRegistrar: async (pagos) => { await cobrarSaldo(cfg, v.id, pagos); toast('Saldo cobrado', 'ok'); m.cerrar(); pintarPend(); await ctx.recargar?.(); } });
+          return false;
+        } }],
       });
     }
 
@@ -353,7 +435,7 @@ export default {
       async registrar(pagos, extra) {
         const venta = await registrarVenta(cfg, carrito, pagos, ctx.usuario, extra);
         carrito = vacio(); if (tp?.activo) carrito.tipoPedido = tp.opciones[0]?.id || null;
-        await persistir();
+        await persistir(); await refrescarCuentas(); pintarPend();
         mostrarRecibo(venta);
         if (fl.imprimir_ticket_al_cobrar) imprimirNodo(ticketNodo(venta, cfg));
         await ctx.recargar();
@@ -372,8 +454,8 @@ export default {
         const c = await guardarCotizacion(cfg, carrito);
         const recibo = cotizacionComoRecibo(cfg, c);
         carrito = vacio(); if (tp?.activo) carrito.tipoPedido = tp.opciones[0]?.id || null;
-        cuentasN = (await db.todos('cuentas')).length;
-        await persistir();
+        await refrescarCuentas();
+        await persistir(); pintarPend();
         abrirModal({
           titulo: 'Cotización guardada ✅', cuerpo: ticketNodo(recibo, cfg),
           acciones: [{ texto: '🖨 Imprimir', onClick: () => { imprimirNodo(ticketNodo(recibo, cfg)); return false; } }, { texto: 'Listo', clase: 'primario' }],
@@ -391,8 +473,8 @@ export default {
     }
 
     root.replaceChildren(h('div', { class: 'venta' },
-      h('section', { class: 'venta-productos' }, buscar, cabMost, chips, grid),
+      h('section', { class: 'venta-productos' + (optica ? ' con-pend' : '') }, buscar, cabMost, chips, grid, optica ? pend : null),
       panel, barraMovil));
-    pintarChips(); pintarProductos(); pintarTicket();
+    pintarChips(); pintarProductos(); pintarTicket(); pintarPend();
   },
 };
