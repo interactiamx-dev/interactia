@@ -227,3 +227,5 @@ input.grande { font-size:1.4rem; text-align:right; }
 .grad-fila { display:flex; } .grad-fila .grad-num { flex:1; min-width:0; }
 .grad-signo { min-width:3rem; border:1px solid var(--campo-borde); border-right:0; border-radius:10px 0 0 10px; background:var(--hover); font-size:1.2rem; font-weight:700; cursor:pointer; color:var(--texto); }
 .grad-signo + .grad-num { border-radius:0 10px 10px 0; }
+
+.grad-num.malo { border-color:var(--peligro); background:var(--peligro-fondo); } .grad-num:disabled { opacity:.45; }

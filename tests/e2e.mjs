@@ -328,7 +328,7 @@ try {
   await page.click('.btn-cab.usuario');
   const mc = page.locator('.modal:has(h2:text-is("Agregar cliente"))');
   await mc.waitFor();
-  await mc.locator('label:has(span:text-is("Nombre")) input').fill('Luis Lopez');
+  await mc.locator('label:has(span:text-is("Nombre")) input').fill('luis lopez');
   await mc.locator('label:has(span:text-is("Edad")) input').fill('35');
   await mc.locator('label:has(span:text-is("Teléfono")) input').fill('5555555555');
   await mc.locator('label:has-text("Diabetes") input').check();
@@ -336,9 +336,14 @@ try {
   const mg = page.locator('.modal:has(h2:text-is("Graduación"))');
   await mg.waitFor();
   const cajas = mg.locator('.grad-num');
-  await cajas.nth(0).fill('1.5'); await cajas.nth(1).fill('0.75'); await cajas.nth(2).fill('90');
+  await cajas.nth(0).fill('150'); await cajas.nth(1).fill('75'); await cajas.nth(2).fill('90');
+  assert.equal(await cajas.nth(0).inputValue(), '1.50'); assert.equal(await cajas.nth(1).inputValue(), '0.75');
   await mg.locator('.grad-signo').first().click(); // OD esfera pasa a −
-  await cajas.nth(4).fill('2'); // OI esfera +2
+  await cajas.nth(4).fill('200'); // OI esfera +2.00
+  await cajas.nth(7).fill('122'); await cajas.nth(7).blur(); // adición 1.22 no es válida (solo .00 .25 .50 .75)
+  await mg.locator('button:text-is("Guardar graduación")').click();
+  assert.ok(await page.locator('.toast.error:has-text("solo se permite")').count());
+  await cajas.nth(7).fill('225');
   await mg.locator('button:text-is("Guardar graduación")').click();
   await mc.locator('.btn-enlace:text-is("Editar graduación")').waitFor();
   await mc.locator('label:has-text("Parentesco") input').check();
@@ -357,6 +362,23 @@ try {
   await page.click('.modal button:text-is("Quitar del recibo")');
   await page.waitForSelector('.btn:has-text("👤 Cliente")');
   paso('el cliente se puede quitar del recibo');
+
+  // Con mica monofocal en el recibo, la adición no se habilita
+  await page.evaluate(async () => { const d = await import('/js/db.js'); await d.guardar('productos', { id: 'monof1', nombre: 'Monofocal', precio: 10000, costo: 0, activo: true, creado: new Date().toISOString() }); location.hash = '#ajustes'; });
+  await page.evaluate(() => { location.hash = '#venta'; });
+  await page.evaluate(() => { localStorage.setItem('interactia_vista', 'todo'); location.hash = '#ajustes'; });
+  await page.evaluate(() => { location.hash = '#venta'; });
+  await page.waitForSelector('.prod:has-text("Monofocal")');
+  await page.locator('.prod:has-text("Monofocal")').first().click();
+  await page.click('.btn-cab.usuario');
+  const mc2 = page.locator('.modal:has(h2:text-is("Agregar cliente"))'); await mc2.waitFor();
+  await mc2.locator('.btn-enlace').click();
+  const mg2 = page.locator('.modal:has(h2:text-is("Graduación"))'); await mg2.waitFor();
+  assert.equal(await mg2.locator('.grad-num').nth(3).isDisabled(), true); assert.equal(await mg2.locator('.grad-num').nth(7).isDisabled(), true);
+  assert.equal(await mg2.locator('.grad-num').nth(0).isDisabled(), false);
+  await mg2.locator('button:text-is("Cancelar")').click(); await mc2.locator('button:text-is("Cancelar")').click();
+  await page.evaluate(() => localStorage.removeItem('interactia_vista'));
+  paso('con mica monofocal en el recibo la adición queda deshabilitada');
 
   // Cliente nuevo: el asistente de bienvenida deja una app limpia con artículos de ejemplo de su tipo
   const ctx2 = await browser.newContext({ viewport: { width: 412, height: 860 } });

@@ -10,6 +10,8 @@ export function camposCliente(cfg) {
   ];
 }
 
+/** Primera letra de cada palabra en mayúscula: juan ruiz → Juan Ruiz */
+export const mayusculas = (t) => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase().replace(/(^|[\s.\-'])([a-záéíóúüñ])/g, (_, a, b) => a + b.toUpperCase());
 const SIN_GRAD = () => ({ origen: 'nueva', od: {}, oi: {} });
 const f2 = (n, signo) => (n == null ? '—' : (signo && n > 0 ? '+' : '') + Number(n).toFixed(2));
 
@@ -21,16 +23,40 @@ export function resumenGraduacion(g) {
 }
 
 /** Ventana "Graduación": ojo derecho (OD) y ojo izquierdo (OI). alGuardar(graduacion). */
-export function abrirGraduacion(cfg, nombre, grad, alGuardar) {
+export function abrirGraduacion(cfg, nombre, grad, alGuardar, { sinAdicion = false } = {}) {
   const g = grad || SIN_GRAD();
   const orig = cfg.flujos.clientes_form?.origenes_receta || [{ id: 'nueva', nombre: 'Graduación nueva', ayuda: 'Examen de {negocio}' }];
   const ayudaDe = (id) => (orig.find((o) => o.id === id)?.ayuda || '').replace('{negocio}', cfg.app.negocio.nombre);
   const ayuda = h('p', { class: 'sub' }, ayudaDe(g.origen));
   const origen = h('select', { onchange: () => { ayuda.textContent = ayudaDe(origen.value); } }, orig.map((o) => h('option', { value: o.id, selected: o.id === g.origen }, o.nombre)));
   const cajas = {};
+  const NOMBRES = { esf: 'Esfera', cil: 'Cilindro', eje: 'Eje', add: 'Adición' };
+  const MAXIMO = { esf: 20, cil: 8, eje: 180, add: 4 };
+  // Se teclean solo números: 25 → 0.25, 100 → 1.00, 275 → 2.75. Si escribes el punto, se respeta.
+  const formatear = (inp, id) => {
+    let t = inp.value.replace(',', '.').replace(/[^0-9.]/g, '');
+    if (id === 'eje') { inp.value = t.replace(/\D/g, '').slice(0, 3); return; }
+    if (t.includes('.')) { const [e, d = ''] = t.split('.'); inp.value = (e.replace(/^0+(?=\d)/, '') || '0') + '.' + d.replace(/\./g, '').slice(0, 2); return; }
+    t = t.replace(/^0+/, '');
+    if (t === '') { inp.value = ''; return; }
+    t = t.padStart(3, '0').slice(-5);
+    inp.value = String(Number(t.slice(0, -2))) + '.' + t.slice(-2);
+  };
+  const cerrarFormato = (inp, id) => {
+    if (inp.value === '') return;
+    if (id !== 'eje' && !inp.value.includes('.')) formatear(inp, id);
+    if (id !== 'eje') inp.value = Number(inp.value).toFixed(2);
+    const n = Number(inp.value);
+    const malo = id === 'eje' ? n % 5 !== 0 : Math.round(n * 4) !== n * 4;
+    inp.classList.toggle('malo', malo);
+    if (malo) toast(id === 'eje' ? 'El eje va de 5 en 5 (0, 5, 10 … 180)' : 'Solo se permite .00, .25, .50 o .75', 'error');
+  };
   const campo = (ojo, id, etiqueta, signo) => {
     const v = g[ojo]?.[id];
-    const inp = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '—', value: v == null ? '' : String(Math.abs(v)), class: 'grad-num' });
+    const apagado = id === 'add' && sinAdicion;
+    const ini = v == null || apagado ? '' : id === 'eje' ? String(v) : Math.abs(v).toFixed(2);
+    const inp = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: '—', value: ini, class: 'grad-num', disabled: apagado,
+      oninput: () => { formatear(inp, id); inp.classList.remove('malo'); }, onblur: () => cerrarFormato(inp, id) });
     let negativo = v != null && v < 0;
     const sig = signo ? h('button', { type: 'button', class: 'grad-signo', 'aria-label': 'Cambiar entre + y −', onclick: () => { negativo = !negativo; sig.textContent = negativo ? '−' : '+'; } }, negativo ? '−' : '+') : null;
     cajas[ojo + id] = { inp, signo: () => (signo ? (negativo ? -1 : 1) : id === 'cil' ? -1 : 1) };
@@ -41,15 +67,14 @@ export function abrirGraduacion(cfg, nombre, grad, alGuardar) {
   const leer = () => {
     const sal = { origen: origen.value, od: {}, oi: {}, fecha: new Date().toISOString() };
     for (const ojo of ['od', 'oi']) {
-      for (const [id, max] of [['esf', 20], ['cil', 8], ['eje', 180], ['add', 4]]) {
+      for (const id of ['esf', 'cil', 'eje', 'add']) {
         const caja = cajas[ojo + id];
-        const t = caja.inp.value.replace(',', '.').trim();
-        if (t === '') { sal[ojo][id] = null; continue; }
+        const t = caja.inp.value.trim();
+        if (t === '' || (id === 'add' && sinAdicion)) { sal[ojo][id] = null; continue; }
         const n = Number(t);
-        const nom = `${id === 'esf' ? 'Esfera' : id === 'cil' ? 'Cilindro' : id === 'eje' ? 'Eje' : 'Adición'} ${ojo.toUpperCase()}`;
-        if (!Number.isFinite(n) || Math.abs(n) > max) return { error: `${nom}: debe estar entre 0 y ${max}` };
-        if (id !== 'eje' && Math.round(n * 4) !== n * 4) return { error: `${nom}: usa pasos de 0.25` };
-        if (id === 'eje' && !Number.isInteger(n)) return { error: `${nom}: el eje es un número entero` };
+        const nom = `${NOMBRES[id]} ${ojo.toUpperCase()}`;
+        if (!Number.isFinite(n) || n > MAXIMO[id]) { caja.inp.focus(); return { error: `${nom}: no puede pasar de ${MAXIMO[id]}${id === 'eje' ? '' : '.00'}` }; }
+        if (id === 'eje' ? n % 5 !== 0 : Math.round(n * 4) !== n * 4) { caja.inp.focus(); return { error: id === 'eje' ? `${nom}: el eje va de 5 en 5` : `${nom}: solo se permite .00, .25, .50 o .75` }; }
         sal[ojo][id] = id === 'eje' ? n : n === 0 ? 0 : n * caja.signo();
       }
       if (sal[ojo].cil != null && sal[ojo].cil !== 0 && sal[ojo].eje == null) return { error: `Falta el eje del ${ojo.toUpperCase()}` };
@@ -61,6 +86,7 @@ export function abrirGraduacion(cfg, nombre, grad, alGuardar) {
     cuerpo: h('div', {},
       h('div', { class: 'grad-cab' }, h('strong', {}, nombre || 'Cliente'), h('div', { class: 'sub' }, 'Pendiente de asignar a un lente')),
       h('label', { class: 'campo' }, h('span', {}, 'Origen de la receta'), origen), ayuda,
+      sinAdicion ? h('p', { class: 'sub' }, 'Mica monofocal: no lleva adición.') : null,
       h('div', { class: 'grad-cols' }, col('od', 'OD'), col('oi', 'OI'))),
     acciones: [
       { texto: 'Cancelar' },
@@ -115,21 +141,21 @@ export async function abrirFormCliente(cfg, cliente, alGuardar, opciones = {}) {
   const rel = cfg.flujos.clientes_form?.relaciones || ['Esposo(a)', 'Hijo(a)', 'Padre / madre', 'Otro'];
   const base = cliente || { id: uid(), creado: new Date().toISOString() };
   let grad = base.graduacion || null;
-  const nombre = h('input', { type: 'text', value: base.nombre || '', autocomplete: 'off' });
+  const nombre = h('input', { type: 'text', value: base.nombre || '', autocomplete: 'off', autocapitalize: 'words', onblur: () => { nombre.value = mayusculas(nombre.value); } });
   const edad = h('input', { type: 'number', inputmode: 'numeric', min: 0, max: 120, value: base.edad ?? '' });
   const tel = h('input', { type: 'tel', inputmode: 'numeric', maxlength: 10, value: base.telefono || '', oninput: (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10); } });
   const diab = h('input', { type: 'checkbox', checked: !!base.diabetes });
   const hiper = h('input', { type: 'checkbox', checked: !!base.hipertension });
   const par = base.parentesco || {};
   const conPar = h('input', { type: 'checkbox', checked: !!base.parentesco, onchange: () => { bloquePar.hidden = !conPar.checked; } });
-  const acomp = h('input', { type: 'text', value: par.acompanante || '', autocomplete: 'off' });
+  const acomp = h('input', { type: 'text', value: par.acompanante || '', autocomplete: 'off', autocapitalize: 'words', onblur: () => { acomp.value = mayusculas(acomp.value); } });
   const telAcomp = h('input', { type: 'tel', inputmode: 'numeric', maxlength: 10, placeholder: '10 dígitos', value: par.telefono || '', oninput: (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10); } });
   const relacion = h('select', {}, [h('option', { value: '' }, 'Seleccionar'), ...rel.map((r) => h('option', { value: r, selected: r === par.relacion }, r))]);
   const bloquePar = h('div', { hidden: !base.parentesco },
     h('label', { class: 'campo' }, h('span', {}, 'Acompañante'), acomp),
     h('label', { class: 'campo' }, h('span', {}, 'Teléfono del acompañante (opcional)'), telAcomp),
     h('label', { class: 'campo' }, h('span', {}, 'Relación'), relacion));
-  const btnGrad = h('button', { type: 'button', class: 'btn-enlace', onclick: () => abrirGraduacion(cfg, nombre.value.trim(), grad, (g) => { grad = g; pintarGrad(); }) });
+  const btnGrad = h('button', { type: 'button', class: 'btn-enlace', onclick: () => abrirGraduacion(cfg, nombre.value.trim(), grad, (g) => { grad = g; pintarGrad(); }, { sinAdicion: !!opciones.sinAdicion }) });
   const resumen = h('p', { class: 'sub' });
   const pintarGrad = () => { btnGrad.textContent = grad ? 'Editar graduación' : 'Agregar graduación'; resumen.textContent = resumenGraduacion(grad); resumen.hidden = !resumen.textContent; };
   pintarGrad();
@@ -147,9 +173,9 @@ export async function abrirFormCliente(cfg, cliente, alGuardar, opciones = {}) {
       { texto: 'Cancelar' },
       opciones.quitar && cliente ? { texto: 'Quitar del recibo', onClick: () => opciones.quitar() } : null,
       { texto, clase: 'primario', onClick: async () => {
-        const n = nombre.value.trim();
+        const n = mayusculas(nombre.value);
         if (!n) { nombre.focus(); toast('Falta llenar: Nombre', 'error'); return false; }
-        if (tel.value && tel.value.length !== 10) { tel.focus(); toast('El teléfono debe tener 10 dígitos', 'error'); return false; }
+        if (tel.value.length !== 10) { tel.focus(); toast('El teléfono debe tener 10 dígitos', 'error'); return false; }
         if (conPar.checked && telAcomp.value && telAcomp.value.length !== 10) { telAcomp.focus(); toast('El teléfono del acompañante debe tener 10 dígitos', 'error'); return false; }
         const c = {
           ...base, nombre: n, edad: edad.value === '' ? null : Number(edad.value), telefono: tel.value,
