@@ -1,16 +1,24 @@
 // Operaciones que tocan varias tablas a la vez (venta, anulación, ajuste de inventario).
 import * as db from './db.js';
-import { totalesTicket, evaluarPagos } from './calc.js';
+import { totalesTicket, evaluarPagos, totalConPlazo } from './calc.js';
 import { uid, hoyISO } from './util.js';
 import { etiquetaSucursal } from './acceso.js';
 
 /** Registra una venta completa. Descuenta inventario y guarda todo junto. */
-export async function registrarVenta(cfg, carrito, pagos, usuario = null) {
+export async function registrarVenta(cfg, carrito, pagos, usuario = null, extra = {}) {
   const { app } = cfg;
   const imp = app.impuestos;
   const tot = totalesTicket(carrito, imp);
-  const ev = evaluarPagos(tot.total, pagos, app.metodos_pago);
+  const plazo = carrito.plazo?.meses ? carrito.plazo : null;
+  const recargo = plazo ? totalConPlazo(tot.total, plazo.comision) - tot.total : 0;
+  const totalCobrar = tot.total + recargo;
   if (!carrito.lineas.length) throw new Error('El ticket está vacío');
+  // Anticipo: se paga una parte ahora y el resto queda pendiente
+  const anticipo = !!extra.anticipo;
+  const ev = anticipo
+    ? { pagado: pagos.reduce((a, p) => a + p.monto, 0), falta: 0, cambio: 0, ok: true }
+    : evaluarPagos(totalCobrar, pagos, app.metodos_pago);
+  if (anticipo && (ev.pagado <= 0 || ev.pagado >= totalCobrar)) throw new Error('El anticipo debe ser mayor a $0 y menor al total');
   if (!ev.ok) throw new Error('El pago no cubre el total');
 
   // El cambio se resta del efectivo para que los reportes muestren lo que realmente entró
@@ -26,17 +34,20 @@ export async function registrarVenta(cfg, carrito, pagos, usuario = null) {
     const folio = ((await tx.obtener('ajustes', 'folio'))?.valor || 0) + 1;
     await tx.guardar('ajustes', { id: 'folio', valor: folio });
     const fecha = hoyISO();
+    const sucElegida = (app.sucursales || []).find((x) => x.id === carrito.sucursalId);
     const venta = {
-      id: uid(), folio, fecha, estado: 'completada',
+      id: uid(), folio, fecha, estado: anticipo ? 'pendiente' : 'completada',
+      saldo: anticipo ? totalCobrar - ev.pagado : 0, programado: anticipo ? (extra.programado || null) : null,
+      recargo, plazos: plazo ? { meses: plazo.meses, comision: plazo.comision } : null,
       lineas: carrito.lineas.map((l, i) => ({
         productoId: l.productoId, nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, costo: l.costo || 0,
         vendidoPor: l.vendidoPor, nota: l.nota || '', subtotal: tot.lineas[i].subtotal, descuento: tot.lineas[i].descuento, neto: tot.lineas[i].neto, impuesto: tot.lineas[i].impuesto,
       })),
       descuentoInfo: carrito.descuento ? { nombre: carrito.descuento.nombre, tipo: carrito.descuento.tipo, valor: carrito.descuento.valor } : null,
-      subtotal: tot.subtotal, descuento: tot.descuento, impuestos: tot.impuestos, total: tot.total,
+      subtotal: tot.subtotal, descuento: tot.descuento, impuestos: tot.impuestos, total: totalCobrar,
       pagos: pagosFinal, cambio: ev.cambio,
       clienteId: carrito.clienteId || null, clienteNombre: carrito.clienteNombre || '',
-      empleadoId: usuario?.id || null, empleado: usuario?.nombre || '', sucursal: usuario ? etiquetaSucursal(cfg, usuario) || '' : '',
+      empleadoId: usuario?.id || null, empleado: usuario?.nombre || '', sucursal: sucElegida ? sucElegida.nombre : usuario ? etiquetaSucursal(cfg, usuario) || '' : '',
       tipoPedido: carrito.tipoPedido || null, nota: carrito.nota || '', cuentaNombre: carrito.cuentaNombre || '',
     };
     await moverInventario(tx, venta.lineas, -1, 'venta', `Venta #${folio}`, fecha, venta.id);
@@ -62,7 +73,7 @@ async function moverInventario(tx, lineas, signo, tipo, motivo, fecha, ref) {
 export async function anularVenta(id, tipo) {
   return db.transaccion(['ventas', 'productos', 'movimientos'], async (tx) => {
     const v = await tx.obtener('ventas', id);
-    if (!v || v.estado !== 'completada') throw new Error('Este recibo ya fue reembolsado o cancelado');
+    if (!v || (v.estado !== 'completada' && v.estado !== 'pendiente')) throw new Error('Este recibo ya fue reembolsado o cancelado');
     const fecha = hoyISO();
     v.estado = tipo;
     v.fechaAnulacion = fecha;
@@ -85,4 +96,65 @@ export async function ajustarExistencia(productoId, modo, cantidad, motivo) {
     await tx.guardar('movimientos', { id: uid(), fecha: hoyISO(), productoId, producto: p.nombre, tipo: 'ajuste', cantidad: Math.round((p.existencia - antes) * 1000) / 1000, saldo: p.existencia, motivo });
     return p;
   });
+}
+
+/** Cobra todo o parte del saldo de una venta con anticipo. Al llegar a $0 queda completada. */
+export async function cobrarSaldo(cfg, id, pagos) {
+  const metodos = cfg.app.metodos_pago;
+  return db.transaccion(['ventas'], async (tx) => {
+    const v = await tx.obtener('ventas', id);
+    if (!v || v.estado !== 'pendiente') throw new Error('Este recibo no tiene saldo pendiente');
+    const ev = evaluarPagos(v.saldo, pagos, metodos);
+    if (!ev.ok) throw new Error('El pago no cubre el saldo');
+    let cambioPorDar = ev.cambio;
+    for (const p of pagos) {
+      const m = metodos.find((x) => x.id === p.metodo);
+      let aplicado = p.monto;
+      if (m?.da_cambio && cambioPorDar > 0) { const d = Math.min(cambioPorDar, aplicado); aplicado -= d; cambioPorDar -= d; }
+      v.pagos.push({ metodo: p.metodo, nombre: m?.nombre || p.metodo, monto: aplicado, recibido: p.monto, fecha: hoyISO(), saldoPago: true });
+    }
+    v.saldo = 0; v.programado = null; v.estado = 'completada'; v.cambio = ev.cambio;
+    await tx.guardar('ventas', v);
+    return v;
+  });
+}
+
+// ---------- Cotizaciones (se guardan en "cuentas" con tipo 'cotizacion') ----------
+const sumaMeses = (iso, n) => { const d = new Date(iso); d.setMonth(d.getMonth() + n); return d.toISOString(); };
+
+/** Guarda el recibo en curso como cotización. Se borra sola después de `conservar_meses`. */
+export async function guardarCotizacion(cfg, carrito) {
+  const conf = cfg.flujos.cotizacion || {};
+  const vigencia = conf.vigencia_dias || 15, meses = conf.conservar_meses || 2;
+  if (!carrito.lineas.some((l) => l.precio > 0)) throw new Error('Agrega al menos un artículo con precio');
+  return db.transaccion(['ajustes', 'cuentas'], async (tx) => {
+    const n = ((await tx.obtener('ajustes', 'folio_cot'))?.valor || 0) + 1;
+    await tx.guardar('ajustes', { id: 'folio_cot', valor: n });
+    const fecha = hoyISO();
+    const id = carrito.cuentaId && (await tx.obtener('cuentas', carrito.cuentaId))?.tipo === 'cotizacion' ? carrito.cuentaId : uid();
+    const previa = await tx.obtener('cuentas', id);
+    const c = { ...carrito, id, cuentaId: id, tipo: 'cotizacion', folioCot: previa?.folioCot || n, cuentaNombre: carrito.clienteNombre || 'Cotización',
+      fecha, vigenciaDias: vigencia, venceVigencia: new Date(Date.parse(fecha) + vigencia * 86400000).toISOString(), vence: sumaMeses(fecha, meses) };
+    await tx.guardar('cuentas', c);
+    return c;
+  });
+}
+
+/** Borra las cotizaciones que ya cumplieron su tiempo de conservación. */
+export async function limpiarCotizaciones() {
+  const ahora = new Date().toISOString();
+  const viejas = (await db.todos('cuentas')).filter((c) => c.tipo === 'cotizacion' && c.vence && c.vence < ahora);
+  for (const c of viejas) await db.borrar('cuentas', c.id);
+  return viejas.length;
+}
+
+/** Arma algo parecido a una venta para dibujar el recibo de una cotización. */
+export function cotizacionComoRecibo(cfg, c) {
+  const tot = totalesTicket(c, cfg.app.impuestos);
+  return {
+    id: c.id, folio: 'C' + c.folioCot, fecha: c.fecha, estado: 'cotizacion', cotizacion: { vigenciaDias: c.vigenciaDias, hasta: c.venceVigencia },
+    lineas: c.lineas.map((l, i) => ({ nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, vendidoPor: l.vendidoPor, nota: l.nota || '', subtotal: tot.lineas[i].subtotal })),
+    descuentoInfo: c.descuento ? { nombre: c.descuento.nombre } : null, subtotal: tot.subtotal, descuento: tot.descuento, impuestos: tot.impuestos, total: tot.total,
+    pagos: [], cambio: 0, clienteNombre: c.clienteNombre || '', sucursal: '', nota: c.nota || '', saldo: 0,
+  };
 }

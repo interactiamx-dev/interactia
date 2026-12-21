@@ -66,11 +66,11 @@ try {
   assert.match(await page.locator('.tk-pie .tot.grande').innerText(), /211\.50/);
   paso('ticket con descuento: $235.00 − 10 % = $211.50');
   await page.click('.btn.enorme:has-text("Cobrar")');
-  await page.click('.cobro .btn:has-text("Recibí")>> nth=-1').catch(() => {});
-  await page.locator('.pago-fila input').fill('300');
-  await page.locator('.pago-fila input').dispatchEvent('change');
-  assert.match(await page.locator('.cobro-resumen').innerText(), /88\.50/);
-  await page.click('.modal-acciones .btn.primario:has-text("Confirmar pago")');
+  await page.waitForSelector('.recibo-actual');
+  await page.click('.modal-acciones .btn.primario:has-text("Cobrar")');
+  await page.locator('.cobro2 input[aria-label="Importe"]').fill('300');
+  assert.match(await page.locator('.cobro2 .cambio').innerText(), /88\.50/);
+  await page.click('.modal-acciones .btn.primario:has-text("Registrar pago total")');
   await page.waitForSelector('text=Venta registrada');
   assert.match(await page.locator('.modal').innerText(), /Recibo #1/);
   await page.click('text=Nueva venta');
@@ -164,7 +164,9 @@ try {
   paso('vendedor entra por PIN y NO ve Ajustes ni Catálogo');
   await cat('Bebidas'); await page.click('.prod >> nth=0');
   await page.click('.btn.enorme:has-text("Cobrar")');
-  await page.click('.modal-acciones .btn.primario:has-text("Confirmar pago")');
+  await page.waitForSelector('.recibo-actual');
+  await page.click('.modal-acciones .btn.primario:has-text("Cobrar")');
+  await page.click('.modal-acciones .btn.primario:has-text("Registrar pago total")');
   await page.waitForSelector('text=Venta registrada'); await page.click('text=Nueva venta');
   await page.evaluate(() => document.querySelector('.menu-accion').click());
   await page.waitForSelector('.pin');
@@ -224,7 +226,9 @@ try {
   assert.match(await page.locator('.red').innerText(), /Sin internet/);
   await cat('Bebidas'); await page.click('.prod:has-text("Café americano")');
   await page.click('.btn.enorme:has-text("Cobrar")');
-  await page.click('.modal-acciones .btn.primario:has-text("Confirmar pago")');
+  await page.waitForSelector('.recibo-actual');
+  await page.click('.modal-acciones .btn.primario:has-text("Cobrar")');
+  await page.click('.modal-acciones .btn.primario:has-text("Registrar pago total")');
   await page.waitForSelector('text=Venta registrada');
   assert.match(await page.locator('.modal').innerText(), /Recibo #3/);
   paso('modo sin internet: la app recarga, pide PIN y vende (recibo #3)');
@@ -381,6 +385,84 @@ try {
   await mg2.locator('button:text-is("Cancelar")').click(); await mc2.locator('button:text-is("Cancelar")').click();
   await page.evaluate(() => localStorage.removeItem('interactia_vista'));
   paso('con mica monofocal en el recibo la adición queda deshabilitada');
+
+  // ---- Recibo actual, $0 oculto, cotización, plazos, anticipo y dividir
+  const nuevaVenta = async () => { await page.evaluate(() => { location.hash = '#ajustes'; }); await page.evaluate(() => { location.hash = '#venta'; }); await page.waitForSelector('.prod:has-text("Marco QA")'); };
+  await page.evaluate(async () => { const d = await import('/js/db.js'); const mk = (id, nombre, precio) => ({ id, nombre, precio, costo: 0, activo: true, creado: new Date().toISOString() }); await d.guardar('productos', mk('qa1', 'Marco QA', 50000)); await d.guardar('productos', mk('qa2', 'CR-W', 0)); localStorage.setItem('interactia_vista', 'todo'); });
+  await nuevaVenta();
+  if (await page.locator('.tk-l').count()) { await page.click('.btn:has-text("Vaciar")'); await page.click('.modal .btn.primario, .modal .btn.peligro').catch(() => {}); }
+  await page.click('.prod:has-text("Marco QA")'); await page.click('.prod:has-text("CR-W")');
+  assert.equal(await page.locator('.tk-l:has-text("CR-W")').count(), 0); assert.equal(await page.locator('.tk-l:has-text("Marco QA")').count(), 1);
+  paso('un artículo en $0 (CR-W) no sale en el ticket');
+  // cotización
+  await page.click('.btn:has-text("Cotización")');
+  await page.waitForSelector('.modal:has-text("Cotización guardada")');
+  assert.match(await page.locator('.modal .ticket').innerText(), /Vigencia: 15 días/);
+  assert.equal((await page.locator('.modal .ticket').innerText()).includes('CR-W'), false);
+  const cot = await page.evaluate(async () => (await (await import('/js/db.js')).todos('cuentas')).find((c) => c.tipo === 'cotizacion'));
+  assert.ok(cot && cot.vence > new Date(Date.now() + 55 * 86400000).toISOString() && cot.vence < new Date(Date.now() + 65 * 86400000).toISOString());
+  await page.click('.modal .btn.primario:has-text("Listo")');
+  const borradas = await page.evaluate(async () => { const d = await import('/js/db.js'); const s = await import('/js/servicios.js'); const c = (await d.todos('cuentas')).find((x) => x.tipo === 'cotizacion'); c.vence = '2020-01-01T00:00:00.000Z'; await d.guardar('cuentas', c); const n = await s.limpiarCotizaciones(); return [n, (await d.todos('cuentas')).filter((x) => x.tipo === 'cotizacion').length]; });
+  assert.deepEqual(borradas, [1, 0]);
+  paso('cotización con vigencia de 15 días; se conserva 2 meses y luego se borra sola');
+  // recibo actual + plazos + anticipo
+  await nuevaVenta();
+  await page.click('.prod:has-text("Marco QA")'); await page.click('.prod:has-text("CR-W")');
+  await page.click('.btn.enorme:has-text("Cobrar")'); await page.waitForSelector('.recibo-actual');
+  assert.equal(await page.locator('.recibo-actual .ra-linea:has-text("CR-W")').count(), 0);
+  assert.equal(await page.locator('.ra-suc').count(), 1);
+  const esDueno = /Dueño|Gus|Admin/i.test(await page.locator('.franja').innerText());
+  assert.equal(await page.locator('.ra-suc select').count(), esDueno ? 1 : 0, 'solo dueño y administrador eligen la sucursal');
+  paso('Recibo actual: sin CR-W; selector de sucursal solo para dueño/administrador (' + (esDueno ? 'dueño' : 'vendedor') + ')');
+  await page.click('.plazos-btn'); await page.waitForSelector('.plazos-lista');
+  await page.click('.plazo-op:has-text("3 meses")'); await page.click('.modal-acciones .btn.primario:has-text("Usar este plazo")');
+  assert.match(await page.locator('.ra-total').innerText(), /552\.49/);
+  paso('pago a 3 meses: $500 pasa a $552.49 (comisión incluida)');
+  await page.click('.modal-acciones .btn.primario:has-text("Cobrar")');
+  await page.waitForSelector('.cobro2');
+  await page.click('.btn.anticipo');
+  await page.locator('.cobro2 input[aria-label="Importe"]').first().fill('100');
+  assert.equal(await page.locator('.cobro2 input[aria-label="Importe programado"]').inputValue(), '452.49');
+  await page.click('.modal-acciones .btn.primario:has-text("Registrar anticipo")');
+  await page.waitForSelector('.modal:has-text("Anticipo registrado")');
+  const vp = await page.evaluate(async () => (await (await import('/js/db.js')).todos('ventas')).find((v) => v.estado === 'pendiente'));
+  assert.equal(vp.saldo, 45249); assert.equal(vp.total, 55249); assert.equal(vp.plazos.meses, 3);
+  await page.click('.modal .btn.primario:has-text("Nueva venta")');
+  paso('anticipo de $100: queda saldo por cobrar de $452.49');
+  await page.evaluate(() => { location.hash = '#reportes'; });
+  await page.click('.fila-lista:has-text("PENDIENTE")');
+  await page.click('.modal-acciones .btn.primario:has-text("Cobrar saldo")');
+  await page.waitForSelector('.cobro2');
+  await page.click('.modal-acciones .btn.primario:has-text("Registrar pago total")');
+  await page.waitForFunction(async () => (await (await import('/js/db.js')).todos('ventas')).every((v) => v.estado !== 'pendiente'));
+  paso('cobrar el saldo deja el recibo completado');
+  // dividir: la diferencia se llena sola
+  await nuevaVenta();
+  await page.click('.prod:has-text("Marco QA")');
+  await page.click('.btn.enorme:has-text("Cobrar")'); await page.waitForSelector('.recibo-actual');
+  await page.click('.modal-acciones .btn.primario:has-text("Cobrar")'); await page.waitForSelector('.cobro2');
+  await page.click('.cobro-botones .btn:text-is("Dividir")');
+  const imps = page.locator('.cobro2 input[aria-label="Importe"]');
+  await imps.nth(0).fill('200');
+  assert.equal(await imps.nth(1).inputValue(), '300.00');
+  await page.locator('.cobro2 select').nth(1).selectOption('tarjeta');
+  await page.click('.modal-acciones .btn.primario:has-text("Registrar pago total")');
+  await page.waitForSelector('.modal:has-text("Venta registrada")');
+  const vd = await page.evaluate(async () => (await (await import('/js/db.js')).todos('ventas')).sort((a, b) => b.folio - a.folio)[0]);
+  assert.equal(vd.pagos.length, 2); assert.equal(vd.pagos[1].monto, 30000);
+  await page.click('.modal .btn.primario:has-text("Nueva venta")');
+  paso('dividir el pago: al escribir $200 el otro importe se llena con $300');
+  await page.evaluate(() => localStorage.removeItem('interactia_vista'));
+  // Agregar cliente con tres botones
+  await page.click('.btn-cab.usuario');
+  const m3 = page.locator('.modal:has(h2:text-is("Agregar cliente"))'); await m3.waitFor();
+  assert.equal(await m3.locator('.modal-acciones .btn').count(), 3);
+  await m3.locator('label:has(span:text-is("Nombre")) input').fill('ana perez');
+  await m3.locator('label:has(span:text-is("Teléfono")) input').fill('5511111111');
+  await m3.locator('.modal-acciones .btn:text-is("Añadir cliente")').click();
+  const ana = await page.evaluate(async () => (await (await import('/js/db.js')).todos('clientes')).find((c) => c.nombre === 'Ana Perez'));
+  assert.ok(ana);
+  paso('Agregar cliente tiene 3 botones; "Añadir cliente" lo guarda sin ponerlo en el recibo');
 
   // Cliente nuevo: el asistente de bienvenida deja una app limpia con artículos de ejemplo de su tipo
   const ctx2 = await browser.newContext({ viewport: { width: 412, height: 860 } });

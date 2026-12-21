@@ -1,0 +1,244 @@
+// Pantallas de cobro: "Recibo actual" (revisar antes de cobrar), "Cobro" (forma de pago, dividir, anticipo)
+// y "Pago a plazos" (meses con tarjeta). Sin dependencias; recibe todo lo que necesita en `api`.
+import * as db from './db.js';
+import { h, money, abrirModal, toast, aCentavos, dePesos } from './util.js';
+import { evaluarPagos, totalConPlazo } from './calc.js';
+import { lineasGraduacion } from './views/clientes.js';
+
+/** Icono de calendario con signo de pesos (pagos a meses). */
+export function iconoPlazos(tam = 24) {
+  const d = document.createElement('span');
+  d.innerHTML = `<svg viewBox="0 0 24 24" width="${tam}" height="${tam}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18"/><text x="12" y="18.2" text-anchor="middle" font-size="8.6" font-weight="700" fill="currentColor" stroke="none" font-family="system-ui,sans-serif">$</text></svg>`;
+  return d.firstChild;
+}
+
+/** ¿Esta persona puede elegir la sucursal de la venta? (dueño y administrador) */
+export function puedeElegirSucursal(cfg, usuario) {
+  if (!usuario) return true;
+  const rol = cfg.ui.roles?.[usuario.rol];
+  return usuario.rol === 'dueno' || /admin/i.test(rol?.nombre || usuario.rol || '');
+}
+
+const fechaCorta = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
+
+// ---------------------------------------------------------------- Recibo actual
+/**
+ * api: { cfg, ctx, carrito(), totales(), persistir(), cambio(), elegirCliente(), cotizacion(), registrar(pagos, extra) }
+ */
+export async function reciboActual(api) {
+  const { cfg, ctx } = api;
+  const car = () => api.carrito();
+  const sucursales = cfg.app.sucursales || [];
+  const elige = sucursales.length > 0 && puedeElegirSucursal(cfg, ctx.usuario);
+  if (sucursales.length && !car().sucursalId) {
+    const s = ctx.usuario?.sucursal;
+    car().sucursalId = sucursales.find((x) => x.id === s)?.id || sucursales[0].id;
+    api.persistir();
+  }
+  const cont = h('div', { class: 'recibo-actual' });
+  const base = () => api.totales().total;
+  const recargo = () => (car().plazo ? totalConPlazo(base(), car().plazo.comision) - base() : 0);
+  const total = () => base() + recargo();
+
+  async function pintar() {
+    const cliente = car().clienteId ? await db.obtener('clientes', car().clienteId) : null;
+    const tot = api.totales();
+    const rolNombre = ctx.usuario ? cfg.ui.roles?.[ctx.usuario.rol]?.nombre || '' : '';
+    const sucBloque = sucursales.length ? h('div', { class: 'ra-suc' },
+      elige
+        ? h('label', { class: 'ra-suc-sel' }, h('span', { 'aria-hidden': 'true' }, '📍'),
+          h('select', { 'aria-label': 'Sucursal de la venta', onchange: (e) => { car().sucursalId = e.target.value; api.persistir(); } },
+            sucursales.map((s) => h('option', { value: s.id, selected: s.id === car().sucursalId }, s.nombre))))
+        : h('div', { class: 'ra-suc-sel' }, '📍 ' + (sucursales.find((s) => s.id === car().sucursalId)?.nombre || '')),
+      rolNombre ? h('div', { class: 'sub' }, rolNombre) : null) : null;
+
+    const par = cliente?.parentesco;
+    const clienteBloque = h('div', { class: 'ra-cliente' },
+      cliente
+        ? h('div', { class: 'ra-cols' },
+          h('div', {}, h('div', { class: 'ra-et' }, 'Paciente'), h('strong', {}, cliente.nombre),
+            cliente.edad ? h('div', {}, cliente.edad + ' años') : null,
+            cliente.diabetes || cliente.hipertension ? h('div', { class: 'ra-et' }, [cliente.diabetes && 'Diabetes', cliente.hipertension && 'Hipertensión'].filter(Boolean).join(' · ')) : null),
+          par ? h('div', {}, h('div', { class: 'ra-et' }, par.relacion || 'Acompañante'), h('strong', {}, par.acompanante || ''), par.telefono ? h('div', {}, par.telefono) : null) : null)
+        : h('button', { class: 'btn-enlace', type: 'button', onclick: async () => { await api.elegirCliente(); setTimeout(pintar, 400); } }, '+ Agregar cliente al recibo'));
+
+    const visibles = car().lineas.map((l, i) => ({ l, s: tot.lineas[i].subtotal })).filter((x) => x.l.precio > 0);
+    const lineas = h('div', { class: 'ra-lineas' }, visibles.map(({ l, s }) => h('div', { class: 'ra-linea' },
+      h('span', { class: 'ra-nombre' }, (l.cantidad !== 1 ? `${l.cantidad} × ` : '') + l.nombre), h('span', {}, money(s)))));
+
+    const grad = cliente?.graduacion ? lineasGraduacion(cliente.graduacion) : [];
+    const gradBloque = grad.length ? h('div', { class: 'ra-grad' }, h('strong', {}, 'Graduación'),
+      ...grad.map((g) => h('div', {}, h('b', {}, g.ojo), ' · ', g.texto))) : null;
+
+    const tasa = cfg.app.impuestos?.[0]?.tasa ?? 16;
+    cont.replaceChildren(
+      sucBloque, clienteBloque, lineas, gradBloque,
+      h('div', { class: 'ra-totales' },
+        h('label', { class: 'campo campo-check' },
+          h('input', { type: 'checkbox', checked: !!car().iva, onchange: (e) => { car().iva = e.target.checked; api.persistir(); api.cambio(); pintar(); } }),
+          h('span', {}, `Agregar IVA (${tasa}%)`)),
+        tot.descuento ? h('div', { class: 'ra-sub' }, h('span', {}, 'Descuento'), h('span', {}, '−' + money(tot.descuento))) : null,
+        recargo() ? h('div', { class: 'ra-sub' }, h('span', {}, `Pago a ${car().plazo.meses} meses (${cfg.flujos.pagos_diferidos?.proveedor || 'tarjeta'})`), h('span', {}, '+' + money(recargo()))) : null,
+        h('div', { class: 'ra-total' }, h('span', {}, 'Total'), h('strong', {}, money(total())))));
+  }
+
+  const diferido = cfg.flujos.pagos_diferidos?.activo;
+  const m = abrirModal({
+    titulo: 'Recibo actual', cuerpo: cont, ancho: '560px',
+    acciones: [
+      diferido ? { texto: iconoPlazos(26), clase: 'plazos-btn', onClick: () => { abrirPlazos(api, pintar); return false; } } : null,
+      { texto: 'Cotización', onClick: async () => { await api.cotizacion(); } },
+      { texto: 'Cobrar', clase: 'primario', onClick: () => {
+        if (cfg.flujos.venta.pedir_cliente && !car().clienteId) { toast('Falta elegir el cliente', 'error'); return false; }
+        abrirCobro({ cfg, total: total(), permitirAnticipo: true, plazo: car().plazo, alRegistrar: async (pagos, extra) => { const v = await api.registrar(pagos, extra); m.cerrar(); return v; } });
+        return false;
+      } },
+    ].filter(Boolean),
+  });
+  m.el.querySelector('.modal').classList.add('modal-recibo');
+  await pintar();
+}
+
+// ---------------------------------------------------------------- Pago a plazos
+export function abrirPlazos(api, alCambiar) {
+  const { cfg } = api;
+  const conf = cfg.flujos.pagos_diferidos || { plazos: [] };
+  const base = api.totales().total;
+  let sel = api.carrito().plazo?.meses || null;
+  const lista = h('div', { class: 'plazos-lista' });
+  const nota = h('p', { class: 'sub' });
+  const pintar = () => {
+    lista.replaceChildren(...conf.plazos.map((p) => {
+      const t = totalConPlazo(base, p.comision);
+      return h('label', { class: 'plazo-op' },
+        h('input', { type: 'radio', name: 'plazo', checked: sel === p.meses, onchange: () => { sel = p.meses; pintar(); } }),
+        h('span', { class: 'plazo-meses' }, `${p.meses} meses`),
+        h('span', { class: 'plazo-monto' }, h('strong', {}, money(t) + ' total'), h('div', { class: 'sub' }, `Aprox. ${money(Math.round(t / p.meses))}/mes`)));
+    }));
+    const p = conf.plazos.find((x) => x.meses === sel);
+    nota.textContent = p ? `${conf.proveedor || 'El procesador'} cobra ${money(totalConPlazo(base, p.comision) - base)} de comisión por este plazo; se suma al total del cliente.` : '';
+  };
+  const m = abrirModal({
+    titulo: 'Pago a plazos',
+    cuerpo: h('div', {},
+      h('div', { class: 'ra-sub' }, h('span', {}, 'Total en una sola exhibición'), h('strong', {}, money(base))),
+      h('p', { class: 'sub' }, 'Elige el plazo para ver el desglose'), lista, nota),
+    acciones: [
+      { texto: 'Volver' },
+      api.carrito().plazo ? { texto: 'Quitar plazo', onClick: () => { api.carrito().plazo = null; api.persistir(); alCambiar?.(); } } : null,
+      { texto: 'Usar este plazo', clase: 'primario', onClick: () => {
+        const p = conf.plazos.find((x) => x.meses === sel);
+        if (!p) { toast('Elige un plazo', 'error'); return false; }
+        api.carrito().plazo = { meses: p.meses, comision: p.comision }; api.persistir(); alCambiar?.();
+      } },
+    ].filter(Boolean),
+  });
+  pintar();
+  return m;
+}
+
+// ---------------------------------------------------------------- Cobro
+/**
+ * opts: { cfg, total, permitirAnticipo, plazo, titulo, alRegistrar(pagos, extra) -> Promise }
+ */
+export function abrirCobro({ cfg, total: T, permitirAnticipo = true, plazo = null, titulo = 'Cobro', alRegistrar }) {
+  const metodos = cfg.app.metodos_pago;
+  const primero = (metodos.find((x) => x.da_cambio) || metodos[0])?.id;
+  let modo = 'total'; // total | dividir | anticipo
+  let filas = [{ metodo: primero, monto: T, manual: false }];
+  let prog = { fecha: '', monto: 0 };
+  const cuerpo = h('div', { class: 'cobro2' });
+  const btnOk = h('button', { class: 'btn primario', type: 'button' }, 'Registrar pago total');
+  const sum = (arr) => arr.reduce((a, f) => a + f.monto, 0);
+
+  function repartir(i) {
+    if (modo === 'dividir' && filas.length > 1) {
+      const auto = i === filas.length - 1 ? filas.length - 2 : filas.length - 1;
+      filas[auto].monto = Math.max(0, T - sum(filas.filter((_, k) => k !== auto)));
+    }
+    if (modo === 'anticipo') prog.monto = Math.max(0, T - filas[0].monto);
+  }
+
+  function pintar() {
+    const refs = [];
+    const caja = (leyenda, contenido) => h('fieldset', { class: 'cobro-caja' }, h('legend', {}, leyenda), contenido);
+    const filaPago = (f, i, leyenda) => {
+      const inp = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0.00', 'aria-label': 'Importe', value: f.monto ? dePesos(f.monto) : '',
+        oninput: () => { f.monto = Math.min(aCentavos(inp.value.replace(/[^0-9.]/g, '')), 9999999999); f.manual = true; repartir(i); sincronizar(); } });
+      refs[i] = inp;
+      return caja(leyenda, h('div', { class: 'cobro-2col' },
+        h('label', { class: 'campo' }, h('span', {}, 'Forma'),
+          h('select', { onchange: (e) => { f.metodo = e.target.value; sincronizar(); } }, metodos.map((x) => h('option', { value: x.id, selected: x.id === f.metodo }, x.nombre)))),
+        h('label', { class: 'campo' }, h('span', {}, 'Importe'), inp)));
+    };
+    const por = h('div', { class: 'ra-sub grande' }, h('span', {}, 'Por cobrar'), h('strong', {}, money(T)));
+    const aviso = plazo ? h('div', { class: 'sub' }, `Incluye pago a ${plazo.meses} meses`) : null;
+    let cajas;
+    if (modo === 'anticipo') {
+      const inpFecha = h('input', { type: 'date', value: prog.fecha, onchange: () => { prog.fecha = inpFecha.value; } });
+      const inpProg = h('input', { type: 'text', inputmode: 'decimal', placeholder: '0.00', 'aria-label': 'Importe programado', value: prog.monto ? dePesos(prog.monto) : '',
+        oninput: () => { prog.monto = Math.min(aCentavos(inpProg.value.replace(/[^0-9.]/g, '')), 9999999999); } });
+      refs.prog = inpProg;
+      cajas = [filaPago(filas[0], 0, 'Recibido ahora 1'),
+        caja('Programado 2', h('div', { class: 'cobro-2col' }, h('label', { class: 'campo' }, h('span', {}, 'Fecha (opcional)'), inpFecha), h('label', { class: 'campo' }, h('span', {}, 'Importe'), inpProg)))];
+    } else {
+      cajas = filas.map((f, i) => filaPago(f, i, modo === 'dividir' ? `Pago ${i + 1}` : 'Pago'));
+    }
+    const botones = h('div', { class: 'cobro-botones' },
+      permitirAnticipo ? h('button', { class: 'btn anticipo' + (modo === 'anticipo' ? ' activo' : ''), type: 'button', onclick: () => {
+        if (modo === 'anticipo') { modo = 'total'; filas = [{ metodo: filas[0].metodo, monto: T, manual: false }]; }
+        else { modo = 'anticipo'; filas = [{ metodo: filas[0].metodo, monto: 0, manual: true }]; prog = { fecha: '', monto: T }; }
+        pintar();
+      } }, 'Anticipo') : null,
+      modo === 'anticipo' ? null : h('button', { class: 'btn' + (modo === 'dividir' ? ' activo' : ''), type: 'button', onclick: () => {
+        if (modo === 'dividir') { modo = 'total'; filas = [{ metodo: filas[0].metodo, monto: T, manual: false }]; }
+        else { modo = 'dividir'; filas = [{ metodo: filas[0].metodo, monto: T, manual: false }, { metodo: filas[0].metodo, monto: 0, manual: false }]; }
+        pintar();
+      } }, 'Dividir'),
+      modo === 'anticipo' ? null : h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': 'Agregar otra forma de pago', onclick: () => {
+        if (modo === 'total') { modo = 'dividir'; filas = [{ metodo: filas[0].metodo, monto: T, manual: false }, { metodo: filas[0].metodo, monto: 0, manual: false }]; }
+        else filas.push({ metodo: filas[0].metodo, monto: 0, manual: false });
+        pintar();
+      } }, '+'));
+    const saldo = h('div', { class: 'ra-sub' }, h('span', {}, 'Saldo por cobrar'), h('strong', { class: 'saldo' }, ''));
+    const cambioFila = h('div', { class: 'ra-sub cambio', hidden: true }, h('span', {}, 'Cambio'), h('strong', { class: 'cambio-v' }, ''));
+    cuerpo.replaceChildren(por, aviso, ...cajas, botones, saldo, cambioFila);
+    cuerpo._refs = refs; cuerpo._saldo = saldo.querySelector('.saldo'); cuerpo._cambio = cambioFila;
+    btnOk.textContent = modo === 'anticipo' ? 'Registrar anticipo' : 'Registrar pago total';
+    sincronizar();
+  }
+
+  function sincronizar() {
+    const refs = cuerpo._refs || [];
+    filas.forEach((f, i) => { const r = refs[i]; if (r && document.activeElement !== r) r.value = f.monto ? dePesos(f.monto) : ''; });
+    if (modo === 'anticipo' && refs.prog && document.activeElement !== refs.prog) refs.prog.value = prog.monto ? dePesos(prog.monto) : '';
+    let ok;
+    if (modo === 'anticipo') {
+      const r = filas[0].monto;
+      cuerpo._saldo.textContent = money(Math.max(0, T - r));
+      cuerpo._cambio.hidden = true;
+      ok = r > 0 && r < T && prog.monto <= T - r;
+    } else {
+      const ev = evaluarPagos(T, filas.filter((f) => f.monto > 0), metodos);
+      cuerpo._saldo.textContent = money(ev.falta);
+      cuerpo._cambio.hidden = !ev.ok || !ev.cambio; cuerpo._cambio.querySelector('.cambio-v').textContent = money(ev.cambio);
+      ok = ev.ok;
+    }
+    btnOk.disabled = !ok;
+  }
+
+  const m = abrirModal({ titulo, cuerpo, acciones: [], ancho: '520px' });
+  const barra = h('div', { class: 'modal-acciones' }, h('button', { class: 'btn', type: 'button', onclick: () => m.cerrar() }, 'Cancelar'), btnOk);
+  m.el.querySelector('.modal').append(barra);
+  btnOk.onclick = async () => {
+    btnOk.disabled = true;
+    try {
+      const pagos = filas.filter((f) => f.monto > 0).map((f) => ({ metodo: f.metodo, monto: f.monto }));
+      const extra = modo === 'anticipo' ? { anticipo: true, programado: { fecha: prog.fecha || null, monto: prog.monto } } : {};
+      await alRegistrar(pagos, extra);
+      m.cerrar();
+    } catch (e) { toast(e.message || 'No se pudo cobrar', 'error'); sincronizar(); }
+  };
+  pintar();
+  return m;
+}

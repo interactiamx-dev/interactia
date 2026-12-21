@@ -229,3 +229,23 @@ input.grande { font-size:1.4rem; text-align:right; }
 .grad-signo { min-width:1.5rem; display:grid; place-items:center; border:1px solid var(--campo-borde); border-right:0; border-radius:10px 0 0 10px; background:var(--hover); font-size:1rem; font-weight:700; cursor:pointer; color:var(--texto); padding:0 .15rem; }
 .grad-signo.fijo { cursor:default; } .grad-signo + .grad-num { border-radius:0 10px 10px 0; }
 .grad-num.malo { border-color:var(--peligro); background:var(--peligro-fondo); } .grad-num:disabled { opacity:.45; }
+
+/* Recibo actual, Cobro y Pago a plazos */
+.grad-resumen { display:grid; gap:.15rem; margin:.1rem 0 .6rem; } .grad-linea { display:flex; gap:.6rem; align-items:baseline; font-size:.95rem; } .grad-linea strong { min-width:2rem; }
+.modal-acciones .btn.anticipo, .cobro-botones .btn.anticipo { border:2px solid var(--acento); color:var(--acento); font-weight:700; } .btn.anticipo.activo, .btn.activo { background:var(--acento); color:var(--sobre-principal, #fff); border-color:var(--acento); }
+.modal-recibo { max-height:92vh; display:flex; flex-direction:column; } .modal-recibo .modal-cuerpo { padding:0; flex:1; }
+.recibo-actual { display:grid; }
+.ra-suc { display:flex; flex-direction:column; align-items:flex-end; padding:.7rem 1rem; border-bottom:1px solid var(--borde); } .ra-suc-sel { font-weight:600; display:flex; align-items:center; gap:.3rem; } .ra-suc-sel select { border:0; background:transparent; font-weight:600; font-size:1rem; width:auto; color:var(--texto); }
+.ra-cliente { padding:.7rem 1rem; border-bottom:1px solid var(--borde); } .ra-cols { display:grid; grid-template-columns:1fr 1fr; gap:1rem; } .ra-et { color:var(--suave); font-size:.85rem; }
+.ra-lineas { padding:.4rem 1rem; } .ra-linea { display:flex; justify-content:space-between; gap:1rem; padding:.7rem 0; border-bottom:1px solid var(--borde); } .ra-nombre { color:var(--acento); font-size:1.05rem; }
+.ra-grad { margin:.5rem 1rem; padding:.2rem 0 .2rem .8rem; border-left:4px solid var(--acento); display:grid; gap:.15rem; } .ra-grad b { font-weight:700; }
+.ra-totales { padding:.7rem 1rem 1rem; border-top:1px dashed var(--borde); display:grid; gap:.5rem; }
+.ra-sub { display:flex; justify-content:space-between; align-items:center; gap:1rem; } .ra-sub.grande strong { font-size:1.7rem; } .ra-total { display:flex; justify-content:space-between; align-items:center; font-size:1.2rem; } .ra-total strong { font-size:2rem; }
+.modal-acciones .plazos-btn { margin-right:auto; min-width:48px; padding:.4rem .7rem; color:var(--acento); }
+.cobro2 { display:grid; gap:.8rem; } .cobro-caja { border:1px solid var(--campo-borde); border-radius:12px; padding:.2rem .8rem .8rem; margin:0; } .cobro-caja legend { padding:0 .4rem; font-weight:700; }
+.cobro-2col { display:grid; grid-template-columns:1fr 1fr; gap:.7rem; } .cobro-botones { display:flex; gap:.6rem; align-items:center; } .cobro-botones .btn-icono.acc { font-size:1.6rem; }
+.cobro2 .cambio strong { color:var(--ok); }
+.plazos-lista { display:grid; margin:.3rem 0; } .plazo-op { display:flex; align-items:center; gap:.8rem; padding:.7rem .2rem; border-bottom:1px solid var(--borde); cursor:pointer; } .plazo-op input { width:1.3rem; height:1.3rem; accent-color:var(--acento); } .plazo-meses { flex:1; font-size:1.1rem; } .plazo-monto { text-align:right; }
+
+.modal-acciones.compactas { flex-wrap:nowrap; gap:.4rem; } .modal-acciones.compactas .btn { padding:.55rem .55rem; font-size:.9rem; white-space:nowrap; min-width:0; }
+.formulario > .campo { margin-bottom:.45rem; }
