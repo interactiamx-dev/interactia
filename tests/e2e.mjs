@@ -317,6 +317,13 @@ try {
   await page.waitForFunction((n) => document.querySelectorAll('.tk-l').length === n, antes);
   paso('deslizar un renglón del ticket lo quita');
 
+  // Copia automática en Drive: sección visible y sin conectar (no se puede probar Google desde aquí)
+  await ir('venta');
+  await aj('respaldo');
+  await page.waitForSelector('text=Copia automática en Google Drive');
+  assert.match(await page.locator('body').innerText(), /Sin conectar/);
+  paso('Respaldo muestra la copia automática en Google Drive (sin conectar)');
+
   // Cliente nuevo: el asistente de bienvenida deja una app limpia con artículos de ejemplo de su tipo
   const ctx2 = await browser.newContext({ viewport: { width: 412, height: 860 } });
   const nuevo = await ctx2.newPage();

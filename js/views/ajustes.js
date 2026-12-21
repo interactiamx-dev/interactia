@@ -4,6 +4,7 @@ import { h, abrirModal, confirmar, formulario, toast, fmtFecha, norm, pedirValor
 import { cargarPersonal, guardarPersonal, crearEmpleado, etiquetaSucursal, nuevoCodigoRecuperacion, guardarPregunta, leerPregunta, hashPin, nuevaSal } from '../acceso.js';
 import { modoTema } from '../config.js';
 import { reducirLogo } from '../perfil.js';
+import { leerClienteId, estadoDrive, respaldarAhora, desconectar } from '../drive.js';
 import { icono, aCentavos, dePesos, uid as nuevoId } from '../util.js';
 
 export default {
@@ -187,6 +188,26 @@ export default {
     pintarPersonal();
 
 
+    // Copia automática en Google Drive
+    const idGoogle = await leerClienteId(cfg);
+    const drive = await estadoDrive();
+    const campoId = h('input', { type: 'text', value: idGoogle, placeholder: 'xxxx.apps.googleusercontent.com', autocomplete: 'off' });
+    const secDrive = seccion('☁️ Copia automática en Google Drive', 'La app guarda sola una copia de tus datos en TU Drive (carpeta “Interactia respaldos”), sin que tengas que hacer nada. Conserva las últimas 30. Necesita internet.',
+        h('p', {}, drive.conectado ? `✅ Conectado. Última copia en Drive: ${drive.ultima ? fmtFecha(drive.ultima) : 'todavía ninguna'}` : '⚪ Sin conectar'),
+        h('label', { class: 'campo' }, h('span', {}, 'ID de cliente de Google (se pide una sola vez)'), campoId),
+        h('div', { class: 'botones-grid' },
+          h('button', { class: 'btn primario', type: 'button', onclick: async () => {
+            await db.guardarAjuste('drive_client_id', campoId.value.trim());
+            try { await respaldarAhora(cfg); toast('Conectado: la primera copia ya está en tu Drive', 'ok'); ctx.recargar(); } catch (e) { toast(e.message || 'No se pudo conectar', 'error'); }
+          } }, drive.conectado ? 'Respaldar ahora' : 'Conectar con Google Drive'),
+          drive.conectado ? h('button', { class: 'btn', type: 'button', onclick: async () => { await desconectar(); toast('Desconectado de Drive', 'ok'); ctx.recargar(); } }, 'Desconectar') : null),
+        h('details', {}, h('summary', {}, '¿De dónde saco el ID de cliente?'),
+          h('ol', {},
+            h('li', {}, 'Entra a console.cloud.google.com con tu cuenta de Google y crea un proyecto (ej. “Interactia”).'),
+            h('li', {}, 'Menú → APIs y servicios → Biblioteca → busca “Google Drive API” → Habilitar.'),
+            h('li', {}, 'APIs y servicios → Pantalla de consentimiento → tipo Externo, nombre “Interactia”, tu correo. Al final toca “Publicar la app”.'),
+            h('li', {}, `Credenciales → Crear credenciales → ID de cliente de OAuth → Aplicación web. En “Orígenes autorizados de JavaScript” escribe ${location.origin}`),
+            h('li', {}, 'Copia el ID que termina en .apps.googleusercontent.com, pégalo arriba y toca Conectar.'))));
     const secRespaldo = seccion('💾 Respaldo de tu información', 'Tus datos viven en este equipo. El respaldo es un archivo que guardas aparte (por ejemplo en tu Google Drive, carpeta 03_Respaldos_de_datos). Hazlo al cerrar el día.',
         h('p', {}, ultimo ? `Último respaldo: ${fmtFecha(ultimo)} (hace ${dias} día${dias === 1 ? '' : 's'})` : 'Todavía no has hecho ningún respaldo.'),
         h('div', { class: 'botones-grid' },
@@ -377,7 +398,7 @@ export default {
       pagos: { titulo: 'Formas de pago', icono: '💳', hacer: paginaFormasPago },
       empleados: { titulo: 'Empleados', icono: '🔐', hacer: async () => [secPersonal] },
       general: { titulo: 'General', icono: '🏪', hacer: async () => [secNegocio, secLogo, secSucursales, secApariencia, ...(await paginaDescuentos())] },
-      respaldo: { titulo: 'Respaldo', icono: '💾', hacer: async () => [secRespaldo, secCSV] },
+      respaldo: { titulo: 'Respaldo', icono: '💾', hacer: async () => [secRespaldo, secDrive, secCSV] },
       datos: { titulo: 'Opciones de la demo', icono: '🧪', hacer: async () => [secCatalogoInicial, ...(enProduccion ? [] : [secEjemplos]), secTiempoReal, secApp] },
     };
     const sub = ctx.sub;

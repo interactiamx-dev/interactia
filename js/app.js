@@ -4,6 +4,7 @@ import { cargarPersonal, guardarPersonal, pedirAcceso, puedeVer, codigoValido, h
 import { diasDesdeRespaldo } from './respaldo.js';
 import * as db from './db.js';
 import { asegurarPerfil } from './perfil.js';
+import { copiaAutomatica, respaldarAhora } from './drive.js';
 import venta from './views/venta.js';
 import catalogo from './views/catalogo.js';
 import inventario from './views/inventario.js';
@@ -41,11 +42,12 @@ async function iniciar() {
   const pintarFranja = () => { franja.replaceChildren((usuario ? [etiquetaSucursal(cfg, usuario) || cfg.app.negocio.nombre, usuario.nombre] : [cfg.app.negocio.nombre]).join(' · '), ' ', estadoRed); };
   pintarFranja();
   const aviso = h('div', { class: 'aviso-top', hidden: true });
+  const avisoDrive = h('div', { class: 'aviso-top', hidden: true });
   const esOscuro = () => document.documentElement.dataset.tema === 'oscuro';
   const btnUsuario = h('button', { class: 'btn-cab usuario', type: 'button', hidden: true, 'aria-label': 'Cambiar perfil', onclick: () => bloquear() }, icono('usuario', 24));
   app.replaceChildren(h('div', { class: 'marco' },
     h('header', { class: 'cab' }, btnMenu, h('strong', { class: 'marca' }, cfg.app.negocio.logo ? h('img', { src: cfg.app.negocio.logo, alt: cfg.app.negocio.nombre }) : cfg.app.negocio.nombre), h('div', { class: 'cab-der' }, btnUsuario), nav),
-    franja, aviso, contenido));
+    franja, aviso, avisoDrive, contenido));
 
   const ctx = { cfg, get usuario() { return usuario; }, recargar: () => mostrar(actual), esOscuro, alternarTema: () => tema.cambiar(esOscuro() ? 'claro' : 'oscuro') };
   let actual = null;
@@ -57,6 +59,19 @@ async function iniciar() {
     estadoRed.className = 'red ' + (on ? 'on' : 'off');
   }
   addEventListener('online', pintarRed); addEventListener('offline', pintarRed); pintarRed();
+
+  // Copia automática en Google Drive (si el dueño la conectó): al abrir, al volver el internet y cada 30 minutos.
+  const copiaDrive = () => copiaAutomatica(cfg, { alNecesitarToque: () => {
+    avisoDrive.hidden = false;
+    avisoDrive.replaceChildren('☁️ Toca para guardar la copia de hoy en tu Drive. ',
+      h('button', { class: 'btn chico primario', type: 'button', onclick: async () => {
+        try { await respaldarAhora(cfg); avisoDrive.hidden = true; toast('Copia guardada en tu Drive', 'ok'); } catch (e) { toast(e.message || 'No se pudo guardar la copia', 'error'); }
+      } }, 'Guardar copia'));
+  } }).catch(() => {});
+  addEventListener('online', copiaDrive);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) copiaDrive(); });
+  setInterval(copiaDrive, 30 * 60000);
+  setTimeout(copiaDrive, 3000);
 
   async function revisarRespaldo() {
     const cada = cfg.app.respaldo?.recordar_cada_dias ?? 7;

@@ -6,7 +6,7 @@
   "description": "Interactia: punto de venta (POS) que funciona sin internet",
   "scripts": {
     "servir": "node tools/servir.mjs",
-    "test": "node --test tests/calc.test.mjs",
+    "test": "node --test tests/calc.test.mjs tests/drive.test.mjs",
     "test:e2e": "node tests/e2e.mjs"
   }
 }
