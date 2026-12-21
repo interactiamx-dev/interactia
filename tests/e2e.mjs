@@ -334,6 +334,17 @@ try {
   await nuevo.click('.cat-fila:has-text("Tacos")');
   await nuevo.waitForSelector('.prod:has-text("Taco de pastor")');
   assert.equal(await nuevo.locator('.prod').count(), 5);
+  // Icono de óptica en un artículo: se elige en el editor y se ve en el Mostrador
+  await nuevo.evaluate(() => { location.hash = '#catalogo'; });
+  await nuevo.click('button[aria-label="Ver artículos de Tacos"]');
+  await nuevo.click('button[aria-label="Editar Taco de pastor"]');
+  await nuevo.click('.icono-op[title="Etiqueta"]');
+  await nuevo.click('.modal-acciones .primario');
+  await nuevo.waitForSelector('.toast.ok');
+  await nuevo.evaluate(() => { location.hash = '#venta'; });
+  await nuevo.click('.cat-fila:has-text("Tacos")');
+  await nuevo.waitForSelector('.prod:has-text("Taco de pastor") .art-ico svg');
+  paso('un artículo puede tener icono y se ve en el Mostrador');
   await ctx2.close();
   paso('cliente nuevo: bienvenida, nombre, tipo Taquería y catálogo de ejemplo sin rastro de MX Óptica');
 
