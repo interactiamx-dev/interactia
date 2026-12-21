@@ -157,7 +157,7 @@ try {
   paso('PIN incorrecto es rechazado');
   await page.waitForTimeout(500);
   for (const d of '5678') await page.click(`.pin-teclado button:text-is("${d}")`);
-  await page.waitForSelector('.btn-cab.usuario:not([hidden])');
+  await page.waitForSelector('.menu-accion', { state: 'attached' });
   assert.equal(await page.locator('.menu a[href="#ajustes"]').count(), 0);
   assert.equal(await page.locator('.menu a[href="#catalogo"]').count(), 0);
   assert.equal(await page.locator('.menu a[href="#venta"]').count(), 1);
@@ -166,7 +166,7 @@ try {
   await page.click('.btn.enorme:has-text("Cobrar")');
   await page.click('.modal-acciones .btn.primario:has-text("Confirmar pago")');
   await page.waitForSelector('text=Venta registrada'); await page.click('text=Nueva venta');
-  await page.click('.btn-cab.usuario');
+  await page.evaluate(() => document.querySelector('.menu-accion').click());
   await page.waitForSelector('.pin');
   for (const d of '1234') await page.click(`.pin-teclado button:text-is("${d}")`);
   await page.waitForSelector('.menu a[href="#ajustes"]', { state: 'attached' });
@@ -182,17 +182,17 @@ try {
   paso('modo oscuro aplica el fondo #111C20');
   await page.click('[aria-label="Cambiar entre modo claro y oscuro"]');
   assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(243, 251, 252)');
-  await page.click('.btn-cab.usuario');
+  await page.evaluate(() => document.querySelector('.menu-accion').click());
   await page.waitForSelector('.pin');
   await page.screenshot({ path: '/tmp/claude-0/s/206654790104/scratchpad/pin.png' });
   await page.click('text=¿Olvidé mi PIN?');
   await page.locator('.modal input[type=text]').fill(codigo);
   await page.locator('.modal input[type=password]').fill('9999');
   await page.click('.modal-acciones .primario');
-  await page.waitForSelector('.btn-cab.usuario:not([hidden])');
+  await page.waitForSelector('.menu-accion', { state: 'attached' });
   paso('recuperación con el código: PIN del dueño cambiado y entra');
   // Recuperación con la pregunta secreta (sin el código)
-  await page.click('.btn-cab.usuario');
+  await page.evaluate(() => document.querySelector('.menu-accion').click());
   await page.waitForSelector('.pin');
   await page.click('text=¿Olvidé mi PIN?');
   await page.click('text=No tengo el código');
@@ -200,15 +200,15 @@ try {
   await page.locator('.modal input[type=text]').fill('beníto  JUAREZ');
   await page.locator('.modal input[type=password]').fill('3456');
   await page.click('.modal-acciones .primario');
-  await page.waitForSelector('.btn-cab.usuario:not([hidden])');
+  await page.waitForSelector('.menu-accion', { state: 'attached' });
   paso('recuperación con la pregunta secreta (sin acentos ni mayúsculas) cambia el PIN');
-  await page.click('.btn-cab.usuario');
+  await page.evaluate(() => document.querySelector('.menu-accion').click());
   await page.waitForSelector('.pin');
   await page.click('text=¿Olvidé mi PIN?');
   await page.locator('.modal input[type=text]').fill(codigo);
   await page.locator('.modal input[type=password]').fill('9999');
   await page.click('.modal-acciones .primario');
-  await page.waitForSelector('.btn-cab.usuario:not([hidden])');
+  await page.waitForSelector('.menu-accion', { state: 'attached' });
 
   // Sin internet
   await page.waitForTimeout(1500);
@@ -280,7 +280,7 @@ try {
   await page.waitForSelector('.toast.ok:has-text("limpia")');
   await page.waitForLoadState('load'); await page.waitForTimeout(1500);
   if (await page.locator('.pin').count()) { await page.keyboard.type('9999'); }
-  await page.waitForSelector('.btn-cab.usuario:not([hidden])');
+  await page.waitForSelector('.menu-accion', { state: 'attached' });
   const despues0 = await estado();
   assert.equal(despues0.ventas, 0); assert.equal(despues0.clientes, 0);
   assert.equal(despues0.productos, antes0.productos); assert.equal(despues0.pers, antes0.pers);
@@ -303,10 +303,10 @@ try {
   await page.locator('.modal select').last().selectOption({ label: 'Plaza Bravo' });
   await page.click('.modal-acciones .primario');
   await page.waitForSelector('.fila-lista:has-text("Ana"):has-text("Plaza Bravo")');
-  await page.click('.btn-cab.usuario');
+  await page.evaluate(() => document.querySelector('.menu-accion').click());
   await page.waitForSelector('.pin');
   await page.keyboard.type('5678');
-  await page.waitForSelector('.btn-cab.usuario:not([hidden])');
+  await page.waitForSelector('.menu-accion', { state: 'attached' });
   assert.match(await page.locator('.franja').innerText(), /Plaza Bravo · Ana/);
   paso('la sucursal y el nombre salen bajo el logotipo (Plaza Bravo · Ana)');
 
@@ -322,6 +322,41 @@ try {
   await page.mouse.move(bx.x + bx.width / 2 - 200, bx.y + bx.height / 2, { steps: 4 }); await page.mouse.up();
   await page.waitForFunction((n) => document.querySelectorAll('.tk-l').length === n, antes);
   paso('deslizar un renglón del ticket lo quita');
+
+  // Cliente de óptica: botón de arriba a la derecha, graduación, parentesco y "Añadir al recibo"
+  await page.goto(base + '#venta'); await page.waitForSelector('.btn-cab.usuario');
+  await page.click('.btn-cab.usuario');
+  const mc = page.locator('.modal:has(h2:text-is("Agregar cliente"))');
+  await mc.waitFor();
+  await mc.locator('label:has(span:text-is("Nombre")) input').fill('Luis Lopez');
+  await mc.locator('label:has(span:text-is("Edad")) input').fill('35');
+  await mc.locator('label:has(span:text-is("Teléfono")) input').fill('5555555555');
+  await mc.locator('label:has-text("Diabetes") input').check();
+  await mc.locator('.btn-enlace:text-is("Agregar graduación")').click();
+  const mg = page.locator('.modal:has(h2:text-is("Graduación"))');
+  await mg.waitFor();
+  const cajas = mg.locator('.grad-num');
+  await cajas.nth(0).fill('1.5'); await cajas.nth(1).fill('0.75'); await cajas.nth(2).fill('90');
+  await mg.locator('.grad-signo').first().click(); // OD esfera pasa a −
+  await cajas.nth(4).fill('2'); // OI esfera +2
+  await mg.locator('button:text-is("Guardar graduación")').click();
+  await mc.locator('.btn-enlace:text-is("Editar graduación")').waitFor();
+  await mc.locator('label:has-text("Parentesco") input').check();
+  await mc.locator('label:has(span:text-is("Acompañante")) input').fill('Rosa');
+  await mc.locator('select').selectOption('Hijo(a)');
+  await mc.locator('button:text-is("Añadir al recibo")').click();
+  await page.waitForSelector('.btn:has-text("👤 Luis Lopez")');
+  const cli = await page.evaluate(async () => (await (await import('/js/db.js')).todos('clientes')).find((c) => c.nombre === 'Luis Lopez'));
+  assert.equal(cli.edad, 35); assert.equal(cli.diabetes, true); assert.equal(cli.graduacion.od.esf, -1.5);
+  assert.equal(cli.graduacion.od.cil, -0.75); assert.equal(cli.graduacion.od.eje, 90); assert.equal(cli.graduacion.oi.esf, 2);
+  assert.equal(cli.parentesco.relacion, 'Hijo(a)');
+  paso('Agregar cliente (óptica): datos, graduación OD/OI, parentesco y se añade al recibo');
+  await page.click('.btn:has-text("👤 Luis Lopez")');
+  await page.waitForSelector('.modal:has(h2:text-is("Agregar cliente"))');
+  assert.equal(await page.locator('.modal label:has(span:text-is("Nombre")) input').inputValue(), 'Luis Lopez');
+  await page.click('.modal button:text-is("Quitar del recibo")');
+  await page.waitForSelector('.btn:has-text("👤 Cliente")');
+  paso('el cliente se puede quitar del recibo');
 
   // Cliente nuevo: el asistente de bienvenida deja una app limpia con artículos de ejemplo de su tipo
   const ctx2 = await browser.newContext({ viewport: { width: 412, height: 860 } });
