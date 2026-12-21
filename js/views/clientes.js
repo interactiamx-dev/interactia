@@ -32,50 +32,60 @@ export function abrirGraduacion(cfg, nombre, grad, alGuardar, { sinAdicion = fal
   const cajas = {};
   const NOMBRES = { esf: 'Esfera', cil: 'Cilindro', eje: 'Eje', add: 'Adición' };
   const MAXIMO = { esf: 20, cil: 8, eje: 180, add: 4 };
-  // Se teclean solo números: 25 → 0.25, 100 → 1.00, 275 → 2.75. Si escribes el punto, se respeta.
-  const formatear = (inp, id) => {
-    let t = inp.value.replace(',', '.').replace(/[^0-9.]/g, '');
-    if (id === 'eje') { inp.value = t.replace(/\D/g, '').slice(0, 3); return; }
-    if (t.includes('.')) { const [e, d = ''] = t.split('.'); inp.value = (e.replace(/^0+(?=\d)/, '') || '0') + '.' + d.replace(/\./g, '').slice(0, 2); return; }
-    t = t.replace(/^0+/, '');
-    if (t === '') { inp.value = ''; return; }
-    t = t.padStart(3, '0').slice(-5);
-    inp.value = String(Number(t.slice(0, -2))) + '.' + t.slice(-2);
+  // Mientras escribes solo se aceptan números (y un punto). Al pasar a otro campo se acomoda solo:
+  // 1 → 1.00 · 2.5 → 2.50 · 25 → 0.25 · 075 → 0.75 · 225 → 2.25 · 1050 → 10.50
+  const acomodar = (id, texto) => {
+    const t = texto.replace(',', '.').replace(/[^0-9.]/g, '');
+    if (t === '' || t === '.') return '';
+    if (id === 'eje') return String(Math.min(180, Number(t.replace(/\D/g, '') || 0)));
+    if (t.includes('.')) return Number(t.replace(/\.(?=.*\.)/g, '') || 0).toFixed(2);
+    const n = Number(t);
+    return (t.length <= 2 && n <= MAXIMO[id] ? n : n / 100).toFixed(2);
   };
-  const cerrarFormato = (inp, id) => {
-    if (inp.value === '') return;
-    if (id !== 'eje' && !inp.value.includes('.')) formatear(inp, id);
-    if (id !== 'eje') inp.value = Number(inp.value).toFixed(2);
-    const n = Number(inp.value);
-    const malo = id === 'eje' ? n % 5 !== 0 : Math.round(n * 4) !== n * 4;
+  const validoUno = (id, valor) => (id === 'eje' ? Number.isInteger(Number(valor)) : Math.round(Number(valor) * 4) === Number(valor) * 4);
+  const alSalir = (inp, id, ojo) => {
+    inp.value = acomodar(id, inp.value);
+    const malo = inp.value !== '' && (Number(inp.value) > MAXIMO[id] || !validoUno(id, inp.value));
     inp.classList.toggle('malo', malo);
-    if (malo) toast(id === 'eje' ? 'El eje va de 5 en 5 (0, 5, 10 … 180)' : 'Solo se permite .00, .25, .50 o .75', 'error');
+    if (malo) toast(Number(inp.value) > MAXIMO[id] ? `${NOMBRES[id]}: no puede pasar de ${MAXIMO[id]}` : 'Solo se permite .00, .25, .50 o .75', 'error');
+    if (id === 'add') { // la adición es una sola: el otro ojo copia el mismo valor
+      const otro = cajas[(ojo === 'od' ? 'oi' : 'od') + 'add'].inp;
+      otro.value = inp.value; otro.classList.toggle('malo', malo);
+    }
   };
-  const campo = (ojo, id, etiqueta, signo) => {
+  const campo = (ojo, id, signo) => {
     const v = g[ojo]?.[id];
     const apagado = id === 'add' && sinAdicion;
     const ini = v == null || apagado ? '' : id === 'eje' ? String(v) : Math.abs(v).toFixed(2);
-    const inp = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: '—', value: ini, class: 'grad-num', disabled: apagado,
-      oninput: () => { formatear(inp, id); inp.classList.remove('malo'); }, onblur: () => cerrarFormato(inp, id) });
+    const inp = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '—', value: ini, class: 'grad-num', disabled: apagado,
+      'aria-label': `${NOMBRES[id]} ${ojo.toUpperCase()}`,
+      oninput: () => { inp.value = inp.value.replace(',', '.').replace(id === 'eje' ? /\D/g : /[^0-9.]/g, ''); inp.classList.remove('malo'); },
+      onblur: () => alSalir(inp, id, ojo) });
     let negativo = v != null && v < 0;
-    const sig = signo ? h('button', { type: 'button', class: 'grad-signo', 'aria-label': 'Cambiar entre + y −', onclick: () => { negativo = !negativo; sig.textContent = negativo ? '−' : '+'; } }, negativo ? '−' : '+') : null;
-    cajas[ojo + id] = { inp, signo: () => (signo ? (negativo ? -1 : 1) : id === 'cil' ? -1 : 1) };
-    return h('div', { class: 'campo' }, h('span', {}, etiqueta), h('div', { class: 'grad-fila' }, sig, inp));
+    // Esfera: botón + / −. Cilindro siempre −. Adición siempre +.
+    const sig = id === 'esf' ? h('button', { type: 'button', class: 'grad-signo', 'aria-label': 'Cambiar entre + y −', onclick: () => { negativo = !negativo; sig.textContent = negativo ? '−' : '+'; } }, negativo ? '−' : '+')
+      : id === 'cil' ? h('span', { class: 'grad-signo fijo' }, '−')
+      : id === 'add' ? h('span', { class: 'grad-signo fijo' }, '+') : null;
+    cajas[ojo + id] = { inp, signo: () => (id === 'esf' ? (negativo ? -1 : 1) : id === 'cil' ? -1 : 1) };
+    return h('div', { class: 'grad-celda' }, sig, inp);
   };
-  const col = (ojo, titulo) => h('div', { class: 'grad-col' }, h('h3', {}, titulo),
-    campo(ojo, 'esf', 'Esfera', true), campo(ojo, 'cil', 'Cilindro', false), campo(ojo, 'eje', 'Eje', false), campo(ojo, 'add', 'Adición', false));
+  const fila = (ojo, titulo) => [h('strong', { class: 'grad-ojo' }, titulo), campo(ojo, 'esf'), campo(ojo, 'cil'), campo(ojo, 'eje'), campo(ojo, 'add')];
+  const cuadro = h('div', { class: 'grad-tabla' },
+    h('span', {}), ...['Esfera', 'Cilindro', 'Eje', 'Adición'].map((t) => h('span', { class: 'grad-tit' }, t)),
+    ...fila('od', 'OD'), ...fila('oi', 'OI'));
   const leer = () => {
     const sal = { origen: origen.value, od: {}, oi: {}, fecha: new Date().toISOString() };
     for (const ojo of ['od', 'oi']) {
       for (const id of ['esf', 'cil', 'eje', 'add']) {
         const caja = cajas[ojo + id];
+        caja.inp.value = acomodar(id, caja.inp.value);
         const t = caja.inp.value.trim();
         if (t === '' || (id === 'add' && sinAdicion)) { sal[ojo][id] = null; continue; }
         const n = Number(t);
         const nom = `${NOMBRES[id]} ${ojo.toUpperCase()}`;
-        if (!Number.isFinite(n) || n > MAXIMO[id]) { caja.inp.focus(); return { error: `${nom}: no puede pasar de ${MAXIMO[id]}${id === 'eje' ? '' : '.00'}` }; }
-        if (id === 'eje' ? n % 5 !== 0 : Math.round(n * 4) !== n * 4) { caja.inp.focus(); return { error: id === 'eje' ? `${nom}: el eje va de 5 en 5` : `${nom}: solo se permite .00, .25, .50 o .75` }; }
-        sal[ojo][id] = id === 'eje' ? n : n === 0 ? 0 : n * caja.signo();
+        if (n > MAXIMO[id]) { caja.inp.focus(); return { error: `${nom}: no puede pasar de ${MAXIMO[id]}` }; }
+        if (!validoUno(id, n)) { caja.inp.focus(); return { error: `${nom}: solo se permite .00, .25, .50 o .75` }; }
+        sal[ojo][id] = id === 'eje' ? n : n === 0 ? 0 : id === 'add' ? n : n * caja.signo();
       }
       if (sal[ojo].cil != null && sal[ojo].cil !== 0 && sal[ojo].eje == null) return { error: `Falta el eje del ${ojo.toUpperCase()}` };
     }
@@ -87,7 +97,7 @@ export function abrirGraduacion(cfg, nombre, grad, alGuardar, { sinAdicion = fal
       h('div', { class: 'grad-cab' }, h('strong', {}, nombre || 'Cliente'), h('div', { class: 'sub' }, 'Pendiente de asignar a un lente')),
       h('label', { class: 'campo' }, h('span', {}, 'Origen de la receta'), origen), ayuda,
       sinAdicion ? h('p', { class: 'sub' }, 'Mica monofocal: no lleva adición.') : null,
-      h('div', { class: 'grad-cols' }, col('od', 'OD'), col('oi', 'OI'))),
+      cuadro),
     acciones: [
       { texto: 'Cancelar' },
       { texto: 'Guardar graduación', clase: 'primario', onClick: () => {

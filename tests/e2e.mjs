@@ -336,14 +336,16 @@ try {
   const mg = page.locator('.modal:has(h2:text-is("Graduación"))');
   await mg.waitFor();
   const cajas = mg.locator('.grad-num');
-  await cajas.nth(0).fill('150'); await cajas.nth(1).fill('75'); await cajas.nth(2).fill('90');
-  assert.equal(await cajas.nth(0).inputValue(), '1.50'); assert.equal(await cajas.nth(1).inputValue(), '0.75');
+  await cajas.nth(0).fill('150'); await cajas.nth(1).fill('75'); await cajas.nth(2).fill('92'); await cajas.nth(2).blur();
+  assert.equal(await cajas.nth(0).inputValue(), '1.50'); assert.equal(await cajas.nth(1).inputValue(), '0.75'); assert.equal(await cajas.nth(2).inputValue(), '92');
+  await cajas.nth(5).fill('2'); await cajas.nth(5).blur(); assert.equal(await cajas.nth(5).inputValue(), '2.00'); // un solo dígito se acomoda a 2.00
+  await cajas.nth(5).fill('');
   await mg.locator('.grad-signo').first().click(); // OD esfera pasa a −
   await cajas.nth(4).fill('200'); // OI esfera +2.00
-  await cajas.nth(7).fill('122'); await cajas.nth(7).blur(); // adición 1.22 no es válida (solo .00 .25 .50 .75)
+  await cajas.nth(7).fill('122'); await cajas.nth(7).blur(); assert.equal(await cajas.nth(3).inputValue(), '1.22'); // la adición se copia al otro ojo // adición 1.22 no es válida (solo .00 .25 .50 .75)
   await mg.locator('button:text-is("Guardar graduación")').click();
   assert.ok(await page.locator('.toast.error:has-text("solo se permite")').count());
-  await cajas.nth(7).fill('225');
+  await cajas.nth(7).fill('225'); await cajas.nth(7).blur(); assert.equal(await cajas.nth(3).inputValue(), '2.25');
   await mg.locator('button:text-is("Guardar graduación")').click();
   await mc.locator('.btn-enlace:text-is("Editar graduación")').waitFor();
   await mc.locator('label:has-text("Parentesco") input').check();
@@ -353,7 +355,7 @@ try {
   await page.waitForSelector('.btn:has-text("👤 Luis Lopez")');
   const cli = await page.evaluate(async () => (await (await import('/js/db.js')).todos('clientes')).find((c) => c.nombre === 'Luis Lopez'));
   assert.equal(cli.edad, 35); assert.equal(cli.diabetes, true); assert.equal(cli.graduacion.od.esf, -1.5);
-  assert.equal(cli.graduacion.od.cil, -0.75); assert.equal(cli.graduacion.od.eje, 90); assert.equal(cli.graduacion.oi.esf, 2);
+  assert.equal(cli.graduacion.od.cil, -0.75); assert.equal(cli.graduacion.od.eje, 92); assert.equal(cli.graduacion.od.add, 2.25); assert.equal(cli.graduacion.oi.add, 2.25); assert.equal(cli.graduacion.oi.esf, 2);
   assert.equal(cli.parentesco.relacion, 'Hijo(a)');
   paso('Agregar cliente (óptica): datos, graduación OD/OI, parentesco y se añade al recibo');
   await page.click('.btn:has-text("👤 Luis Lopez")');
