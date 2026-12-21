@@ -1,5 +1,6 @@
 import * as db from '../db.js';
 import { editorVariantes } from '../variantes.js';
+import { editorImagen, visualArticulo } from '../imagen.js';
 import { h, money, num, abrirModal, confirmar, pedirValor, formulario, toast, uid, norm, icono, ordenarCategorias, enBoton } from '../util.js';
 
 const COLORES = ['#007D90', '#164C59', '#2f9e8f', '#5b7fa6', '#8a6d3b', '#e8590c', '#d6336c', '#7048e8'];
@@ -108,6 +109,7 @@ export default {
       const yaVendido = vendidos.has(p.id);
       return h('div', { class: 'fila-cat fila-art' + (p.activo === false ? ' inactivo' : ''), 'data-id': p.id },
         h('span', { class: 'asa', title: 'Arrastra para cambiar el orden' }, icono('asa')),
+        visualArticulo(p, 40),
         h('button', { class: 'fila-btn crece', type: 'button', onclick: () => editar(p) },
           h('strong', {}, p.nombre), h('div', { class: 'sub' }, [textoPrecio(p), extra].filter(Boolean).join(' · '))),
         accion(p.activo === false ? 'ocultar' : 'ver', p.activo === false ? 'Mostrar en Ventas' : 'Ocultar de Ventas', async () => { await db.guardar('productos', { ...p, activo: p.activo === false, archivado: false }); await cargar(); }),
@@ -218,11 +220,12 @@ export default {
       ];
       const f = formulario(campos, prod ? { ...prod, tab: ejesCat.length ? (ejesCat.some((x) => x.nombre === prod.tab) ? prod.tab : ejesCat[0].nombre) : '', ...Object.fromEntries(ejesCon.map((x, i) => ['eje_' + i, prod.ejes?.[x.nombre] || ''])), vendidoPor: prod.vendidoPor || 'pieza' } : { vendidoPor: 'pieza', activo: true, impuesto: true, categoriaId: catPorDefecto, tab: tabPorDefecto || ejesCat[0]?.nombre || '' });
       const ev = editorVariantes(prod?.variantes);
+      const ei = editorImagen(prod || {});
       const fe = extras.length ? formulario(extras, prod?.extra || {}) : null;
       if (!nuevo) f.campo('existencia').disabled = true; // la existencia solo se cambia con ajustes (queda historial)
       abrirModal({
         titulo: nuevo ? 'Nuevo artículo' : 'Editar artículo',
-        cuerpo: h('div', {}, f.el, h('h3', {}, 'Colores y tonos'), ev.el, fe?.el ? h('div', {}, h('h3', {}, 'Datos adicionales'), fe.el) : null),
+        cuerpo: h('div', {}, f.el, h('h3', {}, 'Imagen o icono'), ei.el, h('h3', {}, 'Colores y tonos'), ev.el, fe?.el ? h('div', {}, h('h3', {}, 'Datos adicionales'), fe.el) : null),
         acciones: [
           nuevo ? { texto: 'Cancelar' } : { texto: 'Eliminar', clase: 'peligro', onClick: async () => {
             if (!(await confirmar(`¿Eliminar “${prod.nombre}”? Los recibos anteriores se conservan. Si solo quieres dejar de venderlo, mejor desmarca “Visible en la pantalla de venta”.`, { si: 'Eliminar', peligro: true }))) return false;
@@ -238,7 +241,7 @@ export default {
             const ejesV = { ...(base.ejes || {}) };
             ejesCon.forEach((x, i) => { if (v['eje_' + i]) ejesV[x.nombre] = v['eje_' + i]; else delete ejesV[x.nombre]; });
             for (let i = 0; i < ejesCon.length; i++) delete v['eje_' + i];
-            const p = { ...base, ...v, ejes: ejesV, categoriaId: v.categoriaId || null, existencia: nuevo ? v.existencia ?? 0 : base.existencia, minimo: v.minimo ?? 0, extra: fe ? fe.leer() : base.extra || {}, variantes: ev.leer() };
+            const p = { ...base, ...v, ejes: ejesV, categoriaId: v.categoriaId || null, existencia: nuevo ? v.existencia ?? 0 : base.existencia, minimo: v.minimo ?? 0, extra: fe ? fe.leer() : base.extra || {}, variantes: ev.leer(), ...ei.leer() };
             await db.guardar('productos', p);
             toast('Artículo guardado', 'ok'); await cargar();
           } },

@@ -30,97 +30,113 @@
       "nombre": "Armazón económico",
       "categoria": "Armazones",
       "precio": 500,
-      "impuesto": true
+      "impuesto": true,
+      "icono": "armazon"
     },
     {
       "nombre": "Armazón estándar",
       "categoria": "Armazones",
       "precio": 900,
-      "impuesto": true
+      "impuesto": true,
+      "icono": "armazon"
     },
     {
       "nombre": "Armazón de diseñador",
       "categoria": "Armazones",
       "precio": 1800,
-      "impuesto": true
+      "impuesto": true,
+      "icono": "sol"
     },
     {
       "nombre": "Monofocal",
       "categoria": "Micas",
       "precio": 550,
-      "impuesto": true
+      "impuesto": true,
+      "icono": "mica"
     },
     {
       "nombre": "Bifocal",
       "categoria": "Micas",
       "precio": 900,
-      "impuesto": true
+      "impuesto": true,
+      "icono": "mica"
     },
     {
       "nombre": "Progresivo",
       "categoria": "Micas",
       "precio": 1470,
-      "impuesto": true
+      "impuesto": true,
+      "icono": "mica"
     },
     {
       "nombre": "Antirreflejante",
       "categoria": "Micas",
       "precio": 290,
-      "impuesto": true
+      "impuesto": true,
+      "icono": "mica"
     },
     {
       "nombre": "Filtro azul",
       "categoria": "Micas",
       "precio": 575,
-      "impuesto": true
+      "impuesto": true,
+      "icono": "mica"
     },
     {
       "nombre": "Fotocromático",
       "categoria": "Micas",
       "precio": 675,
-      "impuesto": true
+      "impuesto": true,
+      "icono": "mica"
     },
     {
       "nombre": "Lentes de contacto mensuales",
       "categoria": "Lentes de contacto",
       "precio": 380,
-      "impuesto": true
+      "impuesto": true,
+      "icono": "contacto"
     },
     {
       "nombre": "Líquido limpiador",
       "categoria": "Lentes de contacto",
       "precio": 120,
-      "impuesto": true
+      "impuesto": true,
+      "icono": "liquido"
     },
     {
       "nombre": "Estuche",
       "categoria": "Accesorios",
       "precio": 60,
-      "impuesto": true
+      "impuesto": true,
+      "icono": "estuche"
     },
     {
       "nombre": "Paño de limpieza",
       "categoria": "Accesorios",
       "precio": 30,
-      "impuesto": true
+      "impuesto": true,
+      "icono": "pano"
     },
     {
       "nombre": "Cordón",
       "categoria": "Accesorios",
       "precio": 50,
-      "impuesto": true
+      "impuesto": true,
+      "icono": "cordon"
     },
     {
       "nombre": "Examen de la vista",
       "categoria": "Servicios",
       "precio": 200,
-      "impuesto": true
+      "impuesto": true,
+      "icono": "examen"
     },
     {
       "nombre": "Ajuste y reparación",
       "categoria": "Servicios",
       "precio": 80,
-      "impuesto": true
+      "impuesto": true,
+      "icono": "ajuste"
     }
   ]
 }

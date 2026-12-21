@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { descargar, sello, aCSV, uid } from './util.js';
 
-export const VERSION_APP = '0.9.18';
+export const VERSION_APP = '0.9.19';
 
 export async function armarRespaldo() {
   const datos = {};
@@ -85,7 +85,7 @@ async function cargarArchivo(ruta, { omitirExistentes }) {
     await db.guardar('productos', {
       id: uid(), nombre: p.nombre, categoriaId: ids[p.categoria] || null, precio: Math.round((p.precio || 0) * 100), costo: Math.round((p.costo || 0) * 100),
       vendidoPor: p.vendidoPor || 'pieza', precioAbierto: !!p.precioAbierto, impuesto: p.impuesto !== false, sku: p.sku || '', codigo: p.codigo || '',
-      seguirInventario: !!p.seguir, existencia: p.existencia || 0, minimo: p.minimo || 0, activo: p.activo !== false, extra: p.extra || {}, variantes: p.variantes || null, grupo: p.grupo || '', orden: p.orden ?? null, creado: ahora,
+      seguirInventario: !!p.seguir, existencia: p.existencia || 0, minimo: p.minimo || 0, activo: p.activo !== false, extra: p.extra || {}, variantes: p.variantes || null, grupo: p.grupo || '', icono: p.icono || '', orden: p.orden ?? null, creado: ahora,
     });
   }
   for (const c of ej.clientes || []) { cuenta.clientes++; await db.guardar('clientes', { id: uid(), ...c, extra: c.extra || {}, creado: ahora }); }
