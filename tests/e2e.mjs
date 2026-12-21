@@ -264,6 +264,12 @@ try {
   paso('vista de celular carga');
   await page.screenshot({ path: '/tmp/claude-0/s/206654790104/scratchpad/escritorio.png' });
 
+  // Copia automática en Drive: sección visible y sin conectar (no se puede probar Google desde aquí)
+  await aj('respaldo');
+  await page.waitForSelector('text=Copia automática en Google Drive');
+  assert.match(await page.locator('body').innerText(), /Sin conectar/);
+  paso('Respaldo muestra la copia automática en Google Drive (sin conectar)');
+
   // Empezar en tiempo real: borra ventas/clientes de prueba, conserva catálogo y regresa existencias
   const estado = () => page.evaluate(async () => { const d = await import('/js/db.js'); const p = (await d.todos('productos')); return { ventas: (await d.todos('ventas')).length, clientes: (await d.todos('clientes')).length, productos: p.length, marco: p.find((x) => x.nombre === 'Marco de prueba')?.existencia, pers: (await d.ajuste('personal', [])).length, neto: (await d.todos('movimientos')).filter((m) => m.ref && m.productoId === p.find((x) => x.nombre === 'Marco de prueba')?.id).reduce((a, m) => a + m.cantidad, 0) }; });
   const antes0 = await estado();

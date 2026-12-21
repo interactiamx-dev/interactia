@@ -1,8 +1,8 @@
 // Permite usar Interactia sin internet: guarda una copia de la aplicación en el equipo.
-const VERSION = 'interactia-v0.9.19';
+const VERSION = 'interactia-v0.9.20';
 const BASE = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/app.js', 'js/db.js', 'js/config.js', 'js/calc.js', 'js/util.js', 'js/servicios.js', 'js/ticket.js', 'js/acceso.js', 'js/respaldo.js', 'js/perfil.js', 'js/imagen.js', 'js/variantes.js',
+  'js/app.js', 'js/db.js', 'js/config.js', 'js/calc.js', 'js/util.js', 'js/servicios.js', 'js/ticket.js', 'js/acceso.js', 'js/respaldo.js', 'js/perfil.js', 'js/imagen.js', 'js/drive.js', 'js/drive_api.js', 'js/variantes.js',
   'js/views/venta.js', 'js/views/catalogo.js', 'js/views/inventario.js', 'js/views/clientes.js', 'js/views/reportes.js', 'js/views/ajustes.js',
   'config/app.json', 'config/ui.json', 'config/flujos.json', 'config/ejemplos.json', 'config/perfiles/mxoptica.json', 'config/perfiles/optica.json', 'config/perfiles/salon.json', 'config/perfiles/cafeteria.json', 'config/perfiles/taqueria.json', 'config/perfiles/restaurante.json',
   'icons/logo.png', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
