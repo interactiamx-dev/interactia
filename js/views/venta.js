@@ -8,13 +8,27 @@ import { ticketNodo, imprimirNodo } from '../ticket.js';
 import { elegirClienteRecibo } from './clientes.js';
 import { h, money, num, uid, norm, icono, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias, enBoton } from '../util.js';
 
-const vacio = () => ({ lineas: [], descuento: null, clienteId: null, clienteNombre: '', tipoPedido: null, nota: '', cuentaId: null, cuentaNombre: '', iva: false, plazo: null, sucursalId: null });
+const vacio = () => ({ lineas: [], descuento: null, clienteId: null, clienteNombre: '', tipoPedido: null, nota: '', cuentaId: null, cuentaNombre: '', iva: false, plazo: null, sucursalId: null, mostrador: 1 });
 let carrito = null; // el ticket en curso se conserva aunque cambies de pantalla
 
 /** ¿El recibo en curso lleva una mica monofocal? (no lleva adición) */
 export async function reciboConMonofocal() {
   carrito ??= (await db.ajuste('carrito', null)) || vacio();
   return carrito.lineas.some((l) => /monofocal/i.test(l.nombre));
+}
+
+/** Armazones y micas obligan a poner el nombre del cliente (accesorios y trabajos no). */
+const CAT_CLIENTE = /armaz|mica/i;
+export async function reciboRequiereCliente() {
+  carrito ??= (await db.ajuste('carrito', null)) || vacio();
+  const [ps, cs] = await Promise.all([db.todos('productos'), db.todos('categorias')]);
+  const cat = new Map(cs.map((c) => [c.id, c.nombre]));
+  const prod = new Map(ps.map((p) => [p.id, p]));
+  return carrito.lineas.some((l) => { const p = prod.get(l.productoId); return l.precio > 0 && p && CAT_CLIENTE.test(cat.get(p.categoriaId) || ''); });
+}
+export async function nombreClienteRecibo() {
+  carrito ??= (await db.ajuste('carrito', null)) || vacio();
+  return carrito.clienteId ? '' : carrito.clienteNombre || '';
 }
 
 /** Pone un cliente en el recibo en curso (lo usa el botón de arriba a la derecha). */
@@ -206,7 +220,7 @@ export default {
     function pintarTicket() {
       const tot = totales();
       const n = carrito.lineas.filter((l) => l.precio > 0).reduce((a, l) => a + (l.vendidoPor === 'peso' ? 1 : l.cantidad), 0);
-      barraMovil.replaceChildren(h('span', {}, `🧾 Ticket (${num(n)})`), h('strong', {}, money(tot.total)));
+      barraMovil.replaceChildren(h('span', {}, `🧾 Mostrador ${carrito.mostrador || 1} (${num(n)})`), h('strong', {}, money(tot.total)));
       barraMovil.hidden = n === 0;
       const cab = h('div', { class: 'tk-cab' },
         h('button', { class: 'btn chico', type: 'button', onclick: elegirCliente }, carrito.clienteNombre ? '👤 ' + carrito.clienteNombre : '👤 Cliente'),
@@ -241,7 +255,7 @@ export default {
         fl.permitir_descuento ? h('button', { class: 'btn', type: 'button', disabled: vacioTk, onclick: elegirDescuento }, '％ Descuento') : null,
         optica ? h('button', { class: 'btn', type: 'button', onclick: abrirCuentas }, `🧾 Cotizaciones${cuentasN ? ` (${cuentasN})` : ''}`)
           : fl.permitir_cuentas_abiertas ? h('button', { class: 'btn', type: 'button', onclick: abrirCuentas }, `📋 Cuentas${cuentasN ? ` (${cuentasN})` : ''}`) : null,
-        optica ? h('button', { class: 'btn', type: 'button', onclick: abrirTickets }, `🎫 Tickets (${ticketsN + 1})`)
+        optica ? h('button', { class: 'btn', type: 'button', onclick: abrirTickets }, `🎫 Mostrador ${carrito.mostrador || 1}${ticketsN ? ` (de ${ticketsN + 1})` : ''}`)
           : fl.permitir_cuentas_abiertas ? h('button', { class: 'btn', type: 'button', disabled: vacioTk, onclick: guardarCuenta }, '💾 Guardar') : null,
         h('button', { class: 'btn', type: 'button', disabled: vacioTk && !carrito.cuentaId, onclick: vaciar }, '🗑 Vaciar'));
       panel.replaceChildren(cab, lineas, h('div', { class: 'tk-pie' }, filas, acc,
@@ -282,7 +296,7 @@ export default {
 
     async function vaciar() {
       if (carrito.lineas.length && !(await confirmar('¿Vaciar el ticket actual?', { si: 'Vaciar', peligro: true }))) return;
-      carrito = vacio(); if (tp?.activo) carrito.tipoPedido = tp.opciones[0]?.id || null;
+      carrito = nuevoCarrito(carrito.mostrador);
       cambio();
     }
 
@@ -313,8 +327,8 @@ export default {
     // ---------- Cliente ----------
     async function elegirCliente() {
       elegirClienteRecibo(cfg, {
-        actualId: carrito.clienteId, sinAdicion: carrito.lineas.some((l) => /monofocal/i.test(l.nombre)),
-        alPoner: (c) => { carrito.clienteId = c.id; carrito.clienteNombre = c.nombre; cambio(); },
+        actualId: carrito.clienteId, actualNombre: carrito.clienteId ? '' : carrito.clienteNombre, permitirMostrador: optica && !(await reciboRequiereCliente()), sinAdicion: carrito.lineas.some((l) => /monofocal/i.test(l.nombre)),
+        alPoner: (c) => { carrito.clienteId = c.id || null; carrito.clienteNombre = c.nombre; cambio(); },
         alQuitar: () => { carrito.clienteId = null; carrito.clienteNombre = ''; cambio(); },
       });
     }
@@ -325,7 +339,7 @@ export default {
       if (nombre == null) return;
       const id = carrito.cuentaId || uid();
       await db.guardar('cuentas', { ...carrito, id, cuentaId: id, cuentaNombre: nombre.trim() || 'Sin nombre', fecha: new Date().toISOString() });
-      carrito = vacio(); if (tp?.activo) carrito.tipoPedido = tp.opciones[0]?.id || null;
+      carrito = nuevoCarrito(carrito.mostrador);
       await refrescarCuentas();
       toast('Cuenta guardada', 'ok'); cambio();
     }
@@ -333,10 +347,10 @@ export default {
       const todas = await db.todos('cuentas');
       cuentasN = todas.filter((c) => c.tipo !== 'ticket').length; ticketsN = todas.filter((c) => c.tipo === 'ticket').length;
     };
-    const nuevoCarrito = () => { const c = vacio(); if (tp?.activo) c.tipoPedido = tp.opciones[0]?.id || null; return c; };
+    const nuevoCarrito = (n = 1) => { const c = vacio(); c.mostrador = n || 1; if (tp?.activo) c.tipoPedido = tp.opciones[0]?.id || null; return c; };
     /** Guarda el ticket en curso como "ticket en espera" (otra venta al mismo tiempo). */
-    async function aparcarActual() {
-      if (!carrito.lineas.length && !carrito.clienteId) return;
+    async function aparcarActual(forzar = false) {
+      if (!forzar && !carrito.lineas.length && !carrito.clienteId) return;
       const id = carrito.ticketId || uid();
       await db.guardar('cuentas', { ...carrito, id, ticketId: id, tipo: 'ticket', cuentaNombre: carrito.clienteNombre || 'Sin cliente', fecha: new Date().toISOString() });
     }
@@ -348,7 +362,7 @@ export default {
         if (optica) await aparcarActual();
         else if (carrito.lineas.length && !(await confirmar('El ticket actual se reemplazará. ¿Continuar?', { si: 'Continuar' }))) return;
         const { fecha, ...resto } = c;
-        carrito = { ...vacio(), ...resto, cuentaId: c.id, ticketId: undefined };
+        carrito = { ...vacio(), ...resto, cuentaId: c.id, ticketId: undefined, mostrador: carrito.mostrador || 1 };
         await refrescarCuentas(); cerrar(); cambio(); pintarPend();
       };
       const m = abrirModal({
@@ -370,28 +384,31 @@ export default {
 
     // ---------- Tickets simultáneos (varios clientes a la vez) ----------
     async function abrirTickets() {
-      const otros = (await db.todos('cuentas')).filter((c) => c.tipo === 'ticket').sort((a, b) => b.fecha.localeCompare(a.fecha));
+      const otros = (await db.todos('cuentas')).filter((c) => c.tipo === 'ticket').sort((a, b) => (a.mostrador || 0) - (b.mostrador || 0));
       const activar = async (c, cerrar) => {
         await aparcarActual();
         await db.borrar('cuentas', c.id);
         carrito = { ...vacio(), ...quitarMarcas(c) };
         await refrescarCuentas(); cerrar(); cambio();
       };
-      const resumen = (c) => `${c.lineas.filter((l) => l.precio > 0).length} artículo(s)`;
+      const resumen = (c) => `${c.cuentaNombre || 'Sin cliente'} · ${c.lineas.filter((l) => l.precio > 0).length} artículo(s)`;
+      const filas = [{ n: carrito.mostrador || 1, actual: true }, ...otros.map((c) => ({ n: c.mostrador || 1, c }))].sort((a, b) => a.n - b.n);
       const m = abrirModal({
-        titulo: 'Tickets abiertos',
-        cuerpo: h('div', { class: 'lista' },
-          h('div', { class: 'fila-lista actual' }, h('div', { class: 'fila-btn' }, h('strong', {}, (carrito.clienteNombre || 'Sin cliente') + ' · en pantalla'), h('div', { class: 'sub' }, resumen(carrito))), h('strong', {}, money(totales().total))),
-          otros.map((c) => h('div', { class: 'fila-lista' },
-            h('button', { class: 'fila-btn', type: 'button', onclick: () => activar(c, m.cerrar) }, h('strong', {}, c.cuentaNombre), h('div', { class: 'sub' }, `${resumen(c)} · ${fmtFecha(c.fecha)}`)),
+        titulo: 'Mostradores adicionales',
+        cuerpo: h('div', { class: 'lista' }, filas.map(({ n, actual, c }) => actual
+          ? h('div', { class: 'fila-lista actual' }, h('div', { class: 'fila-btn' }, h('strong', {}, `Mostrador ${n} · en pantalla`), h('div', { class: 'sub' }, resumen({ cuentaNombre: carrito.clienteNombre, lineas: carrito.lineas }))), h('strong', {}, money(totales().total)))
+          : h('div', { class: 'fila-lista' },
+            h('button', { class: 'fila-btn', type: 'button', onclick: () => activar(c, m.cerrar) }, h('strong', {}, `Mostrador ${n}`), h('div', { class: 'sub' }, resumen(c))),
             h('strong', {}, money(totalesTicket(c, cfg.app.impuestos).total)),
-            h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Eliminar ticket', onclick: async () => {
-              if (!(await confirmar(`¿Eliminar el ticket de “${c.cuentaNombre}”?`, { si: 'Eliminar', peligro: true }))) return;
+            h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Eliminar mostrador', onclick: async () => {
+              if (!(await confirmar(`¿Eliminar el Mostrador ${n}?`, { si: 'Eliminar', peligro: true }))) return;
               await db.borrar('cuentas', c.id); await refrescarCuentas(); m.cerrar(); cambio(); abrirTickets();
             } }, '🗑')))),
-        acciones: [{ texto: 'Cerrar' }, { texto: '+ Nuevo ticket', clase: 'primario', onClick: async () => {
-          if (!carrito.lineas.length && !carrito.clienteId && !carrito.ticketId) { toast('Este ticket ya está vacío: úsalo', 'aviso'); return false; }
-          await aparcarActual(); carrito = nuevoCarrito(); await refrescarCuentas(); cambio();
+        acciones: [{ texto: 'Cerrar' }, { texto: '+ Más mostrador', clase: 'primario', onClick: async () => {
+          await aparcarActual(true); await refrescarCuentas();
+          const usados = new Set([(carrito.mostrador || 1), ...(await db.todos('cuentas')).filter((c) => c.tipo === 'ticket').map((c) => c.mostrador || 1)]);
+          let n = 1; while (usados.has(n)) n++;
+          carrito = nuevoCarrito(); carrito.mostrador = n; cambio();
         } }],
       });
     }
@@ -401,20 +418,28 @@ export default {
     async function pintarPend() {
       if (!optica) return;
       const [cs, vs] = await Promise.all([db.todos('cuentas'), db.todos('ventas')]);
-      const cots = cs.filter((c) => c.tipo === 'cotizacion').sort((a, b) => b.fecha.localeCompare(a.fecha));
-      const ants = vs.filter((v) => v.estado === 'pendiente').sort((a, b) => b.fecha.localeCompare(a.fecha));
-      const fila = (titulo, n, chips, vacioTxt, clase) => h('div', { class: 'pend-fila ' + clase },
-        h('div', { class: 'pend-tit' }, titulo, h('span', { class: 'pend-n' }, String(n))),
-        h('div', { class: 'pend-chips' }, chips.length ? chips : [h('span', { class: 'sub' }, vacioTxt)]));
+      const nc = cs.filter((c) => c.tipo === 'cotizacion').length, na = vs.filter((v) => v.estado === 'pendiente').length;
       pend.replaceChildren(
-        fila('Cotizaciones', cots.length, cots.map((c) => h('button', { class: 'pend-chip', type: 'button', onclick: () => cargarCotizacion(c) },
-          h('strong', {}, c.cuentaNombre), h('span', {}, `C${c.folioCot} · ${money(totalesTicket(c, cfg.app.impuestos).total)}`))), 'Sin cotizaciones', 'cot'),
-        fila('Anticipos', ants.length, ants.map((v) => h('button', { class: 'pend-chip ant', type: 'button', onclick: () => abrirAnticipo(v) },
-          h('strong', {}, v.clienteNombre || `Recibo #${v.folio}`), h('span', {}, `Debe ${money(v.saldo)}`))), 'Sin anticipos pendientes', 'ant'));
+        h('button', { class: 'btn pend-btn ant', type: 'button', onclick: abrirAnticipos }, 'Anticipos', h('span', { class: 'pend-n' }, String(na))),
+        h('button', { class: 'btn pend-btn cot', type: 'button', onclick: abrirCotizaciones }, 'Cotizaciones', h('span', { class: 'pend-n' }, String(nc))));
     }
+    /** Anticipos en filas: primero el pago programado más próximo. */
+    async function abrirAnticipos() {
+      const ants = (await db.todos('ventas')).filter((v) => v.estado === 'pendiente')
+        .sort((a, b) => (a.programado?.fecha || '9999').localeCompare(b.programado?.fecha || '9999') || a.fecha.localeCompare(b.fecha));
+      const m = abrirModal({
+        titulo: 'Anticipos',
+        cuerpo: ants.length ? h('div', { class: 'lista' }, ants.map((v) => h('button', { class: 'fila-lista fila-btn', type: 'button', onclick: () => { m.cerrar(); abrirAnticipo(v); } },
+          h('div', {}, h('strong', {}, v.clienteNombre || `Recibo #${v.folio}`),
+            h('div', { class: 'sub' }, v.programado?.fecha ? `Próximo pago: ${v.programado.fecha.split('-').reverse().join('/')}` : 'Sin fecha de pago')),
+          h('strong', {}, 'Debe ' + money(v.saldo))))) : h('p', { class: 'vacio' }, 'No hay anticipos pendientes.'),
+        acciones: [{ texto: 'Cerrar' }],
+      });
+    }
+    async function abrirCotizaciones() { await abrirCuentas(); }
     async function cargarCotizacion(c) {
       await aparcarActual();
-      carrito = { ...vacio(), ...quitarMarcas(c), cuentaId: c.id };
+      carrito = { ...vacio(), ...quitarMarcas(c), cuentaId: c.id, mostrador: carrito.mostrador || 1 };
       await refrescarCuentas(); cambio(); pintarPend();
       toast(`Cotización C${c.folioCot} en el ticket`, 'ok');
     }
@@ -434,7 +459,7 @@ export default {
       cotizacion: () => guardarComoCotizacion(),
       async registrar(pagos, extra) {
         const venta = await registrarVenta(cfg, carrito, pagos, ctx.usuario, extra);
-        carrito = vacio(); if (tp?.activo) carrito.tipoPedido = tp.opciones[0]?.id || null;
+        carrito = nuevoCarrito(carrito.mostrador);
         await persistir(); await refrescarCuentas(); pintarPend();
         mostrarRecibo(venta);
         if (fl.imprimir_ticket_al_cobrar) imprimirNodo(ticketNodo(venta, cfg));
@@ -442,7 +467,12 @@ export default {
         return venta;
       },
     };
+    async function falta_cliente() {
+      if (!optica || carrito.clienteId || !(await reciboRequiereCliente())) return false;
+      toast('Con armazón o micas el nombre del cliente es obligatorio', 'error'); elegirCliente(); return true;
+    }
     async function cobrar() {
+      if (await falta_cliente()) return;
       if (fl.pedir_cliente && !carrito.clienteId) { toast('Falta elegir el cliente', 'error'); return elegirCliente(); }
       if (!carrito.lineas.some((l) => l.precio > 0)) { toast('Agrega al menos un artículo con precio', 'error'); return; }
       if (optica) return reciboActual(api);
@@ -450,10 +480,11 @@ export default {
     }
 
     async function guardarComoCotizacion() {
+      if (await falta_cliente()) return;
       try {
         const c = await guardarCotizacion(cfg, carrito);
         const recibo = cotizacionComoRecibo(cfg, c);
-        carrito = vacio(); if (tp?.activo) carrito.tipoPedido = tp.opciones[0]?.id || null;
+        carrito = nuevoCarrito(carrito.mostrador);
         await refrescarCuentas();
         await persistir(); pintarPend();
         abrirModal({

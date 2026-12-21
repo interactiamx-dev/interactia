@@ -278,3 +278,6 @@ input.grande { font-size:1.4rem; text-align:right; }
 .venta-productos.con-pend { padding-bottom:4.6rem; }
 @media (min-width:700px) { .venta-productos.con-pend { padding-bottom:.7rem; } }
 .modal.modal-pantalla .modal-cuerpo { flex:1; }
+.pend { grid-auto-flow:column; grid-auto-columns:1fr; gap:.5rem; }
+.pend-btn { display:flex; align-items:center; justify-content:center; gap:.5rem; font-weight:700; min-height:48px; }
+.pend-btn.ant { border-color:#d97706; }

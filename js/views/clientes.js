@@ -244,6 +244,8 @@ export async function elegirClienteRecibo(cfg, o = {}) {
     const vis = todos.filter((c) => !f || norm(c.nombre + ' ' + (c.telefono || '')).includes(f)).slice(0, 80);
     const act = !f && o.actualId ? todos.find((c) => c.id === o.actualId) : null;
     lista.replaceChildren(...[
+      !act && !f && o.actualNombre ? h('div', { class: 'cli-seccion' }, 'En este ticket') : null,
+      !act && !f && o.actualNombre ? h('div', { class: 'cli-actual' }, h('div', { class: 'fila-lista' }, h('strong', {}, o.actualNombre)), o.alQuitar ? h('button', { class: 'btn chico', type: 'button', onclick: () => { m.cerrar(); o.alQuitar(); } }, 'Quitar del ticket') : null) : null,
       act ? h('div', { class: 'cli-seccion' }, 'En este ticket') : null,
       act ? h('div', { class: 'cli-actual' }, fila(act, true), o.alQuitar ? h('button', { class: 'btn chico', type: 'button', onclick: () => { m.cerrar(); o.alQuitar(); } }, 'Quitar del ticket') : null) : null,
       h('div', { class: 'cli-seccion' }, f ? 'Resultados' : 'Clientes recientes'),
@@ -254,6 +256,7 @@ export async function elegirClienteRecibo(cfg, o = {}) {
     cuerpo: h('div', {},
       h('input', { type: 'search', class: 'cli-buscar', placeholder: 'Buscar por nombre o teléfono…', autocomplete: 'off', oninput: (e) => { f = norm(e.target.value); pintar(); } }),
       h('button', { class: 'btn primario enorme cli-nuevo', type: 'button', onclick: () => { m.cerrar(); abrirFormCliente(cfg, null, o.alPoner, opts); } }, 'AÑADIR CLIENTE NUEVO'),
+      o.permitirMostrador ? h('button', { class: 'btn enorme cli-nuevo', type: 'button', onclick: () => poner({ id: null, nombre: 'Cliente mostrador' }) }, 'CLIENTE MOSTRADOR') : null,
       lista),
     acciones: [{ texto: 'Cerrar' }],
   });

@@ -477,43 +477,58 @@ try {
   await nuevaVenta();
   if (await page.locator('.tk-l').count()) { await page.click('.btn:has-text("Vaciar")'); await page.click('.modal .btn.primario, .modal .btn.peligro').catch(() => {}); }
   await page.click('.prod:has-text("Marco QA")');
-  await page.click('.btn:has-text("Tickets")');
-  await page.waitForSelector('.modal:has(h2:text-is("Tickets abiertos"))');
-  await page.click('.modal .btn.primario:text-is("+ Nuevo ticket")');
-  await page.waitForSelector('.btn:has-text("Tickets (2)")');
+  await page.click('.btn:has-text("Mostrador 1")');
+  await page.waitForSelector('.modal:has(h2:text-is("Mostradores adicionales"))');
+  await page.click('.modal .btn.primario:text-is("+ Más mostrador")');
+  await page.waitForSelector('.btn:has-text("Mostrador 2")');
   assert.equal(await page.locator('.tk-l').count(), 0);
   await page.click('.prod:has-text("Monofocal")');
-  await page.click('.btn:has-text("Tickets")');
-  await page.click('.modal button.fila-btn:has-text("Sin cliente")');
+  await page.click('.btn:has-text("Mostrador 2")');
+  await page.click('.modal button.fila-btn:has-text("Mostrador 1")');
   await page.waitForSelector('.tk-l:has-text("Marco QA")');
   assert.equal(await page.locator('.tk-l:has-text("Monofocal")').count(), 0);
-  paso('Tickets: un segundo ticket simultáneo; al volver al primero cada uno conserva sus datos');
-  await page.click('.btn:has-text("Tickets")'); await page.click('.modal button.fila-btn:has-text("Sin cliente")');
+  paso('Mostradores adicionales: Mostrador 2 aparte; al volver al 1 cada uno conserva sus datos');
+  await page.click('.btn:has-text("Mostrador 1")'); await page.click('.modal button.fila-btn:has-text("Mostrador 2")');
   await page.waitForSelector('.tk-l:has-text("Monofocal")');
   await page.click('.btn:has-text("Vaciar")'); await page.click('.modal .btn.primario, .modal .btn.peligro').catch(() => {});
-  await page.click('.btn:has-text("Tickets")'); await page.click('.modal button.fila-btn:has-text("Sin cliente")');
+  await page.click('.btn:has-text("Mostrador 2")'); await page.click('.modal button.fila-btn:has-text("Mostrador 1")');
   await page.waitForSelector('.tk-l:has-text("Marco QA")');
-  // cotización: aparece abajo en el mostrador y se puede cargar
   await page.click('.btn:has-text("Cotizaciones")'); await page.click('.modal .btn:text-is("Guardar ticket como cotización")');
   await page.click('.modal .btn.primario:text-is("Listo")');
-  await page.waitForSelector('.pend-fila.cot .pend-chip');
+  await page.waitForSelector('.pend-btn.cot .pend-n:text-is("1")');
   assert.equal(await page.locator('.tk-l').count(), 0);
-  await page.click('.pend-fila.cot .pend-chip');
+  await page.click('.pend-btn.cot');
+  await page.click('.modal button.fila-btn');
   await page.waitForSelector('.tk-l:has-text("Marco QA")');
-  paso('Cotizaciones: se ven abajo en el mostrador y al tocarlas se cargan al ticket');
-  // anticipo: queda siempre visible abajo
+  paso('Cotizaciones: botón abajo en el mostrador, se ven en filas y al tocarlas se cargan al ticket');
   await page.click('.btn.enorme:has-text("Cobrar")'); await page.waitForSelector('.recibo-actual');
   await page.click('.modal-acciones .btn.primario:has-text("Cobrar")'); await page.waitForSelector('.cobro2');
   await page.click('.btn.anticipo');
   await page.locator('.cobro2 input[aria-label="Importe"]').first().fill('100');
   await page.click('.modal-acciones .btn.primario:has-text("Registrar anticipo")');
   await page.click('.modal .btn.primario:has-text("Nueva venta")');
-  await page.waitForSelector('.pend-fila.ant .pend-chip');
-  await page.click('.pend-fila.ant .pend-chip');
+  await page.waitForSelector('.pend-btn.ant .pend-n:text-is("1")');
+  await page.click('.pend-btn.ant'); await page.click('.modal button.fila-btn');
   await page.click('.modal-acciones .btn.primario:has-text("Cobrar saldo")'); await page.waitForSelector('.cobro2');
   await page.click('.modal-acciones .btn.primario:has-text("Registrar pago total")');
-  await page.waitForFunction(() => !document.querySelector('.pend-fila.ant .pend-chip'));
-  paso('Anticipos: aparecen siempre abajo del mostrador y desde ahí se cobra el saldo');
+  await page.waitForSelector('.pend-btn.ant .pend-n:text-is("0")');
+  paso('Anticipos: botón abajo, lista en filas y desde ahí se cobra el saldo');
+  // armazón o micas obligan a poner cliente; accesorios permiten Cliente mostrador
+  await page.evaluate(async () => { const d = await import('/js/db.js'); await d.guardar('categorias', { id: 'cArm', nombre: 'Armazones', orden: 1 }); await d.guardar('categorias', { id: 'cAcc', nombre: 'Accesorios', orden: 2 }); await d.guardar('productos', { id: 'qa3', nombre: 'Armazón QA', precio: 30000, costo: 0, activo: true, categoriaId: 'cArm', creado: new Date().toISOString() }); await d.guardar('productos', { id: 'qa4', nombre: 'Estuche QA', precio: 5000, costo: 0, activo: true, categoriaId: 'cAcc', creado: new Date().toISOString() }); });
+  await nuevaVenta();
+  await page.click('.prod:has-text("Armazón QA")');
+  await page.click('.btn.enorme:has-text("Cobrar")');
+  await page.waitForSelector('.toast.error:has-text("obligatorio")');
+  await page.waitForSelector('.modal:has(h2:text-is("Añadir cliente al ticket"))');
+  assert.equal(await page.locator('button:text-is("CLIENTE MOSTRADOR")').count(), 0);
+  await page.click('.modal .btn:text-is("Cerrar")');
+  await page.click('.btn:has-text("Vaciar")'); await page.click('.modal .btn.primario, .modal .btn.peligro').catch(() => {});
+  await page.click('.prod:has-text("Estuche QA")');
+  await page.click('.btn:has-text("Cliente")');
+  await page.click('button:text-is("CLIENTE MOSTRADOR")');
+  await page.waitForSelector('.btn:has-text("Cliente mostrador")');
+  paso('armazón/micas exigen cliente; con accesorios existe "Cliente mostrador"');
+  await page.click('.btn:has-text("Vaciar")'); await page.click('.modal .btn.primario, .modal .btn.peligro').catch(() => {});
   await page.evaluate(() => localStorage.removeItem('interactia_vista'));
 
   // Cliente nuevo: el asistente de bienvenida deja una app limpia con artículos de ejemplo de su tipo
