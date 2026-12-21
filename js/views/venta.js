@@ -10,6 +10,12 @@ import { h, money, num, uid, norm, icono, toast, abrirModal, confirmar, pedirVal
 const vacio = () => ({ lineas: [], descuento: null, clienteId: null, clienteNombre: '', tipoPedido: null, nota: '', cuentaId: null, cuentaNombre: '', iva: false });
 let carrito = null; // el ticket en curso se conserva aunque cambies de pantalla
 
+/** ¿El recibo en curso lleva una mica monofocal? (no lleva adición) */
+export async function reciboConMonofocal() {
+  carrito ??= (await db.ajuste('carrito', null)) || vacio();
+  return carrito.lineas.some((l) => /monofocal/i.test(l.nombre));
+}
+
 /** Pone un cliente en el recibo en curso (lo usa el botón de arriba a la derecha). */
 export async function ponerClienteEnRecibo(c) {
   carrito ??= (await db.ajuste('carrito', null)) || vacio();
@@ -297,7 +303,7 @@ export default {
     async function elegirCliente() {
       const actual = carrito.clienteId ? await db.obtener('clientes', carrito.clienteId) : null;
       abrirFormCliente(cfg, actual || null, (c) => { carrito.clienteId = c.id; carrito.clienteNombre = c.nombre; cambio(); },
-        { texto: 'Añadir al recibo', quitar: carrito.clienteId ? () => { carrito.clienteId = null; carrito.clienteNombre = ''; cambio(); } : null });
+        { texto: 'Añadir al recibo', sinAdicion: carrito.lineas.some((l) => /monofocal/i.test(l.nombre)), quitar: carrito.clienteId ? () => { carrito.clienteId = null; carrito.clienteNombre = ''; cambio(); } : null });
     }
 
     // ---------- Cuentas abiertas (mesas / pedidos en espera) ----------

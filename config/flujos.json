@@ -13,7 +13,7 @@
     "relaciones": ["Esposo(a)", "Hijo(a)", "Padre / madre", "Hermano(a)", "Abuelo(a)", "Amigo(a)", "Otro"],
     "origenes_receta": [
       { "id": "nueva", "nombre": "Graduación nueva", "ayuda": "Examen de {negocio}" },
-      { "id": "externa", "nombre": "Receta externa", "ayuda": "Receta de otro doctor u óptica" },
+      { "id": "externa", "nombre": "Receta del cliente", "ayuda": "Receta de otro doctor u óptica" },
       { "id": "anterior", "nombre": "Graduación anterior", "ayuda": "La que ya traía el cliente" }
     ]
   },

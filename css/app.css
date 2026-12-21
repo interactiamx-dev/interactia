@@ -223,7 +223,9 @@ input.grande { font-size:1.4rem; text-align:right; }
 .fila-2 { display:flex; gap:.8rem; align-items:flex-end; } .fila-2 > .campo { flex:1; }
 .btn-enlace { border:0; background:transparent; color:var(--acento); font-size:1rem; font-weight:600; padding:.6rem .2rem; cursor:pointer; text-align:left; }
 .grad-cab { background:var(--hover); border-radius:12px; padding:.7rem .9rem; margin-bottom:.8rem; }
-.grad-cols { display:grid; grid-template-columns:1fr 1fr; gap:.8rem; } .grad-col h3 { margin:.6rem 0 .2rem; }
-.grad-fila { display:flex; } .grad-fila .grad-num { flex:1; min-width:0; }
-.grad-signo { min-width:3rem; border:1px solid var(--campo-borde); border-right:0; border-radius:10px 0 0 10px; background:var(--hover); font-size:1.2rem; font-weight:700; cursor:pointer; color:var(--texto); }
-.grad-signo + .grad-num { border-radius:0 10px 10px 0; }
+.grad-tabla { display:grid; grid-template-columns:2rem repeat(4, minmax(0, 1fr)); gap:.35rem .3rem; align-items:center; margin-top:.8rem; }
+.grad-tit { font-size:.78rem; color:var(--suave); text-align:center; } .grad-ojo { font-size:1rem; }
+.grad-celda { display:flex; min-width:0; } .grad-celda .grad-num { flex:1; min-width:0; width:100%; padding:.55rem .3rem; text-align:center; font-size:1rem; }
+.grad-signo { min-width:1.5rem; display:grid; place-items:center; border:1px solid var(--campo-borde); border-right:0; border-radius:10px 0 0 10px; background:var(--hover); font-size:1rem; font-weight:700; cursor:pointer; color:var(--texto); padding:0 .15rem; }
+.grad-signo.fijo { cursor:default; } .grad-signo + .grad-num { border-radius:0 10px 10px 0; }
+.grad-num.malo { border-color:var(--peligro); background:var(--peligro-fondo); } .grad-num:disabled { opacity:.45; }
