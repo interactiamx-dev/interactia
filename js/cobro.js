@@ -3,7 +3,7 @@
 import * as db from './db.js';
 import { h, money, abrirModal, toast, aCentavos, dePesos } from './util.js';
 import { evaluarPagos, totalConPlazo } from './calc.js';
-import { lineasGraduacion } from './views/clientes.js';
+import { abrirFormCliente, abrirGraduacion } from './views/clientes.js';
 
 /** Icono de calendario con signo de pesos (pagos a meses). */
 export function iconoPlazos(tam = 24) {
@@ -53,7 +53,10 @@ export async function reciboActual(api) {
       rolNombre ? h('div', { class: 'sub' }, rolNombre) : null) : null;
 
     const par = cliente?.parentesco;
-    const clienteBloque = h('div', { class: 'ra-cliente' },
+    const sinAdicion = car().lineas.some((l) => /monofocal/i.test(l.nombre));
+    const editarCliente = () => abrirFormCliente(cfg, cliente, async (c) => { car().clienteNombre = c.nombre; api.persistir(); api.cambio(); pintar(); }, { texto: 'Guardar', sinAdicion });
+    const editarGrad = () => abrirGraduacion(cfg, cliente.nombre, cliente.graduacion || null, async (g) => { await db.guardar('clientes', { ...cliente, graduacion: g }); toast('Graduación guardada', 'ok'); pintar(); }, { sinAdicion });
+    const clienteBloque = h('div', { class: 'ra-cliente' + (cliente ? ' ra-tocable' : ''), role: cliente ? 'button' : null, tabindex: cliente ? 0 : null, 'aria-label': cliente ? 'Editar datos del paciente' : null, onclick: cliente ? editarCliente : null },
       cliente
         ? h('div', { class: 'ra-cols' },
           h('div', {}, h('div', { class: 'ra-et' }, 'Paciente'), h('strong', {}, cliente.nombre),
@@ -69,9 +72,9 @@ export async function reciboActual(api) {
     const g = cliente?.graduacion;
     const sg = (v) => (v == null || v === '' ? '—' : (Number(v) > 0 ? '+' : Number(v) < 0 ? '−' : '') + Math.abs(Number(v)).toFixed(2));
     const fila = (ojo, x) => h('tr', {}, h('th', {}, ojo), h('td', {}, sg(x?.esf)), h('td', {}, sg(x?.cil)), h('td', {}, x?.eje == null || x?.eje === '' ? '—' : x.eje + '°'), h('td', {}, sg(x?.add)));
-    const gradBloque = g && (g.od || g.oi) ? h('table', { class: 'ra-grad-tabla' },
+    const gradBloque = g && (g.od || g.oi) ? h('table', { class: 'ra-grad-tabla ra-tocable', role: 'button', tabindex: 0, 'aria-label': 'Editar graduación', onclick: editarGrad },
       h('thead', {}, h('tr', {}, h('th', {}), ['Sph', 'Cyl', 'Eje', 'ADD'].map((t) => h('th', {}, t)))),
-      h('tbody', {}, fila('OD', g.od), fila('OI', g.oi))) : null;
+      h('tbody', {}, fila('OD', g.od), fila('OI', g.oi))) : cliente ? h('button', { class: 'btn-enlace', type: 'button', style: { margin: '.4rem 1rem' }, onclick: editarGrad }, '+ Agregar graduación') : null;
 
     const tasa = cfg.app.impuestos?.[0]?.tasa ?? 16;
     cont.replaceChildren(...[
