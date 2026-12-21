@@ -2,12 +2,13 @@ import * as db from '../db.js';
 import { elegirVariante } from '../variantes.js';
 import { visualArticulo } from '../imagen.js';
 import { totalesTicket, evaluarPagos, sugerenciasEfectivo } from '../calc.js';
-import { registrarVenta } from '../servicios.js';
+import { registrarVenta, guardarCotizacion, cotizacionComoRecibo, limpiarCotizaciones } from '../servicios.js';
+import { reciboActual, abrirCobro } from '../cobro.js';
 import { ticketNodo, imprimirNodo } from '../ticket.js';
 import { abrirFormCliente } from './clientes.js';
 import { h, money, num, uid, norm, icono, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias, enBoton } from '../util.js';
 
-const vacio = () => ({ lineas: [], descuento: null, clienteId: null, clienteNombre: '', tipoPedido: null, nota: '', cuentaId: null, cuentaNombre: '', iva: false });
+const vacio = () => ({ lineas: [], descuento: null, clienteId: null, clienteNombre: '', tipoPedido: null, nota: '', cuentaId: null, cuentaNombre: '', iva: false, plazo: null, sucursalId: null });
 let carrito = null; // el ticket en curso se conserva aunque cambies de pantalla
 
 /** ¿El recibo en curso lleva una mica monofocal? (no lleva adición) */
@@ -31,6 +32,8 @@ export default {
     const fl = cfg.flujos.venta;
     const tp = cfg.app.tipos_pedido;
     carrito ??= (await db.ajuste('carrito', null)) || vacio();
+    const optica = ['optica', 'mxoptica'].includes(await db.ajuste('perfil', ''));
+    await limpiarCotizaciones();
     if (tp?.activo && !carrito.tipoPedido) carrito.tipoPedido = tp.opciones[0]?.id || null;
 
     const [prodsTodos, categoriasSin, cuentas0] = await Promise.all([db.todos('productos'), db.todos('categorias'), db.todos('cuentas')]);
@@ -197,7 +200,7 @@ export default {
 
     function pintarTicket() {
       const tot = totales();
-      const n = carrito.lineas.reduce((a, l) => a + (l.vendidoPor === 'peso' ? 1 : l.cantidad), 0);
+      const n = carrito.lineas.filter((l) => l.precio > 0).reduce((a, l) => a + (l.vendidoPor === 'peso' ? 1 : l.cantidad), 0);
       barraMovil.replaceChildren(h('span', {}, `🧾 Ticket (${num(n)})`), h('strong', {}, money(tot.total)));
       barraMovil.hidden = n === 0;
       const cab = h('div', { class: 'tk-cab' },
@@ -206,6 +209,7 @@ export default {
           tp.opciones.map((o) => h('option', { value: o.id, selected: carrito.tipoPedido === o.id }, o.nombre))) : null,
         h('button', { class: 'btn chico ocultar-escritorio', type: 'button', onclick: () => root.firstChild.classList.remove('ver-ticket') }, '← Productos'));
       const lineas = h('div', { class: 'tk-lineas' }, carrito.lineas.length ? carrito.lineas.map((l, i) => {
+        if (l.precio <= 0) return null; // los artículos en $0 (ej. CR-W) son referencia interna: no salen en el ticket
         const s = tot.lineas[i].subtotal;
         const fila = h('div', { class: 'tk-l' },
           h('div', { class: 'tk-l-info', onclick: () => editarLinea(l) },
@@ -231,7 +235,8 @@ export default {
       const acc = h('div', { class: 'tk-acc' },
         fl.permitir_descuento ? h('button', { class: 'btn', type: 'button', disabled: vacioTk, onclick: elegirDescuento }, '％ Descuento') : null,
         fl.permitir_cuentas_abiertas ? h('button', { class: 'btn', type: 'button', onclick: abrirCuentas }, `📋 Cuentas${cuentasN ? ` (${cuentasN})` : ''}`) : null,
-        fl.permitir_cuentas_abiertas ? h('button', { class: 'btn', type: 'button', disabled: vacioTk, onclick: guardarCuenta }, '💾 Guardar') : null,
+        optica ? h('button', { class: 'btn', type: 'button', disabled: vacioTk, onclick: guardarComoCotizacion }, '🧾 Cotización')
+          : fl.permitir_cuentas_abiertas ? h('button', { class: 'btn', type: 'button', disabled: vacioTk, onclick: guardarCuenta }, '💾 Guardar') : null,
         h('button', { class: 'btn', type: 'button', disabled: vacioTk && !carrito.cuentaId, onclick: vaciar }, '🗑 Vaciar'));
       panel.replaceChildren(cab, lineas, h('div', { class: 'tk-pie' }, filas, acc,
         h('button', { class: 'btn primario enorme', type: 'button', disabled: vacioTk, onclick: cobrar }, `${t('venta.cobrar', 'Cobrar')} ${money(tot.total)}`)));
@@ -303,7 +308,7 @@ export default {
     async function elegirCliente() {
       const actual = carrito.clienteId ? await db.obtener('clientes', carrito.clienteId) : null;
       abrirFormCliente(cfg, actual || null, (c) => { carrito.clienteId = c.id; carrito.clienteNombre = c.nombre; cambio(); },
-        { texto: 'Añadir al recibo', sinAdicion: carrito.lineas.some((l) => /monofocal/i.test(l.nombre)), quitar: carrito.clienteId ? () => { carrito.clienteId = null; carrito.clienteNombre = ''; cambio(); } : null });
+        { texto: 'Añadir al recibo', secundario: { texto: 'Añadir cliente', alGuardar: () => toast('Cliente agregado', 'ok') }, sinAdicion: carrito.lineas.some((l) => /monofocal/i.test(l.nombre)), quitar: carrito.clienteId ? () => { carrito.clienteId = null; carrito.clienteNombre = ''; cambio(); } : null });
     }
 
     // ---------- Cuentas abiertas (mesas / pedidos en espera) ----------
@@ -329,7 +334,7 @@ export default {
         cuerpo: cs.length ? h('div', { class: 'lista' }, cs.map((c) => {
           const tot = totalesTicket(c, cfg.app.impuestos).total;
           return h('div', { class: 'fila-lista' },
-            h('button', { class: 'fila-btn', type: 'button', onclick: () => cargarCuenta(c, m.cerrar) }, h('strong', {}, c.cuentaNombre), h('div', { class: 'sub' }, `${c.lineas.length} artículo(s) · ${fmtFecha(c.fecha)}`)),
+            h('button', { class: 'fila-btn', type: 'button', onclick: () => cargarCuenta(c, m.cerrar) }, h('strong', {}, (c.tipo === 'cotizacion' ? `Cotización C${c.folioCot} · ` : '') + c.cuentaNombre), h('div', { class: 'sub' }, `${c.lineas.length} artículo(s) · ${fmtFecha(c.fecha)}${c.tipo === 'cotizacion' ? ' · vigencia hasta ' + new Date(c.venceVigencia).toLocaleDateString('es-MX') : ''}`)),
             h('strong', {}, money(tot)),
             h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Eliminar cuenta', onclick: async () => {
               if (!(await confirmar(`¿Eliminar la cuenta “${c.cuentaNombre}”?`, { si: 'Eliminar', peligro: true }))) return;
@@ -342,66 +347,44 @@ export default {
     }
 
     // ---------- Cobro ----------
+    const api = {
+      cfg, ctx, carrito: () => carrito, totales, persistir, cambio, elegirCliente,
+      cotizacion: () => guardarComoCotizacion(),
+      async registrar(pagos, extra) {
+        const venta = await registrarVenta(cfg, carrito, pagos, ctx.usuario, extra);
+        carrito = vacio(); if (tp?.activo) carrito.tipoPedido = tp.opciones[0]?.id || null;
+        await persistir();
+        mostrarRecibo(venta);
+        if (fl.imprimir_ticket_al_cobrar) imprimirNodo(ticketNodo(venta, cfg));
+        await ctx.recargar();
+        return venta;
+      },
+    };
     async function cobrar() {
       if (fl.pedir_cliente && !carrito.clienteId) { toast('Falta elegir el cliente', 'error'); return elegirCliente(); }
-      const tot = totales();
-      const metodos = cfg.app.metodos_pago;
-      let pagos = [];
-      const cuerpo = h('div', { class: 'cobro' });
-      const resumen = h('div', { class: 'cobro-resumen' });
-      const btnOk = h('button', { class: 'btn primario enorme', type: 'button', disabled: true }, 'Confirmar pago');
-      const restante = () => Math.max(0, tot.total - pagos.reduce((a, p) => a + p.monto, 0));
+      if (!carrito.lineas.some((l) => l.precio > 0)) { toast('Agrega al menos un artículo con precio', 'error'); return; }
+      if (optica) return reciboActual(api);
+      abrirCobro({ cfg, total: totales().total, permitirAnticipo: false, alRegistrar: (pagos, extra) => api.registrar(pagos, extra) });
+    }
 
-      function pintar() {
-        const efectivo = pagos.find((p) => metodos.find((m) => m.id === p.metodo)?.da_cambio);
-        cuerpo.replaceChildren(
-          h('div', { class: 'cobro-total' }, 'Total a cobrar', h('strong', {}, money(tot.total))),
-          h('div', { class: 'botones-grid' }, metodos.map((m) => h('button', { class: 'btn', type: 'button', onclick: () => { pagos.push({ metodo: m.id, monto: restante() || 0 }); pintar(); } }, '+ ' + m.nombre))),
-          ...pagos.map((p, i) => {
-            const m = metodos.find((x) => x.id === p.metodo);
-            const inp = h('input', { type: 'number', step: '0.01', min: '0', inputmode: 'decimal', class: 'grande', value: dePesos(p.monto), oninput: () => { p.monto = aCentavos(inp.value); resumir(); }, onchange: pintar });
-            return h('div', { class: 'pago-fila' },
-              h('span', {}, m?.nombre || p.metodo), inp,
-              h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Quitar pago', onclick: () => { pagos.splice(i, 1); pintar(); } }, '✕'));
-          }),
-          efectivo ? h('div', { class: 'botones-grid' }, sugerenciasEfectivo(tot.total - (pagos.filter((x) => x !== efectivo).reduce((a, x) => a + x.monto, 0))).filter((s) => s > 0).map((s) =>
-            h('button', { class: 'btn chico', type: 'button', onclick: () => { efectivo.monto = s; pintar(); } }, 'Recibí ' + money(s)))) : null,
-          resumen);
-        resumir();
-      }
-      function resumir() {
-        const ev = evaluarPagos(tot.total, pagos, metodos);
-        resumen.replaceChildren(
-          h('div', { class: 'tot' }, h('span', {}, 'Pagado'), h('span', {}, money(ev.pagado))),
-          ev.falta ? h('div', { class: 'tot grande falta' }, h('span', {}, 'Falta'), h('span', {}, money(ev.falta))) : null,
-          ev.ok && ev.cambio ? h('div', { class: 'tot grande cambio' }, h('span', {}, 'Cambio'), h('span', {}, money(ev.cambio))) : null,
-          !ev.ok && !ev.falta ? h('div', { class: 'tot falta' }, h('span', {}, 'El sobrante solo se puede devolver de un pago en efectivo')) : null);
-        btnOk.disabled = !ev.ok;
-      }
-
-      const m = abrirModal({ titulo: 'Cobrar', cuerpo, acciones: [{ texto: 'Cancelar' }], ancho: '520px' });
-      m.el.querySelector('.modal-acciones').append(btnOk);
-      // Atajo: si hay efectivo, empieza con un pago en efectivo por el total
-      const primero = metodos.find((x) => x.da_cambio) || metodos[0];
-      if (primero) pagos.push({ metodo: primero.id, monto: tot.total });
-      btnOk.onclick = async () => {
-        btnOk.disabled = true;
-        try {
-          const venta = await registrarVenta(cfg, carrito, pagos, ctx.usuario);
-          m.cerrar();
-          carrito = vacio(); if (tp?.activo) carrito.tipoPedido = tp.opciones[0]?.id || null;
-          await persistir();
-          mostrarRecibo(venta);
-          if (fl.imprimir_ticket_al_cobrar) imprimirNodo(ticketNodo(venta, cfg));
-          await ctx.recargar();
-        } catch (e) { toast(e.message || 'No se pudo cobrar', 'error'); btnOk.disabled = false; }
-      };
-      pintar();
+    async function guardarComoCotizacion() {
+      try {
+        const c = await guardarCotizacion(cfg, carrito);
+        const recibo = cotizacionComoRecibo(cfg, c);
+        carrito = vacio(); if (tp?.activo) carrito.tipoPedido = tp.opciones[0]?.id || null;
+        cuentasN = (await db.todos('cuentas')).length;
+        await persistir();
+        abrirModal({
+          titulo: 'Cotización guardada ✅', cuerpo: ticketNodo(recibo, cfg),
+          acciones: [{ texto: '🖨 Imprimir', onClick: () => { imprimirNodo(ticketNodo(recibo, cfg)); return false; } }, { texto: 'Listo', clase: 'primario' }],
+        });
+        cambio();
+      } catch (e) { toast(e.message || 'No se pudo guardar la cotización', 'error'); }
     }
 
     function mostrarRecibo(venta) {
       abrirModal({
-        titulo: 'Venta registrada ✅',
+        titulo: venta.estado === 'pendiente' ? 'Anticipo registrado ✅' : 'Venta registrada ✅',
         cuerpo: h('div', {}, venta.cambio ? h('div', { class: 'cobro-total cambio' }, 'Cambio', h('strong', {}, money(venta.cambio))) : null, ticketNodo(venta, cfg)),
         acciones: [{ texto: '🖨 Imprimir', onClick: () => { imprimirNodo(ticketNodo(venta, cfg)); return false; } }, { texto: 'Nueva venta', clase: 'primario' }],
       });

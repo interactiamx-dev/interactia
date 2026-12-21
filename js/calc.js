@@ -76,6 +76,13 @@ export function evaluarPagos(total, pagos, metodos) {
   return { pagado, falta, cambio: ok ? exceso : 0, ok };
 }
 
+/** Pago a meses: lo que cobra de más el procesador (Mercado Pago) se suma al total. comision en %. */
+export function totalConPlazo(base, comision) {
+  if (!comision) return base;
+  return Math.ceil((base / (1 - comision / 100)) - 1e-9);
+}
+export const recargoPlazo = (base, comision) => totalConPlazo(base, comision) - base;
+
 /** Billetes sugeridos para "recibí con…" */
 export function sugerenciasEfectivo(total) {
   const out = new Set([total]);
@@ -102,7 +109,7 @@ export function resumirVentas(ventas) {
     }
     r.numVentas++;
     r.descuentos += v.descuento || 0;
-    r.cobrado += v.total;
+    r.cobrado += v.total - (v.saldo || 0);
     r.impuestos += (v.impuestos || []).reduce((a, i) => a + i.monto, 0);
     r.costo += (v.lineas || []).reduce((a, l) => a + Math.round((l.cantidad || 0) * (l.costo || 0)), 0);
     for (const p of v.pagos || []) {

@@ -1,6 +1,7 @@
 import * as db from '../db.js';
 import { resumirVentas, rangoPeriodo } from '../calc.js';
-import { anularVenta } from '../servicios.js';
+import { anularVenta, cobrarSaldo } from '../servicios.js';
+import { abrirCobro } from '../cobro.js';
 import { ticketNodo, imprimirNodo } from '../ticket.js';
 import { h, money, num, abrirModal, confirmar, toast, fmtFecha } from '../util.js';
 
@@ -42,19 +43,23 @@ export default {
               h('div', { class: 'barra' }, h('i', { style: { width: Math.max(3, (x.neto / maxArt) * 100) + '%' } })))) : h('p', { class: 'vacio' }, 'Sin ventas en este periodo.'))),
         h('section', { class: 'caja' }, h('h3', {}, 'Recibos'),
           ventas.length ? h('div', { class: 'lista' }, ventas.map((v) => h('button', { class: 'fila-lista' + (v.estado !== 'completada' ? ' inactivo' : ''), type: 'button', onclick: () => detalle(v) },
-            h('div', { class: 'crece' }, h('strong', {}, `Recibo #${v.folio}`), h('div', { class: 'sub' }, [fmtFecha(v.fecha), v.clienteNombre, v.cuentaNombre, v.estado !== 'completada' && v.estado.toUpperCase()].filter(Boolean).join(' · '))),
+            h('div', { class: 'crece' }, h('strong', {}, `Recibo #${v.folio}`), h('div', { class: 'sub' }, [fmtFecha(v.fecha), v.clienteNombre, v.cuentaNombre, v.estado !== 'completada' && v.estado.toUpperCase(), v.estado === 'pendiente' && 'saldo ' + money(v.saldo)].filter(Boolean).join(' · '))),
             h('strong', {}, money(v.total))))) : h('p', { class: 'vacio' }, 'No hay recibos en este periodo.')));
     }
 
     function detalle(v) {
-      abrirModal({
+      const m = abrirModal({
         titulo: `Recibo #${v.folio}`, cuerpo: ticketNodo(v, cfg),
         acciones: [
-          v.estado === 'completada' ? { texto: 'Reembolsar', clase: 'peligro', onClick: async () => {
+          v.estado === 'pendiente' ? { texto: 'Cobrar saldo', clase: 'primario', onClick: () => {
+            abrirCobro({ cfg, total: v.saldo, permitirAnticipo: false, titulo: 'Cobrar saldo', alRegistrar: async (pagos) => { await cobrarSaldo(cfg, v.id, pagos); toast('Saldo cobrado', 'ok'); m.cerrar(); pintar(); } });
+            return false;
+          } } : null,
+          ['completada', 'pendiente'].includes(v.estado) ? { texto: 'Reembolsar', clase: 'peligro', onClick: async () => {
             if (!(await confirmar(`El cliente devolvió todo el recibo #${v.folio}. Se regresan los productos al inventario. ¿Reembolsar?`, { si: 'Reembolsar', peligro: true }))) return false;
             await anularVenta(v.id, 'reembolsada'); toast('Recibo reembolsado. Entrega el dinero al cliente.', 'ok'); pintar();
           } } : null,
-          v.estado === 'completada' ? { texto: 'Cancelar recibo', clase: 'peligro', onClick: async () => {
+          ['completada', 'pendiente'].includes(v.estado) ? { texto: 'Cancelar recibo', clase: 'peligro', onClick: async () => {
             if (!(await confirmar(`Cancelar el recibo #${v.folio} lo quita de los reportes (para errores o pruebas). No se puede deshacer. ¿Cancelar?`, { si: 'Cancelar recibo', no: 'Volver', peligro: true }))) return false;
             await anularVenta(v.id, 'cancelada'); toast('Recibo cancelado', 'ok'); pintar();
           } } : null,

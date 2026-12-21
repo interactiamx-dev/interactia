@@ -8,6 +8,22 @@
     "vender_sin_existencia": true,
     "imprimir_ticket_al_cobrar": false
   },
+  "cotizacion": {
+    "_nota": "Las cotizaciones se guardan con vigencia (días que se la dices al cliente) y se borran solas pasados los meses indicados.",
+    "vigencia_dias": 15,
+    "conservar_meses": 2
+  },
+  "pagos_diferidos": {
+    "_nota": "Pago a meses con tarjeta. La comisión (%) es lo que cobra el procesador y se suma al total del cliente. Revisa tus tarifas reales de Mercado Pago y ajústalas aquí.",
+    "activo": true,
+    "proveedor": "Mercado Pago",
+    "plazos": [
+      { "meses": 3, "comision": 9.5 },
+      { "meses": 6, "comision": 12.98 },
+      { "meses": 9, "comision": 17.04 },
+      { "meses": 12, "comision": 19.01 }
+    ]
+  },
   "clientes_form": {
     "_nota": "Opciones del formulario de cliente de óptica. {negocio} se cambia por el nombre de tu negocio.",
     "relaciones": ["Esposo(a)", "Hijo(a)", "Padre / madre", "Hermano(a)", "Abuelo(a)", "Amigo(a)", "Otro"],

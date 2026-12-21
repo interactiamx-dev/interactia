@@ -15,6 +15,18 @@ export const mayusculas = (t) => String(t || '').trim().replace(/\s+/g, ' ').toL
 const SIN_GRAD = () => ({ origen: 'nueva', od: {}, oi: {} });
 const f2 = (n, signo) => (n == null ? '—' : (signo && n > 0 ? '+' : '') + Number(n).toFixed(2));
 
+/** Una línea por ojo: [{ ojo:'OD', texto:'Esf +1.00 · Cil −2.25 · Eje 0° · Add +1.00' }] */
+export function lineasGraduacion(g) {
+  if (!g) return [];
+  return ['od', 'oi'].map((k) => {
+    const o = g[k];
+    if (!o || !Object.values(o).some((v) => v != null)) return null;
+    const partes = [`Esf ${f2(o.esf, true)}`, `Cil ${f2(o.cil, true)}`, `Eje ${o.eje ?? '—'}°`];
+    if (o.add != null) partes.push(`Add ${f2(o.add, true)}`);
+    return { ojo: k.toUpperCase(), texto: partes.join(' · ') };
+  }).filter(Boolean);
+}
+
 /** Texto corto de una graduación: OD +1.50 −0.75 × 90 · OI … */
 export function resumenGraduacion(g) {
   if (!g) return '';
@@ -161,17 +173,37 @@ export async function abrirFormCliente(cfg, cliente, alGuardar, opciones = {}) {
   const acomp = h('input', { type: 'text', value: par.acompanante || '', autocomplete: 'off', autocapitalize: 'words', onblur: () => { acomp.value = mayusculas(acomp.value); } });
   const telAcomp = h('input', { type: 'tel', inputmode: 'numeric', maxlength: 10, placeholder: '10 dígitos', value: par.telefono || '', oninput: (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10); } });
   const relacion = h('select', {}, [h('option', { value: '' }, 'Seleccionar'), ...rel.map((r) => h('option', { value: r, selected: r === par.relacion }, r))]);
-  const bloquePar = h('div', { hidden: !base.parentesco },
+  const bloquePar = h('div', { class: 'formulario', hidden: !base.parentesco },
     h('label', { class: 'campo' }, h('span', {}, 'Acompañante'), acomp),
     h('label', { class: 'campo' }, h('span', {}, 'Teléfono del acompañante (opcional)'), telAcomp),
     h('label', { class: 'campo' }, h('span', {}, 'Relación'), relacion));
   const btnGrad = h('button', { type: 'button', class: 'btn-enlace', onclick: () => abrirGraduacion(cfg, nombre.value.trim(), grad, (g) => { grad = g; pintarGrad(); }, { sinAdicion: !!opciones.sinAdicion }) });
-  const resumen = h('p', { class: 'sub' });
-  const pintarGrad = () => { btnGrad.textContent = grad ? 'Editar graduación' : 'Agregar graduación'; resumen.textContent = resumenGraduacion(grad); resumen.hidden = !resumen.textContent; };
+  const resumen = h('div', { class: 'grad-resumen' });
+  const pintarGrad = () => {
+    btnGrad.textContent = grad ? 'Editar graduación' : 'Agregar graduación';
+    const ls = lineasGraduacion(grad);
+    resumen.replaceChildren(...ls.map((l) => h('div', { class: 'grad-linea' }, h('strong', {}, l.ojo), h('span', {}, l.texto))));
+    resumen.hidden = !ls.length;
+  };
   pintarGrad();
   const chk = (inp, txt) => h('label', { class: 'campo campo-check' }, inp, h('span', {}, txt));
 
-  abrirModal({
+  async function guardar(cb) {
+    const n = mayusculas(nombre.value);
+    if (!n) { nombre.focus(); toast('Falta llenar: Nombre', 'error'); return false; }
+    if (tel.value.length !== 10) { tel.focus(); toast('El teléfono debe tener 10 dígitos', 'error'); return false; }
+    if (conPar.checked && telAcomp.value && telAcomp.value.length !== 10) { telAcomp.focus(); toast('El teléfono del acompañante debe tener 10 dígitos', 'error'); return false; }
+    const c = {
+      ...base, nombre: n, edad: edad.value === '' ? null : Number(edad.value), telefono: tel.value,
+      diabetes: diab.checked, hipertension: hiper.checked, graduacion: grad,
+      parentesco: conPar.checked ? { acompanante: acomp.value.trim(), telefono: telAcomp.value, relacion: relacion.value } : null,
+    };
+    await db.guardar('clientes', c);
+    toast('Cliente guardado', 'ok');
+    await cb?.(c);
+  }
+
+  const modalCli = abrirModal({
     titulo: 'Agregar cliente', accionTitulo: buscar,
     cuerpo: h('div', { class: 'formulario' },
       h('label', { class: 'campo' }, h('span', {}, 'Nombre'), nombre),
@@ -182,22 +214,11 @@ export async function abrirFormCliente(cfg, cliente, alGuardar, opciones = {}) {
     acciones: [
       { texto: 'Cancelar' },
       opciones.quitar && cliente ? { texto: 'Quitar del recibo', onClick: () => opciones.quitar() } : null,
-      { texto, clase: 'primario', onClick: async () => {
-        const n = mayusculas(nombre.value);
-        if (!n) { nombre.focus(); toast('Falta llenar: Nombre', 'error'); return false; }
-        if (tel.value.length !== 10) { tel.focus(); toast('El teléfono debe tener 10 dígitos', 'error'); return false; }
-        if (conPar.checked && telAcomp.value && telAcomp.value.length !== 10) { telAcomp.focus(); toast('El teléfono del acompañante debe tener 10 dígitos', 'error'); return false; }
-        const c = {
-          ...base, nombre: n, edad: edad.value === '' ? null : Number(edad.value), telefono: tel.value,
-          diabetes: diab.checked, hipertension: hiper.checked, graduacion: grad,
-          parentesco: conPar.checked ? { acompanante: acomp.value.trim(), telefono: telAcomp.value, relacion: relacion.value } : null,
-        };
-        await db.guardar('clientes', c);
-        toast('Cliente guardado', 'ok');
-        await alGuardar?.(c);
-      } },
+      opciones.secundario ? { texto: opciones.secundario.texto, onClick: () => guardar(opciones.secundario.alGuardar) } : null,
+      { texto, clase: 'primario', onClick: () => guardar(alGuardar) },
     ].filter(Boolean),
   });
+  modalCli.el.querySelector('.modal-acciones')?.classList.add('compactas');
 }
 
 /** Lista para buscar un cliente que ya existe. alElegir(cliente); alCerrar() si no elige ninguno. */
@@ -268,7 +289,7 @@ export default {
     }
 
     root.replaceChildren(h('div', { class: 'vista' },
-      h('div', { class: 'vista-cab' }, h('h1', {}, 'Clientes'), h('button', { class: 'btn primario', type: 'button', onclick: () => abrirFormCliente(cfg, null, cargar) }, '+ Nuevo cliente')),
+      h('div', { class: 'vista-cab' }, h('h1', {}, 'Clientes'), h('button', { class: 'btn primario', type: 'button', onclick: () => abrirFormCliente(cfg, null, cargar, { texto: 'Añadir cliente' }) }, '+ Nuevo cliente')),
       buscar, lista));
     await cargar();
   },
