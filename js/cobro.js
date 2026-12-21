@@ -66,20 +66,23 @@ export async function reciboActual(api) {
     const lineas = h('div', { class: 'ra-lineas' }, visibles.map(({ l, s }) => h('div', { class: 'ra-linea' },
       h('span', { class: 'ra-nombre' }, (l.cantidad !== 1 ? `${l.cantidad} × ` : '') + l.nombre), h('span', {}, money(s)))));
 
-    const grad = cliente?.graduacion ? lineasGraduacion(cliente.graduacion) : [];
-    const gradBloque = grad.length ? h('div', { class: 'ra-grad' }, h('strong', {}, 'Graduación'),
-      ...grad.map((g) => h('div', {}, h('b', {}, g.ojo), ' · ', g.texto))) : null;
+    const g = cliente?.graduacion;
+    const sg = (v) => (v == null || v === '' ? '—' : (Number(v) > 0 ? '+' : Number(v) < 0 ? '−' : '') + Math.abs(Number(v)).toFixed(2));
+    const fila = (ojo, x) => h('tr', {}, h('th', {}, ojo), h('td', {}, sg(x?.esf)), h('td', {}, sg(x?.cil)), h('td', {}, x?.eje == null || x?.eje === '' ? '—' : x.eje + '°'), h('td', {}, sg(x?.add)));
+    const gradBloque = g && (g.od || g.oi) ? h('table', { class: 'ra-grad-tabla' },
+      h('thead', {}, h('tr', {}, h('th', {}), ['Sph', 'Cyl', 'Eje', 'ADD'].map((t) => h('th', {}, t)))),
+      h('tbody', {}, fila('OD', g.od), fila('OI', g.oi))) : null;
 
     const tasa = cfg.app.impuestos?.[0]?.tasa ?? 16;
-    cont.replaceChildren(
-      sucBloque, clienteBloque, lineas, gradBloque,
+    cont.replaceChildren(...[
+      sucBloque, clienteBloque, gradBloque, lineas,
       h('div', { class: 'ra-totales' },
         h('label', { class: 'campo campo-check' },
           h('input', { type: 'checkbox', checked: !!car().iva, onchange: (e) => { car().iva = e.target.checked; api.persistir(); api.cambio(); pintar(); } }),
           h('span', {}, `Agregar IVA (${tasa}%)`)),
         tot.descuento ? h('div', { class: 'ra-sub' }, h('span', {}, 'Descuento'), h('span', {}, '−' + money(tot.descuento))) : null,
         recargo() ? h('div', { class: 'ra-sub' }, h('span', {}, `Pago a ${car().plazo.meses} meses (${cfg.flujos.pagos_diferidos?.proveedor || 'tarjeta'})`), h('span', {}, '+' + money(recargo()))) : null,
-        h('div', { class: 'ra-total' }, h('span', {}, 'Total'), h('strong', {}, money(total())))));
+        h('div', { class: 'ra-total' }, h('span', {}, 'Total'), h('strong', {}, money(total()))))].filter(Boolean));
   }
 
   const diferido = cfg.flujos.pagos_diferidos?.activo;

@@ -281,3 +281,8 @@ input.grande { font-size:1.4rem; text-align:right; }
 .pend { grid-auto-flow:column; grid-auto-columns:1fr; gap:.5rem; }
 .pend-btn { display:flex; align-items:center; justify-content:center; gap:.5rem; font-weight:700; min-height:48px; }
 .pend-btn.ant { border-color:#d97706; }
+.ra-grad-tabla { width:calc(100% - 2rem); margin:.5rem 1rem; border-collapse:collapse; text-align:center; font-variant-numeric:tabular-nums; }
+.ra-grad-tabla th, .ra-grad-tabla td { padding:.3rem .2rem; font-size:.95rem; }
+.ra-grad-tabla thead th { font-size:.8rem; opacity:.7; font-weight:600; }
+.ra-grad-tabla tbody th { text-align:left; font-weight:700; }
+.ra-grad-tabla tbody tr { border-top:1px solid var(--borde); }
