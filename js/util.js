@@ -61,7 +61,7 @@ export function toast(msg, tipo = 'info') {
 }
 
 /** Ventana emergente. acciones: [{texto, clase, onClick(cerrar) -> false para no cerrar}] */
-export function abrirModal({ titulo, cuerpo, acciones = [], ancho }) {
+export function abrirModal({ titulo, cuerpo, acciones = [], ancho, accionTitulo }) {
   const cerrar = () => fondo.remove();
   const barra = h('div', { class: 'modal-acciones' }, acciones.map((a) =>
     h('button', {
@@ -70,7 +70,7 @@ export function abrirModal({ titulo, cuerpo, acciones = [], ancho }) {
     }, a.texto)));
   const fondo = h('div', { class: 'modal-fondo', onclick: (e) => { if (e.target === fondo) cerrar(); } },
     h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', style: ancho ? { maxWidth: ancho } : null },
-      h('div', { class: 'modal-titulo' }, h('h2', {}, titulo), h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Cerrar', onclick: cerrar }, '✕')),
+      h('div', { class: 'modal-titulo' }, h('h2', {}, titulo), h('span', { class: 'modal-titulo-btns' }, accionTitulo ? h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': accionTitulo.etiqueta, onclick: () => accionTitulo.onClick(cerrar) }, accionTitulo.icono) : null, h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Cerrar', onclick: cerrar }, '✕'))),
       h('div', { class: 'modal-cuerpo' }, cuerpo),
       acciones.length ? barra : null));
   document.body.append(fondo);

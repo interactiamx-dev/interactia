@@ -10,6 +10,13 @@ import { h, money, num, uid, norm, icono, toast, abrirModal, confirmar, pedirVal
 const vacio = () => ({ lineas: [], descuento: null, clienteId: null, clienteNombre: '', tipoPedido: null, nota: '', cuentaId: null, cuentaNombre: '', iva: false });
 let carrito = null; // el ticket en curso se conserva aunque cambies de pantalla
 
+/** Pone un cliente en el recibo en curso (lo usa el botón de arriba a la derecha). */
+export async function ponerClienteEnRecibo(c) {
+  carrito ??= (await db.ajuste('carrito', null)) || vacio();
+  carrito.clienteId = c.id; carrito.clienteNombre = c.nombre;
+  await db.guardarAjuste('carrito', carrito);
+}
+
 export default {
   id: 'venta',
   async render(root, ctx) {
@@ -288,21 +295,9 @@ export default {
 
     // ---------- Cliente ----------
     async function elegirCliente() {
-      const clientes = (await db.todos('clientes')).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-      let f = '';
-      const lista = h('div', { class: 'lista corta' });
-      const pintar = () => lista.replaceChildren(...clientes.filter((c) => !f || norm(c.nombre + (c.telefono || '')).includes(f)).slice(0, 50).map((c) =>
-        h('button', { class: 'fila-lista', type: 'button', onclick: () => { carrito.clienteId = c.id; carrito.clienteNombre = c.nombre; cambio(); m.cerrar(); } },
-          h('div', {}, h('strong', {}, c.nombre), h('div', { class: 'sub' }, c.telefono || '')))));
-      const m = abrirModal({
-        titulo: 'Cliente',
-        cuerpo: h('div', {}, h('input', { type: 'search', placeholder: 'Buscar cliente…', oninput: (e) => { f = norm(e.target.value); pintar(); } }), lista),
-        acciones: [
-          carrito.clienteId ? { texto: 'Quitar cliente', onClick: () => { carrito.clienteId = null; carrito.clienteNombre = ''; cambio(); } } : { texto: 'Cerrar' },
-          { texto: '+ Nuevo cliente', clase: 'primario', onClick: () => { setTimeout(() => abrirFormCliente(cfg, null, (c) => { carrito.clienteId = c.id; carrito.clienteNombre = c.nombre; cambio(); })); } },
-        ],
-      });
-      pintar();
+      const actual = carrito.clienteId ? await db.obtener('clientes', carrito.clienteId) : null;
+      abrirFormCliente(cfg, actual || null, (c) => { carrito.clienteId = c.id; carrito.clienteNombre = c.nombre; cambio(); },
+        { texto: 'Añadir al recibo', quitar: carrito.clienteId ? () => { carrito.clienteId = null; carrito.clienteNombre = ''; cambio(); } : null });
     }
 
     // ---------- Cuentas abiertas (mesas / pedidos en espera) ----------

@@ -8,6 +8,15 @@
     "vender_sin_existencia": true,
     "imprimir_ticket_al_cobrar": false
   },
+  "clientes_form": {
+    "_nota": "Opciones del formulario de cliente de óptica. {negocio} se cambia por el nombre de tu negocio.",
+    "relaciones": ["Esposo(a)", "Hijo(a)", "Padre / madre", "Hermano(a)", "Abuelo(a)", "Amigo(a)", "Otro"],
+    "origenes_receta": [
+      { "id": "nueva", "nombre": "Graduación nueva", "ayuda": "Examen de {negocio}" },
+      { "id": "externa", "nombre": "Receta externa", "ayuda": "Receta de otro doctor u óptica" },
+      { "id": "anterior", "nombre": "Graduación anterior", "ayuda": "La que ya traía el cliente" }
+    ]
+  },
   "campos_extra": {
     "_nota": "Agrega datos propios a productos o clientes. Ejemplo para óptica: { \"id\": \"graduacion\", \"etiqueta\": \"Graduación\", \"tipo\": \"texto\" }. Tipos: texto, numero, area, si_no, fecha, lista (con \"opciones\": [\"a\",\"b\"]).",
     "productos": [],
