@@ -25,7 +25,7 @@ function cargarGoogle() {
 async function pedirToken(clienteId, silencioso) {
   await cargarGoogle();
   return new Promise((res, rej) => {
-    const reloj = setTimeout(() => rej(Object.assign(new Error('Google no respondió'), { interaccion: true })), 20000);
+    const reloj = setTimeout(() => rej(Object.assign(new Error('Google no respondió'), { interaccion: true })), silencioso ? 20000 : 240000);
     const falla = (m, interaccion) => { clearTimeout(reloj); rej(Object.assign(new Error(m), { interaccion })); };
     const cliente = window.google.accounts.oauth2.initTokenClient({
       client_id: clienteId, scope: PERMISO, prompt: silencioso ? 'none' : '',
