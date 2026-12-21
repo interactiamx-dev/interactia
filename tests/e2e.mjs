@@ -330,6 +330,8 @@ try {
   // Cliente de óptica: botón de arriba a la derecha, graduación, parentesco y "Añadir al recibo"
   await page.goto(base + '#venta'); await page.waitForSelector('.btn-cab.usuario');
   await page.click('.btn-cab.usuario');
+  await page.waitForSelector('.modal:has(h2:text-is("Añadir cliente al ticket"))');
+  await page.click('button:text-is("AÑADIR CLIENTE NUEVO")');
   const mc = page.locator('.modal:has(h2:text-is("Agregar cliente"))');
   await mc.waitFor();
   await mc.locator('label:has(span:text-is("Nombre")) input').fill('luis lopez');
@@ -363,6 +365,9 @@ try {
   assert.equal(cli.parentesco.relacion, 'Hijo(a)');
   paso('Agregar cliente (óptica): datos, graduación OD/OI, parentesco y se añade al recibo');
   await page.click('.btn:has-text("👤 Luis Lopez")');
+  await page.waitForSelector('.modal:has(h2:text-is("Añadir cliente al ticket"))');
+  assert.ok(await page.locator('.cli-seccion:text-is("Clientes recientes")').count()); assert.ok(await page.locator('.cli-actual:has-text("Luis Lopez")').count());
+  await page.click('.cli-actual .btn-icono');
   await page.waitForSelector('.modal:has(h2:text-is("Agregar cliente"))');
   assert.equal(await page.locator('.modal label:has(span:text-is("Nombre")) input').inputValue(), 'Luis Lopez');
   await page.click('.modal button:text-is("Quitar del recibo")');
@@ -377,6 +382,7 @@ try {
   await page.waitForSelector('.prod:has-text("Monofocal")');
   await page.locator('.prod:has-text("Monofocal")').first().click();
   await page.click('.btn-cab.usuario');
+  await page.click('button:text-is("AÑADIR CLIENTE NUEVO")');
   const mc2 = page.locator('.modal:has(h2:text-is("Agregar cliente"))'); await mc2.waitFor();
   await mc2.locator('.btn-enlace').click();
   const mg2 = page.locator('.modal:has(h2:text-is("Graduación"))'); await mg2.waitFor();
@@ -395,7 +401,8 @@ try {
   assert.equal(await page.locator('.tk-l:has-text("CR-W")').count(), 0); assert.equal(await page.locator('.tk-l:has-text("Marco QA")').count(), 1);
   paso('un artículo en $0 (CR-W) no sale en el ticket');
   // cotización
-  await page.click('.btn:has-text("Cotización")');
+  await page.click('.btn:has-text("Cotizaciones")');
+  await page.click('.modal .btn:text-is("Guardar ticket como cotización")');
   await page.waitForSelector('.modal:has-text("Cotización guardada")');
   assert.match(await page.locator('.modal .ticket').innerText(), /Vigencia: 15 días/);
   assert.equal((await page.locator('.modal .ticket').innerText()).includes('CR-W'), false);
@@ -455,6 +462,7 @@ try {
   await page.evaluate(() => localStorage.removeItem('interactia_vista'));
   // Agregar cliente con tres botones
   await page.click('.btn-cab.usuario');
+  await page.click('button:text-is("AÑADIR CLIENTE NUEVO")');
   const m3 = page.locator('.modal:has(h2:text-is("Agregar cliente"))'); await m3.waitFor();
   assert.equal(await m3.locator('.modal-acciones .btn').count(), 3);
   await m3.locator('label:has(span:text-is("Nombre")) input').fill('ana perez');
@@ -463,6 +471,50 @@ try {
   const ana = await page.evaluate(async () => (await (await import('/js/db.js')).todos('clientes')).find((c) => c.nombre === 'Ana Perez'));
   assert.ok(ana);
   paso('Agregar cliente tiene 3 botones; "Añadir cliente" lo guarda sin ponerlo en el recibo');
+
+  // ---- Tickets simultáneos, cotizaciones y anticipos a la vista en el mostrador
+  await page.evaluate(() => localStorage.setItem('interactia_vista', 'todo'));
+  await nuevaVenta();
+  if (await page.locator('.tk-l').count()) { await page.click('.btn:has-text("Vaciar")'); await page.click('.modal .btn.primario, .modal .btn.peligro').catch(() => {}); }
+  await page.click('.prod:has-text("Marco QA")');
+  await page.click('.btn:has-text("Tickets")');
+  await page.waitForSelector('.modal:has(h2:text-is("Tickets abiertos"))');
+  await page.click('.modal .btn.primario:text-is("+ Nuevo ticket")');
+  await page.waitForSelector('.btn:has-text("Tickets (2)")');
+  assert.equal(await page.locator('.tk-l').count(), 0);
+  await page.click('.prod:has-text("Monofocal")');
+  await page.click('.btn:has-text("Tickets")');
+  await page.click('.modal button.fila-btn:has-text("Sin cliente")');
+  await page.waitForSelector('.tk-l:has-text("Marco QA")');
+  assert.equal(await page.locator('.tk-l:has-text("Monofocal")').count(), 0);
+  paso('Tickets: un segundo ticket simultáneo; al volver al primero cada uno conserva sus datos');
+  await page.click('.btn:has-text("Tickets")'); await page.click('.modal button.fila-btn:has-text("Sin cliente")');
+  await page.waitForSelector('.tk-l:has-text("Monofocal")');
+  await page.click('.btn:has-text("Vaciar")'); await page.click('.modal .btn.primario, .modal .btn.peligro').catch(() => {});
+  await page.click('.btn:has-text("Tickets")'); await page.click('.modal button.fila-btn:has-text("Sin cliente")');
+  await page.waitForSelector('.tk-l:has-text("Marco QA")');
+  // cotización: aparece abajo en el mostrador y se puede cargar
+  await page.click('.btn:has-text("Cotizaciones")'); await page.click('.modal .btn:text-is("Guardar ticket como cotización")');
+  await page.click('.modal .btn.primario:text-is("Listo")');
+  await page.waitForSelector('.pend-fila.cot .pend-chip');
+  assert.equal(await page.locator('.tk-l').count(), 0);
+  await page.click('.pend-fila.cot .pend-chip');
+  await page.waitForSelector('.tk-l:has-text("Marco QA")');
+  paso('Cotizaciones: se ven abajo en el mostrador y al tocarlas se cargan al ticket');
+  // anticipo: queda siempre visible abajo
+  await page.click('.btn.enorme:has-text("Cobrar")'); await page.waitForSelector('.recibo-actual');
+  await page.click('.modal-acciones .btn.primario:has-text("Cobrar")'); await page.waitForSelector('.cobro2');
+  await page.click('.btn.anticipo');
+  await page.locator('.cobro2 input[aria-label="Importe"]').first().fill('100');
+  await page.click('.modal-acciones .btn.primario:has-text("Registrar anticipo")');
+  await page.click('.modal .btn.primario:has-text("Nueva venta")');
+  await page.waitForSelector('.pend-fila.ant .pend-chip');
+  await page.click('.pend-fila.ant .pend-chip');
+  await page.click('.modal-acciones .btn.primario:has-text("Cobrar saldo")'); await page.waitForSelector('.cobro2');
+  await page.click('.modal-acciones .btn.primario:has-text("Registrar pago total")');
+  await page.waitForFunction(() => !document.querySelector('.pend-fila.ant .pend-chip'));
+  paso('Anticipos: aparecen siempre abajo del mostrador y desde ahí se cobra el saldo');
+  await page.evaluate(() => localStorage.removeItem('interactia_vista'));
 
   // Cliente nuevo: el asistente de bienvenida deja una app limpia con artículos de ejemplo de su tipo
   const ctx2 = await browser.newContext({ viewport: { width: 412, height: 860 } });

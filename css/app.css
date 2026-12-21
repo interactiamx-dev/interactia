@@ -249,3 +249,32 @@ input.grande { font-size:1.4rem; text-align:right; }
 
 .modal-acciones.compactas { flex-wrap:nowrap; gap:.4rem; } .modal-acciones.compactas .btn { padding:.55rem .55rem; font-size:.9rem; white-space:nowrap; min-width:0; }
 .formulario > .campo { margin-bottom:.45rem; }
+
+/* Cotizaciones y anticipos a la vista (óptica) */
+.venta-productos.con-pend { display:flex; flex-direction:column; }
+.venta-productos.con-pend > * { flex:none; }
+.venta-productos.con-pend > :nth-last-child(2) { flex:1 1 0; min-height:0; overflow:auto; }
+.pend { display:grid; gap:.35rem; border-top:1px solid var(--borde); padding-top:.5rem; }
+.pend-fila { display:flex; align-items:center; gap:.5rem; min-width:0; }
+.pend-tit { flex:0 0 6.2rem; font-weight:700; font-size:.85rem; display:flex; align-items:center; gap:.3rem; }
+.pend-n { background:var(--primario,#2563eb); color:#fff; border-radius:999px; font-size:.7rem; padding:0 .45rem; }
+.pend-fila.ant .pend-n { background:#d97706; }
+.pend-chips { display:flex; gap:.4rem; overflow-x:auto; min-width:0; flex:1; padding-bottom:.15rem; }
+.pend-chip { flex:0 0 auto; display:flex; flex-direction:column; align-items:flex-start; text-align:left; border:1px solid var(--borde); background:var(--papel); border-radius:10px; padding:.3rem .6rem; font:inherit; font-size:.8rem; cursor:pointer; max-width:11rem; }
+.pend-chip strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; }
+.pend-chip.ant { border-color:#d97706; }
+.pend-chip span { opacity:.75; }
+
+/* Lista de clientes (pantalla completa) */
+.modal.modal-pantalla { max-width:640px; height:100dvh; max-height:100dvh; border-radius:0; }
+@media (min-width:700px) { .modal.modal-pantalla { height:88dvh; max-height:88dvh; border-radius:18px; } }
+.cli-buscar { width:100%; margin-bottom:.6rem; }
+.cli-nuevo { width:100%; margin-bottom:.8rem; }
+.cli-seccion { font-size:.75rem; font-weight:700; letter-spacing:.04em; opacity:.65; text-transform:uppercase; padding:.4rem 0 .2rem; }
+.cli-fila { display:flex; align-items:center; }
+.cli-fila .fila-btn { flex:1; text-align:left; }
+.cli-actual { display:grid; gap:.3rem; margin-bottom:.4rem; }
+.fila-lista.actual { background:color-mix(in srgb, var(--primario,#2563eb) 10%, transparent); border-radius:10px; }
+.venta-productos.con-pend { padding-bottom:4.6rem; }
+@media (min-width:700px) { .venta-productos.con-pend { padding-bottom:.7rem; } }
+.modal.modal-pantalla .modal-cuerpo { flex:1; }
