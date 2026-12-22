@@ -11,7 +11,8 @@
   "cotizacion": {
     "_nota": "Las cotizaciones se guardan con vigencia (días que se la dices al cliente) y se borran solas pasados los meses indicados.",
     "vigencia_dias": 15,
-    "conservar_meses": 2
+    "conservar_meses": 2,
+    "mostrar_meses": true
   },
   "pagos_diferidos": {
     "_nota": "Pago a meses con tarjeta. La comisión (%) es lo que cobra el procesador y se suma al total del cliente. Revisa tus tarifas reales de Mercado Pago y ajústalas aquí.",

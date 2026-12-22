@@ -5,7 +5,8 @@ import { cargarPersonal, guardarPersonal, crearEmpleado, etiquetaSucursal, nuevo
 import { modoTema } from '../config.js';
 import { reducirLogo } from '../perfil.js';
 import { leerClienteId, estadoDrive, respaldarAhora, desconectar } from '../drive.js';
-import { icono, aCentavos, dePesos, uid as nuevoId } from '../util.js';
+import { icono, aCentavos, dePesos, uid as nuevoId, hacerReordenable } from '../util.js';
+import { esTransferencia, camposTransferencia } from '../transferencia.js';
 import { admiteMeses } from '../calc.js';
 
 export default {
@@ -342,21 +343,29 @@ export default {
       const guardar = async () => { await db.guardarAjuste('formas_pago', todas); cfg.app.formas_pago_todas = todas; cfg.app.metodos_pago = todas.filter((m) => m.activo !== false); refrescar(); };
       const editar = (m) => {
         const f = formulario([{ id: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true }, { id: 'da_cambio', etiqueta: 'Se puede pagar con más y dar cambio (efectivo)', tipo: 'si_no' }, { id: 'meses', etiqueta: 'Permite pago a meses (Mercado Pago)', tipo: 'si_no' }], m ? { ...m, meses: admiteMeses(m, todas) } : {});
-        abrirModal({ titulo: m ? 'Editar forma de pago' : 'Nueva forma de pago', cuerpo: f.el, acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
+        // Al escribir la palabra "transferencia" aparecen los datos de la cuenta
+        const cuenta = camposTransferencia(m || {}), verCuenta = () => { cuenta.el.hidden = !esTransferencia({ nombre: f.campo('nombre').value }); };
+        f.campo('nombre').addEventListener('input', verCuenta); verCuenta();
+        abrirModal({ titulo: m ? 'Editar forma de pago' : 'Nueva forma de pago', cuerpo: h('div', {}, f.el, cuenta.el), acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
           const err = f.validar(); if (err) { toast(err, 'error'); return false; }
           const v = f.leer();
+          if (esTransferencia(v)) { const c = cuenta.leer(); if (c.error) { toast(c.error, 'error'); return false; } Object.assign(v, c.datos); }
           if (m) Object.assign(m, v); else todas = [...todas, { id: 'p' + nuevoId(), ...v, activo: true }];
           await guardar();
         } }] });
       };
-      return [
-        h('div', { class: 'vista-cab' }, h('h2', {}, 'Formas de pago'), btnC('+ Agregar', () => editar(null))),
-        h('div', { class: 'lista' }, todas.map((m) => fila(m.nombre, [m.da_cambio ? 'Da cambio' : null, admiteMeses(m, todas) ? 'Permite meses' : null, m.activo === false ? 'Desactivada' : null].filter(Boolean).join(' · '),
+      const lista = h('div', { class: 'lista reordenable' }, todas.map((m) => { const r = fila(m.nombre, [m.da_cambio ? 'Da cambio' : null, admiteMeses(m, todas) ? 'Permite meses' : null, esTransferencia(m) ? (m.clabe || m.cuenta ? 'Con datos de cuenta' : 'Faltan datos de la cuenta') : null, m.activo === false ? 'Desactivada' : null].filter(Boolean).join(' · '),
           btnC('Editar', () => editar(m)),
           btnC(m.activo === false ? 'Activar' : 'Desactivar', async () => {
             if (m.activo !== false && todas.filter((x) => x.activo !== false).length === 1) return toast('Debe quedar al menos una forma de pago activa', 'error');
             m.activo = m.activo === false; await guardar();
-          })))),
+          }));
+        r.dataset.id = m.id; r.prepend(h('span', { class: 'asa', title: 'Arrastra para cambiar el orden' }, icono('asa'))); return r; }));
+      hacerReordenable(lista, async (ids) => { todas = ids.map((id) => todas.find((x) => x.id === id)); await guardar(); toast('Orden guardado', 'ok'); });
+      return [
+        h('div', { class: 'vista-cab' }, h('h2', {}, 'Formas de pago'), btnC('+ Agregar', () => editar(null))),
+        h('p', { class: 'sub' }, 'Deja pulsada una forma de pago y muévela arriba o abajo. Ese mismo orden sale en Cobro.'),
+        lista,
       ];
     }
 

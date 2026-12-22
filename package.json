@@ -7,6 +7,6 @@
   "scripts": {
     "servir": "node tools/servir.mjs",
     "test": "node --test tests/calc.test.mjs tests/drive.test.mjs",
-    "test:e2e": "node tests/e2e.mjs"
+    "test:e2e": "node tests/e2e.mjs && node tests/e2e-cobro.mjs"
   }
 }

@@ -41,6 +41,8 @@ export function ticketNodo(v, cfg) {
     v.cambio ? fila('Cambio', money(v.cambio)) : null,
     v.saldo ? fila('SALDO POR COBRAR', money(v.saldo), 'tk-total') : null,
     v.saldo ? (v.programados?.length ? v.programados : v.programado ? [v.programado] : []).filter((x) => x.fecha || x.monto).map((x, i) => fila(`Pago programado ${i + 1}${x.fecha ? ' · ' + x.fecha.split('-').reverse().join('/') : ''}`, money(x.monto || 0))) : null,
+    v.opcionesMeses?.length ? h('div', { class: 'tk-meses' }, h('hr'), h('div', { class: 'tk-centro tk-total' }, 'O PÁGALO A MESES'),
+      v.opcionesMeses.map((o) => h('div', {}, fila(`${o.meses} pagos de`, money(o.mensual), 'tk-total'), fila('Total a ' + o.meses + ' meses', money(o.total)))), h('hr')) : null,
     v.cotizacion ? h('div', { class: 'tk-centro tk-total' }, `Vigencia: ${v.cotizacion.vigenciaDias} días`) : null,
     v.cotizacion?.hasta ? h('div', { class: 'tk-centro' }, 'Válida hasta ' + new Date(v.cotizacion.hasta).toLocaleDateString('es-MX')) : null,
     v.nota ? h('div', { class: 'tk-nota' }, v.nota) : null,
@@ -73,6 +75,10 @@ export function textoRecibo(v, cfg) {
   for (const p of v.pagos || []) {
     l.push(`${nombrePago(p)}: ${money(p.recibido ?? p.monto)}`);
     if (p.plazo) l.push(`*${p.plazo.meses} pagos mensuales de ${money(mensualidad(p))}*`);
+  }
+  if (v.opcionesMeses?.length) {
+    l.push('', '*O PÁGALO A MESES*');
+    for (const o of v.opcionesMeses) l.push(`*${o.meses} pagos de ${money(o.mensual)}* (total ${money(o.total)})`);
   }
   if (v.saldo) l.push(`*Saldo por cobrar: ${money(v.saldo)}*`);
   const prog = (v.programados?.length ? v.programados : v.programado ? [v.programado] : []).filter((x) => x.fecha || x.monto);
