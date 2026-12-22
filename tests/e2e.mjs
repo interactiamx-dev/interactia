@@ -509,8 +509,10 @@ try {
   await page.click('.modal .btn.primario:has-text("Compartir")');
   await page.waitForSelector('.pend-btn.ant .pend-n:text-is("1")');
   await page.click('.pend-btn.ant'); await page.click('.modal button.fila-btn');
+  await page.waitForSelector('.recibo-actual:has-text("Saldo por cobrar")');
   await page.click('.modal-acciones .btn.primario:has-text("Cobrar saldo")'); await page.waitForSelector('.cobro2');
   await page.click('.modal-acciones .btn.primario:has-text("Registrar pago total")');
+  await page.click('.modal .btn.primario:has-text("Compartir")');
   await page.waitForSelector('.pend-btn.ant .pend-n:text-is("0")');
   paso('Anticipos: botón abajo, lista en filas y desde ahí se cobra el saldo');
   // armazón o micas obligan a poner cliente; accesorios permiten Cliente mostrador

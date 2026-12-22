@@ -61,6 +61,7 @@ export async function reciboActual(api) {
         ? h('div', { class: 'ra-cols' },
           h('div', {}, h('div', { class: 'ra-et' }, 'Paciente'), h('strong', {}, cliente.nombre),
             cliente.edad ? h('div', {}, cliente.edad + ' años') : null,
+            contactoIconos(cliente.telefono),
             cliente.diabetes || cliente.hipertension ? h('div', { class: 'ra-et' }, [cliente.diabetes && 'Diabetes', cliente.hipertension && 'Hipertensión'].filter(Boolean).join(' · ')) : null),
           par ? h('div', {}, h('div', { class: 'ra-et' }, par.relacion || 'Acompañante'), h('strong', {}, par.acompanante || ''), par.telefono ? h('div', {}, par.telefono) : null) : null)
         : h('button', { class: 'btn-enlace', type: 'button', onclick: async () => { await api.elegirCliente(); setTimeout(pintar, 400); } }, '+ Agregar cliente al recibo'));
@@ -82,7 +83,9 @@ export async function reciboActual(api) {
           h('span', {}, `Agregar IVA (${tasa}%)`)),
         tot.descuento ? h('div', { class: 'ra-sub' }, h('span', {}, 'Descuento'), h('span', {}, '−' + money(tot.descuento))) : null,
         recargo() ? h('div', { class: 'ra-sub' }, h('span', {}, `Pago a ${car().plazo.meses} meses (${cfg.flujos.pagos_diferidos?.proveedor || 'tarjeta'})`), h('span', {}, '+' + money(recargo()))) : null,
-        h('div', { class: 'ra-total' }, h('span', {}, 'Total'), h('strong', {}, money(total()))))].filter(Boolean));
+        h('div', { class: 'ra-total' }, h('span', {}, 'Total'), h('strong', {}, money(total()))),
+        car().anticipoId ? h('div', { class: 'ra-sub' }, h('span', {}, `Ya pagado (anticipo #${car().anticipoFolio})`), h('span', {}, '−' + money(car().anticipoPagado || 0))) : null,
+        car().anticipoId ? h('div', { class: 'ra-total' }, h('span', {}, 'Saldo por cobrar'), h('strong', {}, money(total() - (car().anticipoPagado || 0)))) : null)].filter(Boolean));
   }
 
   const diferido = cfg.flujos.pagos_diferidos?.activo;
@@ -90,9 +93,15 @@ export async function reciboActual(api) {
     titulo: 'Recibo actual', cuerpo: cont, ancho: '560px',
     acciones: [
       diferido ? { texto: iconoPlazos(26), clase: 'plazos-btn', onClick: () => { abrirPlazos(api, pintar); return false; } } : null,
-      { texto: 'Cotización', onClick: async () => { await api.cotizacion(); } },
-      { texto: 'Cobrar', clase: 'primario', onClick: () => {
+      car().anticipoId ? null : { texto: 'Cotización', onClick: async () => { await api.cotizacion(); } },
+      { texto: car().anticipoId ? 'Cobrar saldo' : 'Cobrar', clase: 'primario', onClick: () => {
         if (cfg.flujos.venta.pedir_cliente && !car().clienteId) { toast('Falta elegir el cliente', 'error'); return false; }
+        if (car().anticipoId) {
+          const saldo = total() - (car().anticipoPagado || 0);
+          if (saldo <= 0) { toast('El total ya está cubierto: quita o ajusta artículos', 'error'); return false; }
+          abrirCobro({ cfg, total: saldo, permitirAnticipo: false, titulo: 'Cobrar saldo', alRegistrar: async (pagos) => { const v = await api.registrar(pagos, {}); m.cerrar(); return v; } });
+          return false;
+        }
         abrirCobro({ cfg, total: total(), permitirAnticipo: true, plazo: car().plazo, alRegistrar: async (pagos, extra) => { const v = await api.registrar(pagos, extra); m.cerrar(); return v; } });
         return false;
       } },
@@ -262,4 +271,20 @@ export function abrirCobro({ cfg, total: T, permitirAnticipo = true, plazo = nul
   };
   pintar();
   return m;
+}
+
+const SVG_WA = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="#25D366" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/><path fill="#fff" d="M8.6 7.2c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.4-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.400 3.800 2.200.9 2.600.7 3.100.6.500-.1 1.500-.6 1.700-1.200.2-.6.2-1.100.1-1.200-.1-.1-.2-.2-.5-.3l-1.600-.8c-.2-.1-.4-.1-.5.100l-.7.900c-.1.200-.3.200-.5.100-.2-.1-1-.4-1.900-1.200-.7-.6-1.200-1.400-1.300-1.600-.1-.2 0-.4.100-.5l.4-.4c.1-.1.2-.3.200-.4.100-.1 0-.3 0-.4z"/></svg>';
+const SVG_TEL = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6.600 10.800a15 15 0 0 0 6.600 6.600l2.200-2.200a1 1 0 0 1 1-.25c1.100.37 2.300.57 3.600.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.500a1 1 0 0 1 1 1c0 1.300.2 2.500.57 3.600a1 1 0 0 1-.25 1z"/></svg>';
+/** Iconos para escribirle o llamarle al cliente desde el recibo (usa el teléfono que se registró). */
+export function contactoIconos(telefono) {
+  const tel = String(telefono || '').replace(/\D/g, '');
+  if (tel.length < 10) return null;
+  const mk = (html, href, etiqueta, extra = {}) => {
+    const a = h('a', { class: 'ra-contacto-ico', href, 'aria-label': etiqueta, title: etiqueta, onclick: (e) => e.stopPropagation(), ...extra });
+    a.innerHTML = html; return a;
+  };
+  return h('div', { class: 'ra-contacto' },
+    mk(SVG_WA, `https://wa.me/52${tel.slice(-10)}`, 'Escribir por WhatsApp', { target: '_blank', rel: 'noopener' }),
+    mk(SVG_TEL, `tel:+52${tel.slice(-10)}`, 'Llamar'),
+    h('span', { class: 'sub' }, tel.slice(-10)));
 }

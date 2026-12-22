@@ -75,3 +75,29 @@ export function textoRecibo(v, cfg) {
   if (n.pie_ticket && !v.cotizacion) { l.push(''); l.push(n.pie_ticket); }
   return l.join('\n');
 }
+
+/** Convierte el ticket que se ve en pantalla en una imagen PNG (tal cual se ve). Regresa un Blob. */
+export async function ticketImagen(nodo) {
+  const w = nodo.offsetWidth, hh = nodo.offsetHeight, esc = 2, pad = 16;
+  const copia = nodo.cloneNode(true);
+  const orig = [nodo, ...nodo.querySelectorAll('*')], cop = [copia, ...copia.querySelectorAll('*')];
+  orig.forEach((o, i) => { const cs = getComputedStyle(o); let t = ''; for (const k of cs) t += `${k}:${cs.getPropertyValue(k)};`; cop[i].setAttribute('style', t); });
+  copia.style.margin = '0'; copia.style.border = '0'; copia.style.maxWidth = 'none';
+  // El logotipo se incrusta como dato para que viaje dentro de la imagen
+  for (const [i, o] of orig.entries()) {
+    if (o.tagName !== 'IMG') continue;
+    try {
+      if (!o.complete) await o.decode();
+      const c = document.createElement('canvas'); c.width = o.naturalWidth || 200; c.height = o.naturalHeight || 80;
+      c.getContext('2d').drawImage(o, 0, 0); cop[i].setAttribute('src', c.toDataURL('image/png')); cop[i].style.filter = 'none';
+    } catch { cop[i].remove(); }
+  }
+  copia.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${hh}"><foreignObject x="0" y="0" width="100%" height="100%">${new XMLSerializer().serializeToString(copia)}</foreignObject></svg>`;
+  const img = new Image();
+  await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('No se pudo armar la imagen')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+  const cv = document.createElement('canvas'); cv.width = (w + pad * 2) * esc; cv.height = (hh + pad * 2) * esc;
+  const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+  cx.drawImage(img, pad * esc, pad * esc, w * esc, hh * esc);
+  return new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('No se pudo crear la imagen'))), 'image/png'));
+}

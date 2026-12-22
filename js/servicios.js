@@ -99,11 +99,30 @@ export async function ajustarExistencia(productoId, modo, cantidad, motivo) {
 }
 
 /** Cobra todo o parte del saldo de una venta con anticipo. Al llegar a $0 queda completada. */
-export async function cobrarSaldo(cfg, id, pagos) {
+export async function cobrarSaldo(cfg, id, pagos, carrito = null) {
   const metodos = cfg.app.metodos_pago;
-  return db.transaccion(['ventas'], async (tx) => {
+  return db.transaccion(['ventas', 'productos', 'movimientos'], async (tx) => {
     const v = await tx.obtener('ventas', id);
     if (!v || v.estado !== 'pendiente') throw new Error('Este recibo no tiene saldo pendiente');
+    const fecha = hoyISO();
+    // Si al cobrar se agregaron o cambiaron artículos, el recibo se actualiza con el nuevo total
+    if (carrito) {
+      const tot = totalesTicket(carrito, cfg.app.impuestos);
+      const plazo = carrito.plazo?.meses ? carrito.plazo : null;
+      const recargo = plazo ? totalConPlazo(tot.total, plazo.comision) - tot.total : 0;
+      const nuevas = carrito.lineas.map((l, i) => ({
+        productoId: l.productoId, nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, costo: l.costo || 0,
+        vendidoPor: l.vendidoPor, nota: l.nota || '', subtotal: tot.lineas[i].subtotal, descuento: tot.lineas[i].descuento, neto: tot.lineas[i].neto, impuesto: tot.lineas[i].impuesto,
+      }));
+      await moverInventario(tx, v.lineas, +1, 'ajuste', `Recibo #${v.folio} actualizado`, fecha, v.id);
+      await moverInventario(tx, nuevas, -1, 'venta', `Recibo #${v.folio} actualizado`, fecha, v.id);
+      const pagado = v.pagos.reduce((a, p) => a + p.monto, 0);
+      v.lineas = nuevas; v.subtotal = tot.subtotal; v.descuento = tot.descuento; v.impuestos = tot.impuestos; v.recargo = recargo;
+      v.plazos = plazo ? { meses: plazo.meses, comision: plazo.comision } : null; v.total = tot.total + recargo;
+      v.descuentoInfo = carrito.descuento ? { nombre: carrito.descuento.nombre, tipo: carrito.descuento.tipo, valor: carrito.descuento.valor } : null;
+      v.saldo = v.total - pagado;
+      if (v.saldo <= 0) throw new Error('El nuevo total no deja saldo por cobrar');
+    }
     const ev = evaluarPagos(v.saldo, pagos, metodos);
     if (!ev.ok) throw new Error('El pago no cubre el saldo');
     let cambioPorDar = ev.cambio;
@@ -111,7 +130,7 @@ export async function cobrarSaldo(cfg, id, pagos) {
       const m = metodos.find((x) => x.id === p.metodo);
       let aplicado = p.monto;
       if (m?.da_cambio && cambioPorDar > 0) { const d = Math.min(cambioPorDar, aplicado); aplicado -= d; cambioPorDar -= d; }
-      v.pagos.push({ metodo: p.metodo, nombre: m?.nombre || p.metodo, monto: aplicado, recibido: p.monto, fecha: hoyISO(), saldoPago: true });
+      v.pagos.push({ metodo: p.metodo, nombre: m?.nombre || p.metodo, monto: aplicado, recibido: p.monto, fecha, saldoPago: true });
     }
     v.saldo = 0; v.programado = null; v.programados = []; v.estado = 'completada'; v.cambio = ev.cambio;
     await tx.guardar('ventas', v);
