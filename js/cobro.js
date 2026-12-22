@@ -257,7 +257,7 @@ export function abrirCobro({ cfg, total: T, permitirAnticipo = true, meses = fal
     const saldo = h('div', { class: 'ra-sub' }, h('span', {}, 'Saldo por cobrar'), h('strong', { class: 'saldo' }, ''));
     const cambioFila = h('div', { class: 'ra-sub cambio', hidden: true }, h('span', {}, 'Cambio'), h('strong', { class: 'cambio-v' }, ''));
     cuerpo.replaceChildren(por, aviso, ...cajas, botones, saldo, cambioFila);
-    cuerpo._refs = refs; cuerpo._saldo = saldo.querySelector('.saldo'); cuerpo._cambio = cambioFila; cuerpo._aviso = aviso;
+    cuerpo._refs = refs; cuerpo._saldo = saldo.querySelector('.saldo'); cuerpo._cambio = cambioFila; cuerpo._aviso = aviso; cuerpo._por = por;
     btnOk.textContent = modo === 'anticipo' ? 'Registrar anticipo' : 'Registrar pago total';
     sincronizar();
   }
@@ -269,10 +269,11 @@ export function abrirCobro({ cfg, total: T, permitirAnticipo = true, meses = fal
     filas.forEach((f, i) => { const d = refs.det?.[i]; if (!d) return;
       const t = f.monto + recargoDe(f);
       d.replaceChildren(...(f.plazo && f.monto ? [
-        h('div', { class: 'ra-sub' }, h('span', {}, 'Cobrar en la terminal'), h('strong', {}, money(t))),
+        h('div', { class: 'ra-sub grande terminal' }, h('span', {}, 'Cobrar en la terminal'), h('strong', {}, money(t))),
         h('div', { class: 'sub' }, `${f.plazo.meses} pagos mensuales de ${money(Math.ceil(t / f.plazo.meses))}`)] : [])); });
     const com = filas.reduce((a, f) => a + recargoDe(f), 0);
     cuerpo._aviso.hidden = !com;
+    cuerpo._por.classList.toggle('con-meses', !!com); // con meses resalta lo que se cobra en la terminal
     cuerpo._aviso.replaceChildren(h('div', { class: 'ra-sub' }, h('span', {}, 'Comisión por meses'), h('span', {}, '+' + money(com))),
       h('div', { class: 'ra-sub' }, h('span', {}, 'Total con comisión'), h('strong', { class: 'total-com' }, money(T + com))));
     let ok;
