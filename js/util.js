@@ -217,3 +217,40 @@ for (const nombre of ['replaceChildren', 'append', 'prepend']) {
     if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit'].includes(e.target.type)) setTimeout(() => e.target.blur(), 0);
   });
 }
+
+/** Importe con comas, sin tope: 134560 → "1,345.60". */
+export const importe = (centavos) => dePesos(centavos).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+/** Pone las comas mientras se escribe, sin mover el cursor de lugar. */
+export function comasAlEscribir(inp) {
+  const utiles = (t) => t.replace(/[^0-9.]/g, '').length;
+  const antes = utiles(inp.value.slice(0, inp.selectionStart ?? inp.value.length));
+  const [ent, ...dec] = inp.value.replace(/[^0-9.]/g, '').split('.');
+  inp.value = ent.slice(0, 8).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (dec.length ? '.' + dec.join('').slice(0, 2) : '');
+  let pos = 0; for (let n = 0; pos < inp.value.length && n < antes; pos++) if (inp.value[pos] !== ',') n++;
+  if (document.activeElement === inp) inp.setSelectionRange(pos, pos);
+}
+
+/** Lista que se reordena: se deja pulsado un renglón (o se toma del asa ⠿) y se mueve arriba o abajo. */
+export function hacerReordenable(lista, alSoltar) {
+  let fila = null, reloj = null, y0 = 0, movio = false;
+  const tomar = (f, id) => { fila = f; movio = false; f.classList.add('arrastrando'); try { lista.setPointerCapture(id); } catch { /* el dedo ya se levantó */ } navigator.vibrate?.(20); };
+  lista.addEventListener('pointerdown', (e) => {
+    const f = e.target.closest('[data-id]'); if (!f || e.target.closest('button')) return;
+    y0 = e.clientY;
+    if (e.target.closest('.asa')) tomar(f, e.pointerId); else reloj = setTimeout(() => tomar(f, e.pointerId), 300);
+  });
+  lista.addEventListener('pointermove', (e) => {
+    if (!fila) { if (Math.abs(e.clientY - y0) > 8) clearTimeout(reloj); return; }
+    const otras = [...lista.querySelectorAll('[data-id]')].filter((f) => f !== fila);
+    const despues = otras.find((f) => { const r = f.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; }) || null;
+    if (despues !== fila.nextElementSibling) { lista.insertBefore(fila, despues); movio = true; }
+  });
+  lista.addEventListener('touchmove', (e) => { if (fila) e.preventDefault(); }, { passive: false });
+  lista.addEventListener('contextmenu', (e) => { if (fila) e.preventDefault(); });
+  const soltar = () => {
+    clearTimeout(reloj); if (!fila) return;
+    fila.classList.remove('arrastrando'); fila = null;
+    if (movio) alSoltar([...lista.querySelectorAll('[data-id]')].map((f) => f.dataset.id));
+  };
+  lista.addEventListener('pointerup', soltar); lista.addEventListener('pointercancel', soltar);
+}

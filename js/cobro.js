@@ -1,7 +1,8 @@
 // Pantallas de cobro: "Recibo actual" (revisar antes de cobrar), "Cobro" (forma de pago, dividir, anticipo)
 // y "Pago a plazos" (meses con tarjeta). Sin dependencias; recibe todo lo que necesita en `api`.
 import * as db from './db.js';
-import { h, money, abrirModal, toast, aCentavos, dePesos } from './util.js';
+import { h, money, abrirModal, toast, aCentavos, importe, comasAlEscribir } from './util.js';
+import { esTransferencia, abrirTransferencia } from './transferencia.js';
 import { evaluarPagos, totalConPlazo, recargoPlazo, admiteMeses } from './calc.js';
 import { abrirFormCliente, abrirGraduacion, tablaGraduacion } from './views/clientes.js';
 
@@ -98,7 +99,7 @@ export async function reciboActual(api) {
   const m = abrirModal({
     titulo: 'Recibo actual', cuerpo: cont, ancho: '560px',
     acciones: [
-      diferido && !car().anticipoId ? { texto: iconoPlazos(26), clase: 'plazos-btn', onClick: () => { abrirPlazos(api, pintar); return false; } } : null,
+      diferido && !car().anticipoId ? { texto: iconoPlazos(26), clase: 'plazos-btn', onClick: () => { abrirPlazos({ cfg, base: base(), actual: car().plazo, alElegir: (p) => { car().plazo = p; api.persistir(); pintar(); } }); return false; } } : null,
       car().anticipoId ? null : { texto: 'Cotización', onClick: async () => { await api.cotizacion(); } },
       { texto: car().anticipoId ? 'Cobrar saldo' : 'Cobrar', clase: 'primario', onClick: () => {
         if (cfg.flujos.venta.pedir_cliente && !car().clienteId) { toast('Falta elegir el cliente', 'error'); return false; }
@@ -118,11 +119,10 @@ export async function reciboActual(api) {
 }
 
 // ---------------------------------------------------------------- Pago a plazos
-export function abrirPlazos(api, alCambiar) {
-  const { cfg } = api;
+/** Tabla de comisiones por plazo. alElegir recibe { meses, comision } o null (quitar el plazo). */
+export function abrirPlazos({ cfg, base, actual = null, alElegir }) {
   const conf = cfg.flujos.pagos_diferidos || { plazos: [] };
-  const base = api.totales().total;
-  let sel = api.carrito().plazo?.meses || null;
+  let sel = actual?.meses || null;
   const lista = h('div', { class: 'plazos-lista' });
   const nota = h('p', { class: 'sub' });
   const pintar = () => {
@@ -143,11 +143,11 @@ export function abrirPlazos(api, alCambiar) {
       h('p', { class: 'sub' }, 'Elige el plazo para ver el desglose'), lista, nota),
     acciones: [
       { texto: 'Volver' },
-      api.carrito().plazo ? { texto: 'Quitar plazo', onClick: () => { api.carrito().plazo = null; api.persistir(); alCambiar?.(); } } : null,
+      actual ? { texto: 'Quitar plazo', onClick: () => { alElegir(null); } } : null,
       { texto: 'Usar este plazo', clase: 'primario', onClick: () => {
         const p = conf.plazos.find((x) => x.meses === sel);
         if (!p) { toast('Elige un plazo', 'error'); return false; }
-        api.carrito().plazo = { meses: p.meses, comision: p.comision }; api.persistir(); alCambiar?.();
+        alElegir({ meses: p.meses, comision: p.comision });
       } },
     ].filter(Boolean),
   });
@@ -162,10 +162,12 @@ export function abrirPlazos(api, alCambiar) {
  */
 export function abrirCobro({ cfg, total: T, permitirAnticipo = true, meses = false, plazo = null, titulo = 'Cobro', alRegistrar }) {
   const metodos = cfg.app.metodos_pago;
-  const primero = (metodos.find((x) => x.da_cambio) || metodos[0])?.id;
+  const primero = (metodos.find((x) => /efectivo/i.test(x.nombre)) || metodos.find((x) => x.da_cambio) || metodos[0])?.id; // Cobro siempre empieza en Efectivo
   let modo = 'total'; // total | dividir | anticipo
   const plazos = meses && cfg.flujos.pagos_diferidos?.activo ? cfg.flujos.pagos_diferidos.plazos : [];
   const conMeses = (id) => plazos.length > 0 && admiteMeses(metodos.find((x) => x.id === id), metodos);
+  const metodoDe = (f) => metodos.find((x) => x.id === f.metodo);
+  const verTransferencia = (f) => abrirTransferencia({ metodo: metodoDe(f), monto: f.monto });
   const recargoDe = (f) => (f.plazo ? recargoPlazo(f.monto, f.plazo.comision) : 0);
   const metodoMeses = plazo && metodos.find((x) => conMeses(x.id))?.id; // si ya eligió plazo en el recibo, empieza con esa forma de pago
   let filas = [{ metodo: metodoMeses || primero, monto: T, manual: false, plazo: metodoMeses ? plazo : null }];
@@ -191,8 +193,8 @@ export function abrirCobro({ cfg, total: T, permitirAnticipo = true, meses = fal
     const refs = [];
     const caja = (leyenda, contenido) => h('fieldset', { class: 'cobro-caja' }, h('legend', {}, leyenda), contenido);
     const filaPago = (f, i, leyenda) => {
-      const inp = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0.00', 'aria-label': 'Importe', value: f.monto ? dePesos(f.monto) : '',
-        oninput: () => { f.monto = Math.min(aCentavos(inp.value.replace(/[^0-9.]/g, '')), 9999999999); f.manual = true; repartir(i); sincronizar(); } });
+      const inp = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0.00', 'aria-label': 'Importe', value: f.monto ? importe(f.monto) : '',
+        onblur: () => { inp.value = f.monto ? importe(f.monto) : ''; }, oninput: () => { comasAlEscribir(inp); f.monto = Math.min(aCentavos(inp.value.replace(/[^0-9.]/g, '')), 9999999999); f.manual = true; repartir(i); sincronizar(); } });
       refs[i] = inp;
       const quitar = modo === 'dividir' && filas.length > 1 ? h('button', { class: 'btn-enlace quitar-pago', type: 'button', onclick: () => {
         filas.splice(i, 1);
@@ -201,8 +203,9 @@ export function abrirCobro({ cfg, total: T, permitirAnticipo = true, meses = fal
       } }, '✕ Quitar este pago') : null;
       return caja(leyenda, h('div', {}, h('div', { class: 'cobro-2col' },
         h('label', { class: 'campo' }, h('span', {}, 'Forma'),
-          h('select', { onchange: (e) => { f.metodo = e.target.value; if (!conMeses(f.metodo)) f.plazo = null; pintar(); } }, metodos.map((x) => h('option', { value: x.id, selected: x.id === f.metodo }, x.nombre)))),
-        h('label', { class: 'campo' }, h('span', {}, 'Importe'), inp)), mesesDe(f, i), quitar));
+          h('select', { onchange: (e) => { f.metodo = e.target.value; if (!conMeses(f.metodo)) f.plazo = null; pintar(); if (esTransferencia(metodoDe(f))) verTransferencia(f); } }, metodos.map((x) => h('option', { value: x.id, selected: x.id === f.metodo }, x.nombre)))),
+        h('label', { class: 'campo' }, h('span', {}, 'Importe'), inp)), mesesDe(f, i),
+        esTransferencia(metodoDe(f)) ? h('button', { class: 'btn ver-cuenta', type: 'button', onclick: () => verTransferencia(f) }, 'Ver datos de la cuenta y QR') : null, quitar));
     };
     // Al elegir una forma de pago que permite meses (Tarjeta MP) aparece el plazo de ESE pago
     const mesesDe = (f, i) => {
@@ -210,7 +213,10 @@ export function abrirCobro({ cfg, total: T, permitirAnticipo = true, meses = fal
       const op = (p) => { const on = (f.plazo?.meses || 0) === (p?.meses || 0);
         return h('button', { class: 'mes-op' + (on ? ' on' : ''), type: 'button', 'aria-pressed': String(on), onclick: () => { f.plazo = p ? { meses: p.meses, comision: p.comision } : null; pintar(); } }, p ? String(p.meses) : '1 pago'); };
       const det = h('div', { class: 'meses-det' }); (refs.det ||= [])[i] = det;
-      return h('div', { class: 'meses' }, h('div', { class: 'meses-tit' }, iconoPlazos(20), 'Pago a meses'), h('div', { class: 'meses-ops' }, op(null), plazos.map(op)), det);
+      return h('div', { class: 'meses' }, h('button', { class: 'meses-tit', type: 'button', onclick: () => {
+        if (!f.monto) return toast('Primero escribe el importe', 'aviso');
+        abrirPlazos({ cfg, base: f.monto, actual: f.plazo, alElegir: (p) => { f.plazo = p; pintar(); } });
+      } }, iconoPlazos(26), 'Pago a meses', h('span', { class: 'meses-ver' }, 'Ver tabla ›')), h('div', { class: 'meses-ops' }, op(null), plazos.map(op)), det);
     };
     const por = h('div', { class: 'ra-sub grande' }, h('span', {}, 'Por cobrar'), h('strong', {}, money(T)));
     const aviso = h('div', { class: 'cobro-comision', hidden: true });
@@ -218,8 +224,8 @@ export function abrirCobro({ cfg, total: T, permitirAnticipo = true, meses = fal
     if (modo === 'anticipo') {
       cajas = [filaPago(filas[0], 0, 'Recibido ahora 1'), ...progs.map((x, k) => {
         const inpFecha = h('input', { type: 'date', value: x.fecha, 'aria-label': 'Fecha del pago', onchange: () => { x.fecha = inpFecha.value; } });
-        const inpProg = h('input', { type: 'text', inputmode: 'decimal', placeholder: '0.00', 'aria-label': 'Importe programado', value: x.monto ? dePesos(x.monto) : '',
-          oninput: () => { x.monto = Math.min(aCentavos(inpProg.value.replace(/[^0-9.]/g, '')), 9999999999); sincronizar(); } });
+        const inpProg = h('input', { type: 'text', inputmode: 'decimal', placeholder: '0.00', 'aria-label': 'Importe programado', value: x.monto ? importe(x.monto) : '',
+          onblur: () => { inpProg.value = x.monto ? importe(x.monto) : ''; }, oninput: () => { comasAlEscribir(inpProg); x.monto = Math.min(aCentavos(inpProg.value.replace(/[^0-9.]/g, '')), 9999999999); sincronizar(); } });
         (refs.prog ||= [])[k] = inpProg;
         const quitarP = progs.length > 1 ? h('button', { class: 'btn-enlace quitar-pago', type: 'button', onclick: () => { progs.splice(k, 1); repartirProg(); pintar(); } }, '✕ Quitar este pago') : null;
         return caja(`Programado ${k + 2}`, h('div', {}, h('div', { class: 'cobro-2col' }, h('label', { class: 'campo' }, h('span', {}, 'Fecha (opcional)'), inpFecha), h('label', { class: 'campo' }, h('span', {}, 'Importe'), inpProg)), quitarP));
@@ -257,8 +263,8 @@ export function abrirCobro({ cfg, total: T, permitirAnticipo = true, meses = fal
 
   function sincronizar() {
     const refs = cuerpo._refs || [];
-    filas.forEach((f, i) => { const r = refs[i]; if (r && document.activeElement !== r) r.value = f.monto ? dePesos(f.monto) : ''; });
-    if (modo === 'anticipo' && refs.prog) progs.forEach((x, k) => { const r = refs.prog[k]; if (r && document.activeElement !== r) r.value = x.monto ? dePesos(x.monto) : ''; });
+    filas.forEach((f, i) => { const r = refs[i]; if (r && document.activeElement !== r) r.value = f.monto ? importe(f.monto) : ''; });
+    if (modo === 'anticipo' && refs.prog) progs.forEach((x, k) => { const r = refs.prog[k]; if (r && document.activeElement !== r) r.value = x.monto ? importe(x.monto) : ''; });
     filas.forEach((f, i) => { const d = refs.det?.[i]; if (!d) return;
       const t = f.monto + recargoDe(f);
       d.replaceChildren(...(f.plazo && f.monto ? [

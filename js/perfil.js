@@ -22,11 +22,11 @@ export async function aplicarPerfil(id, { nombre, logo, conEjemplos = true, resp
   if (conEjemplos && id !== 'vacio') await cargarCatalogoInicial();
 }
 
-export async function reducirLogo(archivo) {
+export async function reducirLogo(archivo, max = 500) {
   const url = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(archivo); });
   const img = new Image();
   await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('No pude leer esa imagen')); img.src = url; });
-  const w = Math.min(500, img.width), c = document.createElement('canvas');
+  const w = Math.min(max, img.width), c = document.createElement('canvas');
   c.width = w; c.height = Math.round((img.height * w) / img.width);
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.85);

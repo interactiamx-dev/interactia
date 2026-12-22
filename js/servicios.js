@@ -1,6 +1,6 @@
 // Operaciones que tocan varias tablas a la vez (venta, anulación, ajuste de inventario).
 import * as db from './db.js';
-import { totalesTicket, evaluarPagos, recargoPlazo } from './calc.js';
+import { totalesTicket, evaluarPagos, recargoPlazo, totalConPlazo } from './calc.js';
 import { uid, hoyISO } from './util.js';
 import { etiquetaSucursal } from './acceso.js';
 
@@ -173,10 +173,13 @@ export async function limpiarCotizaciones() {
 /** Arma algo parecido a una venta para dibujar el recibo de una cotización. */
 export function cotizacionComoRecibo(cfg, c) {
   const tot = totalesTicket(c, cfg.app.impuestos);
+  const dif = cfg.flujos.pagos_diferidos;
+  const opcionesMeses = dif?.activo && cfg.flujos.cotizacion?.mostrar_meses !== false
+    ? dif.plazos.map((p) => { const t = totalConPlazo(tot.total, p.comision); return { meses: p.meses, total: t, mensual: Math.ceil(t / p.meses) }; }) : [];
   return {
     id: c.id, folio: 'C' + c.folioCot, fecha: c.fecha, estado: 'cotizacion', cotizacion: { vigenciaDias: c.vigenciaDias, hasta: c.venceVigencia },
     lineas: c.lineas.map((l, i) => ({ nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, vendidoPor: l.vendidoPor, nota: l.nota || '', orden: l.orden ?? 99, subtotal: tot.lineas[i].subtotal })),
     descuentoInfo: c.descuento ? { nombre: c.descuento.nombre } : null, subtotal: tot.subtotal, descuento: tot.descuento, impuestos: tot.impuestos, total: tot.total,
-    pagos: [], cambio: 0, clienteNombre: c.clienteNombre || '', sucursal: '', nota: c.nota || '', saldo: 0,
+    pagos: [], cambio: 0, clienteNombre: c.clienteNombre || '', sucursal: '', nota: c.nota || '', saldo: 0, opcionesMeses,
   };
 }
