@@ -64,6 +64,8 @@ export default {
     const vista = localStorage.getItem('interactia_vista') || cfg.ui.venta?.vista_mostrador || 'filas'; // filas | cuadros | todo
     let catSel = vista === 'todo' ? '' : null; // null = pantalla de categorías
     let q = '';
+    let edicion = false;
+    const banner = h('div', { class: 'banner-edicion', hidden: true });
     let filtro = null; // {eje, valor}: opción elegida dentro de una categoría (ej. Línea → Económica)
 
     const persistir = () => db.guardarAjuste('carrito', carrito);
@@ -152,9 +154,31 @@ export default {
     }
 
     // Un toque agrega el artículo; otro toque sobre uno ya elegido lo quita del ticket.
+    // Cuando vienes de "Recibo actual" (modo edición) elegir otro cambia el anterior en lugar de sumarlo
+    // (armazón, tipo de mica y material; los tratamientos sí se pueden combinar).
     function alternar(p) {
       if (enCarrito(p.id)) { carrito.lineas = carrito.lineas.filter((l) => l.productoId !== p.id); cambio(); return; }
+      if (edicion && !/tratamiento/i.test(p.grupo || '')) {
+        carrito.lineas = carrito.lineas.filter((l) => { const o = porId.get(l.productoId); return !(o && o.id !== p.id && o.categoriaId === p.categoriaId && (o.grupo || '') === (p.grupo || '')); });
+      }
       return agregar(p);
+    }
+    // Tocar un artículo en "Recibo actual": se abre su categoría en el Mostrador para cambiarlo.
+    function editarArticulo(l, cerrarRecibo, volver) {
+      const p = porId.get(l.productoId);
+      if (!p?.categoriaId) { cerrarRecibo?.(); return editarLinea(l, () => reciboActual(api)); }
+      cerrarRecibo?.();
+      const cat = categorias.find((c) => c.id === p.categoriaId);
+      catSel = p.categoriaId; q = ''; buscar.value = ''; filtro = null;
+      const eje = (cat?.ejes || []).find((e) => p.ejes?.[e.nombre]);
+      if (eje) filtro = { eje: eje.nombre, valor: p.ejes[eje.nombre], ejes: cat.ejes };
+      edicion = true; root.firstChild.classList.remove('ver-ticket');
+      pintarChips(); pintarProductos(); pintarBanner();
+    }
+    function pintarBanner() {
+      banner.hidden = !edicion;
+      banner.replaceChildren(h('span', {}, '✏️ Editando el recibo: elige el artículo nuevo'),
+        h('button', { class: 'btn chico primario', type: 'button', onclick: () => { edicion = false; pintarBanner(); reciboActual(api); } }, 'Listo, ver recibo'));
     }
     async function agregar(p) {
       let cantidad = 1, precio = p.precio, sufijo = (p.variante ? ` · ${p.variante}` : '');
@@ -462,7 +486,7 @@ export default {
 
     // ---------- Cobro ----------
     const api = {
-      cfg, ctx, carrito: () => carrito, totales, persistir, cambio, elegirCliente, editarLinea,
+      cfg, ctx, carrito: () => carrito, totales, persistir, cambio, elegirCliente, editarLinea, editarArticulo,
       cotizacion: () => guardarComoCotizacion(),
       async registrar(pagos, extra) {
         const venta = await registrarVenta(cfg, carrito, pagos, ctx.usuario, extra);
@@ -479,6 +503,7 @@ export default {
       toast('Con armazón o micas el nombre del cliente es obligatorio', 'error'); elegirCliente(); return true;
     }
     async function cobrar() {
+      if (edicion) { edicion = false; pintarBanner(); }
       if (await falta_cliente()) return;
       if (fl.pedir_cliente && !carrito.clienteId) { toast('Falta elegir el cliente', 'error'); return elegirCliente(); }
       if (!carrito.lineas.some((l) => l.precio > 0)) { toast('Agrega al menos un artículo con precio', 'error'); return; }
@@ -511,7 +536,7 @@ export default {
     }
 
     root.replaceChildren(h('div', { class: 'venta' },
-      h('section', { class: 'venta-productos' + (optica ? ' con-pend' : '') }, buscar, cabMost, chips, grid, optica ? pend : null),
+      h('section', { class: 'venta-productos' + (optica ? ' con-pend' : '') }, banner, buscar, cabMost, chips, grid, optica ? pend : null),
       panel, barraMovil));
     pintarChips(); pintarProductos(); pintarTicket(); pintarPend();
   },

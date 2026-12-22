@@ -287,3 +287,5 @@ input.grande { font-size:1.4rem; text-align:right; }
 .ra-grad-tabla tbody th { text-align:left; font-weight:700; }
 .ra-grad-tabla tbody tr { border-top:1px solid var(--borde); }
 .ra-tocable { cursor:pointer; } .ra-tocable:active { background:color-mix(in srgb, var(--primario,#2563eb) 10%, transparent); }
+.banner-edicion { display:flex; align-items:center; justify-content:space-between; gap:.5rem; background:color-mix(in srgb, var(--primario,#2563eb) 14%, transparent); border-radius:10px; padding:.4rem .6rem; font-size:.9rem; }
+.banner-edicion[hidden] { display:none; }
