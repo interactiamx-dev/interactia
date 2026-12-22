@@ -1,3 +1,4 @@
+import { puedeVerRegistro } from '../acceso.js';
 import * as db from '../db.js';
 import { h, abrirModal, confirmar, formulario, toast, uid, money, fmtFecha, norm } from '../util.js';
 
@@ -293,7 +294,7 @@ export default {
     const buscar = h('input', { type: 'search', placeholder: 'Buscar por nombre o teléfono…', oninput: (e) => { q = norm(e.target.value); pintar(); } });
     let clientes = [], ventas = [];
 
-    async function cargar() { [clientes, ventas] = await Promise.all([db.todos('clientes'), db.todos('ventas')]); pintar(); }
+    async function cargar() { [clientes, ventas] = await Promise.all([db.todos('clientes'), db.todos('ventas')]); ventas = ventas.filter((v) => puedeVerRegistro(cfg, ctx.usuario, v)); pintar(); }
     function resumenDe(c) {
       const vs = ventas.filter((v) => v.clienteId === c.id && v.estado === 'completada');
       return { n: vs.length, total: vs.reduce((a, v) => a + v.total, 0), ult: vs.map((v) => v.fecha).sort().pop() };

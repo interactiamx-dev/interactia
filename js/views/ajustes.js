@@ -4,6 +4,7 @@ import { h, abrirModal, confirmar, formulario, toast, fmtFecha, norm, pedirValor
 import { cargarPersonal, guardarPersonal, crearEmpleado, etiquetaSucursal, nuevoCodigoRecuperacion, guardarPregunta, leerPregunta, hashPin, nuevaSal } from '../acceso.js';
 import { modoTema } from '../config.js';
 import { reducirLogo } from '../perfil.js';
+import { estadoAvisos, activarAvisos, desactivarAvisos, avisoDePrueba } from '../recordatorios.js';
 import { leerClienteId, estadoDrive, respaldarAhora, desconectar } from '../drive.js';
 import { icono, aCentavos, dePesos, uid as nuevoId, hacerReordenable } from '../util.js';
 import { esTransferencia, camposTransferencia } from '../transferencia.js';
@@ -415,12 +416,27 @@ export default {
       return [cont];
     }
 
+    async function paginaAvisos() {
+      const est = await estadoAvisos();
+      const hacer = (fn, ok) => async () => { try { await fn(); toast(ok, 'ok'); ctx.recargar(); } catch (e) { toast(e.message || 'No se pudo', 'error'); } };
+      const TXT = { si: '✅ Activadas en este aparato', no: '⚪ Desactivadas en este aparato', bloqueadas: '⛔ Bloqueadas por el celular', sin_soporte: '⛔ Este navegador no las permite' };
+      return [seccion('🔔 Pagos de anticipo', 'El día del pago llega una notificación con el nombre del cliente, lo que paga hoy y su saldo. El dueño y el administrador reciben los de todas las sucursales, con botón de WhatsApp; el vendedor, solo los de su sucursal y sin WhatsApp. Se activa en cada aparato.',
+        h('p', {}, TXT[est]),
+        est === 'bloqueadas' ? h('p', { class: 'sub' }, 'Para permitirlas: deja pulsado el icono de la app → Información de la aplicación → Notificaciones → Permitir.') : null,
+        h('p', { class: 'sub' }, 'Con la app abierta o minimizada llega desde las 10 am. Con la app cerrada, el celular decide a qué hora revisar y puede no llegar.'),
+        h('div', { class: 'botones-grid' },
+          est === 'no' ? h('button', { class: 'btn primario', type: 'button', onclick: hacer(() => activarAvisos(cfg, ctx.usuario), 'Notificaciones activadas') }, 'Activar notificaciones') : null,
+          est === 'si' ? h('button', { class: 'btn primario', type: 'button', onclick: hacer(() => avisoDePrueba(cfg), 'Notificación enviada') }, 'Enviar una de prueba') : null,
+          est === 'si' ? h('button', { class: 'btn', type: 'button', onclick: hacer(() => desactivarAvisos(cfg, ctx.usuario), 'Notificaciones desactivadas') }, 'Desactivar') : null))];
+    }
+
     // ---------- Índice y páginas ----------
     const PAGINAS = {
       proveedores: { titulo: 'Proveedores', icono: '🚚', hacer: paginaProveedores },
       pagos: { titulo: 'Formas de pago', icono: '💳', hacer: paginaFormasPago },
       empleados: { titulo: 'Empleados', icono: '🔐', hacer: async () => [secPersonal] },
       general: { titulo: 'General', icono: '🏪', hacer: async () => [secNegocio, secLogo, secLogoTicket, secSucursales, secApariencia, ...(await paginaDescuentos())] },
+      avisos: { titulo: 'Notificaciones', icono: '🔔', hacer: paginaAvisos },
       respaldo: { titulo: 'Respaldo', icono: '💾', hacer: async () => [secRespaldo, secDrive, secCSV] },
       datos: { titulo: 'Opciones de la demo', icono: '🧪', hacer: async () => [secCatalogoInicial, ...(enProduccion ? [] : [secEjemplos]), secTiempoReal, secApp] },
     };

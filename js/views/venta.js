@@ -7,6 +7,7 @@ import { reciboActual, abrirCobro } from '../cobro.js';
 import { ticketNodo, imprimirNodo, textoRecibo, ticketImagen } from '../ticket.js';
 import { elegirClienteRecibo, abrirGraduacion } from './clientes.js';
 import { enlaceWhatsApp } from '../recordatorios.js';
+import { esJefe, puedeVerRegistro } from '../acceso.js';
 import { h, money, num, uid, norm, icono, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias, enBoton } from '../util.js';
 
 const vacio = () => ({ lineas: [], descuento: null, clienteId: null, clienteNombre: '', tipoPedido: null, nota: '', cuentaId: null, cuentaNombre: '', iva: false, plazo: null, sucursalId: null, mostrador: 1 });
@@ -59,7 +60,9 @@ export default {
     const categorias = ordenarCategorias(categoriasSin);
     const productos = prodsTodos.filter((p) => p.activo !== false).sort((a, b) => (a.orden ?? 1e9) - (b.orden ?? 1e9) || (a.creado || '').localeCompare(b.creado || '') || a.nombre.localeCompare(b.nombre, 'es'));
     const porId = new Map(productos.map((p) => [p.id, p]));
-    let cuentasN = cuentas0.filter((c) => c.tipo !== 'ticket').length; // cotizaciones y cuentas guardadas
+    const mio = (r) => puedeVerRegistro(cfg, ctx.usuario, r); // el vendedor solo ve lo de su sucursal
+    const deQuien = (r) => (esJefe(cfg, ctx.usuario) ? [r.sucursal, r.empleado].filter(Boolean).map((x) => ' · ' + x).join('') : '');
+    let cuentasN = cuentas0.filter((c) => c.tipo !== 'ticket' && mio(c)).length; // cotizaciones y cuentas guardadas
     let ticketsN = cuentas0.filter((c) => c.tipo === 'ticket').length; // otros tickets en espera
     const vista = localStorage.getItem('interactia_vista') || cfg.ui.venta?.vista_mostrador || 'filas'; // filas | cuadros | todo
     let catSel = vista === 'todo' ? '' : null; // null = pantalla de categorías
@@ -405,7 +408,7 @@ export default {
     }
     const refrescarCuentas = async () => {
       const todas = await db.todos('cuentas');
-      cuentasN = todas.filter((c) => c.tipo !== 'ticket').length; ticketsN = todas.filter((c) => c.tipo === 'ticket').length;
+      cuentasN = todas.filter((c) => c.tipo !== 'ticket' && mio(c)).length; ticketsN = todas.filter((c) => c.tipo === 'ticket').length;
     };
     const nuevoCarrito = (n = 1) => { const c = vacio(); c.mostrador = n || 1; if (tp?.activo) c.tipoPedido = tp.opciones[0]?.id || null; return c; };
     /** Guarda el ticket en curso como "ticket en espera" (otra venta al mismo tiempo). */
@@ -417,7 +420,7 @@ export default {
     const quitarMarcas = (c) => { const { fecha, ticketId, tipo, ...resto } = c; return resto; };
 
     async function abrirCuentas() {
-      const cs = (await db.todos('cuentas')).filter((c) => c.tipo !== 'ticket').sort((a, b) => b.fecha.localeCompare(a.fecha));
+      const cs = (await db.todos('cuentas')).filter((c) => c.tipo !== 'ticket' && mio(c)).sort((a, b) => b.fecha.localeCompare(a.fecha));
       // El título es el nombre actual del cliente (si se corrige o se agrega después, se actualiza solo)
       const clientesPor = new Map((await db.todos('clientes')).map((x) => [x.id, x.nombre]));
       const tituloDe = (c) => clientesPor.get(c.clienteId) || c.clienteNombre || (c.tipo === 'cotizacion' ? 'Sin nombre de cliente' : c.cuentaNombre);
@@ -434,7 +437,7 @@ export default {
         cuerpo: cs.length ? h('div', { class: 'lista' }, cs.map((c) => {
           const tot = totalesTicket(c, cfg.app.impuestos).total;
           return h('div', { class: 'fila-lista' },
-            h('button', { class: 'fila-btn', type: 'button', onclick: () => cargarCuenta(c, m.cerrar) }, h('strong', {}, tituloDe(c)), h('div', { class: 'sub' }, `${c.lineas.length} artículo(s) · ${fmtFecha(c.fecha)}${c.tipo === 'cotizacion' ? ' · vigencia hasta ' + new Date(c.venceVigencia).toLocaleDateString('es-MX') : ''}`)),
+            h('button', { class: 'fila-btn', type: 'button', onclick: () => cargarCuenta(c, m.cerrar) }, h('strong', {}, tituloDe(c)), h('div', { class: 'sub' }, `${c.lineas.length} artículo(s) · ${fmtFecha(c.fecha)}${c.tipo === 'cotizacion' ? ' · vigencia hasta ' + new Date(c.venceVigencia).toLocaleDateString('es-MX') : ''}${deQuien(c)}`)),
             h('strong', {}, money(tot)),
             h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Eliminar', onclick: async () => {
               if (!(await confirmar(`¿Eliminar “${tituloDe(c)}”?`, { si: 'Eliminar', peligro: true }))) return;
@@ -482,14 +485,14 @@ export default {
     async function pintarPend() {
       if (!optica) return;
       const [cs, vs] = await Promise.all([db.todos('cuentas'), db.todos('ventas')]);
-      const nc = cs.filter((c) => c.tipo === 'cotizacion').length, na = vs.filter((v) => v.estado === 'pendiente').length;
+      const nc = cs.filter((c) => c.tipo === 'cotizacion' && mio(c)).length, na = vs.filter((v) => v.estado === 'pendiente' && mio(v)).length;
       pend.replaceChildren(
         h('button', { class: 'btn pend-btn ant', type: 'button', onclick: abrirAnticipos }, 'Anticipos', h('span', { class: 'pend-n' }, String(na))),
         h('button', { class: 'btn pend-btn cot', type: 'button', onclick: abrirCotizaciones }, 'Cotizaciones', h('span', { class: 'pend-n' }, String(nc))));
     }
     /** Anticipos en filas: primero el pago programado más próximo. */
     async function abrirAnticipos() {
-      const ants = (await db.todos('ventas')).filter((v) => v.estado === 'pendiente')
+      const ants = (await db.todos('ventas')).filter((v) => v.estado === 'pendiente' && mio(v))
         .sort((a, b) => (a.programado?.fecha || '9999').localeCompare(b.programado?.fecha || '9999') || a.fecha.localeCompare(b.fecha));
       const m = abrirModal({
         titulo: 'Anticipos',
@@ -499,9 +502,9 @@ export default {
           return h('div', { class: 'fila-lista' },
             h('button', { class: 'fila-btn', type: 'button', onclick: () => { m.cerrar(); abrirAnticipo(v); } },
               h('strong', {}, v.clienteNombre || `Recibo #${v.folio}`),
-              h('div', { class: 'sub' }, prox ? `Próximo pago: ${prox.fecha.split('-').reverse().join('/')}${lista.length > 1 ? ` (${lista.length} pagos)` : ''}` : 'Sin fecha de pago')),
+              h('div', { class: 'sub' }, prox ? `Próximo pago: ${prox.fecha.split('-').reverse().join('/')}${lista.length > 1 ? ` (${lista.length} pagos)` : ''}` : 'Sin fecha de pago', deQuien(v))),
             h('strong', {}, 'Debe ' + money(v.saldo)),
-            h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': 'Avisar al cliente por WhatsApp', title: 'Avisar al cliente por WhatsApp', onclick: async () => window.open(await enlaceWhatsApp(cfg, v, prox), '_blank', 'noopener') }, '💬'));
+            !esJefe(cfg, ctx.usuario) ? null : h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': 'Avisar al cliente por WhatsApp', title: 'Avisar al cliente por WhatsApp', onclick: async () => window.open(await enlaceWhatsApp(cfg, v, prox), '_blank', 'noopener') }, '💬'));
         })) : h('p', { class: 'vacio' }, 'No hay anticipos pendientes.'),
         acciones: [{ texto: 'Cerrar' }],
       });
@@ -576,7 +579,7 @@ export default {
       if (await falta_cliente()) return;
       if (await falta_graduacion(guardarComoCotizacion)) return;
       try {
-        const c = await guardarCotizacion(cfg, carrito);
+        const c = await guardarCotizacion(cfg, carrito, ctx.usuario);
         const recibo = cotizacionComoRecibo(cfg, c);
         carrito = nuevoCarrito(carrito.mostrador);
         await refrescarCuentas();
@@ -597,7 +600,7 @@ export default {
     function mostrarRecibo(venta) {
       const texto = textoRecibo(venta, cfg);
       const nodo = ticketNodo(venta, cfg);
-      const nombre = `recibo-${venta.folio}.png`;
+      const nombre = `recibo-${venta.folio}.png`, jefe = esJefe(cfg, ctx.usuario);
       /** Manda el ticket como imagen. En el celular abre el menú de compartir (ahí se elige WhatsApp u otra app). */
       async function enviarImagen(titulo, aWhatsApp) {
         let archivo = null;
@@ -618,11 +621,12 @@ export default {
       abrirModal({
         titulo: venta.estado === 'pendiente' ? 'Anticipo registrado ✅' : 'Venta registrada ✅',
         cuerpo: h('div', {}, venta.cambio ? h('div', { class: 'cobro-total cambio' }, 'Cambio', h('strong', {}, money(venta.cambio))) : null, nodo),
+        // El vendedor no manda nada al cliente: su equipo no tiene el número del negocio
         acciones: [
-          { texto: 'WhatsApp', onClick: async () => { await enviarImagen(`Recibo #${venta.folio}`, true); irAInicio(); } },
+          jefe && { texto: 'WhatsApp', onClick: async () => { await enviarImagen(`Recibo #${venta.folio}`, true); irAInicio(); } },
           { texto: '🖨 Imprimir', onClick: () => { imprimirNodo(ticketNodo(venta, cfg)); irAInicio(); } },
-          { texto: 'Compartir', clase: 'primario', onClick: async () => { await enviarImagen(`Recibo #${venta.folio}`, false); irAInicio(); } },
-        ],
+          jefe ? { texto: 'Compartir', clase: 'primario', onClick: async () => { await enviarImagen(`Recibo #${venta.folio}`, false); irAInicio(); } } : { texto: 'Listo', clase: 'primario', onClick: () => irAInicio() },
+        ].filter(Boolean),
       });
     }
 
