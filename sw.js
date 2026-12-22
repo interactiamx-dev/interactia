@@ -1,5 +1,5 @@
 // Permite usar Interactia sin internet: guarda una copia de la aplicación en el equipo.
-const VERSION = 'interactia-v0.9.34';
+const VERSION = 'interactia-v0.9.35';
 const BASE = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/db.js', 'js/config.js', 'js/calc.js', 'js/util.js', 'js/servicios.js', 'js/ticket.js', 'js/acceso.js', 'js/respaldo.js', 'js/perfil.js', 'js/imagen.js', 'js/drive.js', 'js/drive_api.js', 'js/cobro.js', 'js/recordatorios.js', 'js/variantes.js',

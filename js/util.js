@@ -194,3 +194,26 @@ for (const nombre of ['replaceChildren', 'append', 'prepend']) {
   const orig = Element.prototype[nombre];
   Element.prototype[nombre] = function (...hijos) { return orig.apply(this, hijos.filter((x) => x !== null && x !== undefined && x !== false)); };
 }
+
+// Teclado en pantalla: las ventanas se acomodan al espacio que queda libre (no quedan campos detrás del teclado)
+// y la tecla azul del teclado muestra una palomita ("listo") en lugar de la flecha de siguiente.
+{
+  const vv = window.visualViewport;
+  const ajustar = () => {
+    const r = document.documentElement.style;
+    r.setProperty('--vvh', (vv ? vv.height : innerHeight) + 'px');
+    r.setProperty('--vvt', (vv ? vv.offsetTop : 0) + 'px');
+  };
+  vv?.addEventListener('resize', () => { ajustar(); document.activeElement?.scrollIntoView?.({ block: 'center' }); });
+  vv?.addEventListener('scroll', ajustar);
+  ajustar();
+  document.addEventListener('focusin', (e) => {
+    const t = e.target;
+    if (!t.matches?.('input, textarea')) return;
+    if (t.tagName === 'INPUT' && !t.hasAttribute('enterkeyhint') && !['checkbox', 'radio', 'file', 'date', 'button'].includes(t.type)) t.setAttribute('enterkeyhint', 'done');
+    setTimeout(() => t.scrollIntoView?.({ block: 'center', behavior: 'smooth' }), 350);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit'].includes(e.target.type)) setTimeout(() => e.target.blur(), 0);
+  });
+}
