@@ -20,7 +20,7 @@ export function ticketNodo(v, cfg) {
     fila(v.cotizacion ? 'COTIZACIÓN ' + v.folio : 'Recibo #' + v.folio, fmtFecha(v.fecha)),
     v.clienteNombre ? fila('Cliente', v.clienteNombre) : null,
     tipo ? fila('Tipo de pedido', tipo) : null,
-    v.cuentaNombre ? fila('Cuenta', v.cuentaNombre) : null,
+    v.cuentaNombre && v.cuentaNombre !== v.clienteNombre ? fila('Cuenta', v.cuentaNombre) : null,
     estado,
     h('hr'),
     // Los artículos en $0 son referencias internas (ej. CR-W): no salen en el recibo
@@ -52,4 +52,23 @@ export function imprimirNodo(nodo) {
   const limpiar = () => { document.body.classList.remove('imprimiendo'); zona.replaceChildren(); };
   window.addEventListener('afterprint', limpiar, { once: true });
   window.print();
+}
+
+/** El recibo como texto sencillo (para WhatsApp o compartir). */
+export function textoRecibo(v, cfg) {
+  const n = cfg.app.negocio;
+  const l = [`*${n.nombre}*${v.sucursal ? ' · ' + v.sucursal : ''}`, `${v.cotizacion ? 'Cotización ' : 'Recibo #'}${v.folio} · ${fmtFecha(v.fecha)}`];
+  if (v.clienteNombre) l.push(`Cliente: ${v.clienteNombre}`);
+  if (v.estado === 'pendiente') l.push('*ANTICIPO*');
+  l.push('');
+  for (const x of v.lineas.filter((x) => x.precio > 0)) l.push(`${num(x.cantidad)} × ${x.nombre}  ${money(x.subtotal)}`);
+  l.push('');
+  if (v.recargo) l.push(`Pago a ${v.plazos?.meses} meses: ${money(v.recargo)}`);
+  l.push(`*TOTAL ${money(v.total)}*`);
+  for (const p of v.pagos || []) l.push(`${p.nombre}: ${money(p.recibido ?? p.monto)}`);
+  if (v.saldo) l.push(`*Saldo por cobrar: ${money(v.saldo)}*`);
+  const prog = (v.programados?.length ? v.programados : v.programado ? [v.programado] : []).filter((x) => x.fecha || x.monto);
+  if (v.saldo) prog.forEach((x, i) => l.push(`Pago programado ${i + 1}${x.fecha ? ' · ' + x.fecha.split('-').reverse().join('/') : ''}: ${money(x.monto || 0)}`));
+  if (n.pie_ticket && !v.cotizacion) { l.push(''); l.push(n.pie_ticket); }
+  return l.join('\n');
 }

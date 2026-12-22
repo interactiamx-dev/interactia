@@ -4,7 +4,7 @@ import { visualArticulo } from '../imagen.js';
 import { totalesTicket, evaluarPagos, sugerenciasEfectivo } from '../calc.js';
 import { registrarVenta, cobrarSaldo, guardarCotizacion, cotizacionComoRecibo, limpiarCotizaciones } from '../servicios.js';
 import { reciboActual, abrirCobro } from '../cobro.js';
-import { ticketNodo, imprimirNodo } from '../ticket.js';
+import { ticketNodo, imprimirNodo, textoRecibo } from '../ticket.js';
 import { elegirClienteRecibo } from './clientes.js';
 import { enlaceWhatsApp } from '../recordatorios.js';
 import { h, money, num, uid, norm, icono, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias, enBoton } from '../util.js';
@@ -527,11 +527,32 @@ export default {
       } catch (e) { toast(e.message || 'No se pudo guardar la cotización', 'error'); }
     }
 
+    // Vuelve a la pantalla de inicio del Mostrador (categorías) con el ticket vacío.
+    function irAInicio() {
+      catSel = vista === 'todo' ? '' : null; filtro = null; q = ''; buscar.value = ''; edicion = false; pintarBanner();
+      root.firstChild.classList.remove('ver-ticket'); pintarChips(); pintarProductos(); pintarTicket();
+    }
     function mostrarRecibo(venta) {
+      const texto = textoRecibo(venta, cfg);
       abrirModal({
         titulo: venta.estado === 'pendiente' ? 'Anticipo registrado ✅' : 'Venta registrada ✅',
         cuerpo: h('div', {}, venta.cambio ? h('div', { class: 'cobro-total cambio' }, 'Cambio', h('strong', {}, money(venta.cambio))) : null, ticketNodo(venta, cfg)),
-        acciones: [{ texto: '🖨 Imprimir', onClick: () => { imprimirNodo(ticketNodo(venta, cfg)); return false; } }, { texto: 'Nueva venta', clase: 'primario' }],
+        acciones: [
+          { texto: 'WhatsApp', onClick: async () => {
+            const c = venta.clienteId ? await db.obtener('clientes', venta.clienteId) : null;
+            const tel = String(c?.telefono || '').replace(/\D/g, '');
+            window.open(`https://wa.me/${tel.length === 10 ? '52' + tel : tel}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
+            irAInicio();
+          } },
+          { texto: '🖨 Imprimir', onClick: () => { imprimirNodo(ticketNodo(venta, cfg)); irAInicio(); } },
+          { texto: 'Compartir', clase: 'primario', onClick: async () => {
+            try {
+              if (navigator.share) await navigator.share({ title: `${cfg.app.negocio.nombre} · Recibo #${venta.folio}`, text: texto });
+              else { await navigator.clipboard?.writeText(texto); toast('Recibo copiado: pégalo donde quieras', 'ok'); }
+            } catch { /* canceló */ }
+            irAInicio();
+          } },
+        ],
       });
     }
 
