@@ -5,7 +5,7 @@ import { totalesTicket, evaluarPagos, sugerenciasEfectivo } from '../calc.js';
 import { registrarVenta, cobrarSaldo, guardarCotizacion, cotizacionComoRecibo, limpiarCotizaciones } from '../servicios.js';
 import { reciboActual, abrirCobro } from '../cobro.js';
 import { ticketNodo, imprimirNodo, textoRecibo, ticketImagen } from '../ticket.js';
-import { elegirClienteRecibo } from './clientes.js';
+import { elegirClienteRecibo, abrirGraduacion } from './clientes.js';
 import { enlaceWhatsApp } from '../recordatorios.js';
 import { h, money, num, uid, norm, icono, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias, enBoton } from '../util.js';
 
@@ -546,9 +546,25 @@ export default {
       if (!optica || carrito.clienteId || !(await reciboRequiereCliente())) return false;
       elegirCliente(); return true;
     }
+    /** Con un tipo de mica (monofocal, bifocal, progresivo…) la graduación es obligatoria. */
+    const esTipoMica = (l) => l.precio > 0 && (/tipo de mica/i.test(porId.get(l.productoId)?.grupo || '') || /^(monofocal|bifocal|progresivo)/i.test(l.nombre));
+    const tieneGrad = (g) => ['od', 'oi'].some((o) => g?.[o] && (g[o].esf != null || g[o].cil != null));
+    async function falta_graduacion(siguiente) {
+      if (!optica || carrito.anticipoId || !carrito.lineas.some(esTipoMica) || !carrito.clienteId) return false;
+      const c = await db.obtener('clientes', carrito.clienteId);
+      if (!c || tieneGrad(c.graduacion)) return false;
+      const sinAdicion = carrito.lineas.some((l) => /monofocal/i.test(l.nombre));
+      const pedir = () => abrirGraduacion(cfg, c.nombre, c.graduacion || null, async (g) => {
+        if (!tieneGrad(g)) { toast('Captura al menos esfera o cilindro de un ojo', 'error'); return setTimeout(pedir, 50); }
+        await db.guardar('clientes', { ...c, graduacion: g }); toast('Graduación guardada', 'ok'); siguiente?.();
+      }, { sinAdicion });
+      pedir();
+      return true;
+    }
     async function cobrar() {
       if (edicion) { edicion = false; pintarBanner(); }
       if (await falta_cliente()) return;
+      if (await falta_graduacion(cobrar)) return;
       if (fl.pedir_cliente && !carrito.clienteId) { toast('Falta elegir el cliente', 'error'); return elegirCliente(); }
       if (!carrito.lineas.some((l) => l.precio > 0)) { toast('Agrega al menos un artículo con precio', 'error'); return; }
       if (optica) return reciboActual(api);
@@ -558,6 +574,7 @@ export default {
     async function guardarComoCotizacion() {
       if (carrito.anticipoId) { toast('Este recibo ya es un anticipo: cóbralo o ciérralo', 'error'); return; }
       if (await falta_cliente()) return;
+      if (await falta_graduacion(guardarComoCotizacion)) return;
       try {
         const c = await guardarCotizacion(cfg, carrito);
         const recibo = cotizacionComoRecibo(cfg, c);
