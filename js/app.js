@@ -80,7 +80,7 @@ async function iniciar() {
         try { await respaldarAhora(cfg); fallos = 0; avisoDrive.hidden = true; toast('Copia guardada en tu Drive', 'ok'); } catch (e) { toast(e.message || 'No se pudo guardar la copia', 'error'); }
       } }, 'Renovar y guardar copia'));
   };
-  document.addEventListener('pointerdown', async () => {
+  document.addEventListener('click', async () => {
     if (!esperaToque) return;
     esperaToque = false;
     try { await respaldarAhora(cfg, { silencioso: true }); fallos = 0; avisoDrive.hidden = true; }
