@@ -293,3 +293,5 @@ input.grande { font-size:1.4rem; text-align:right; }
 .tk-logo { display:block; margin:0 auto .3rem; max-width:60%; max-height:70px; object-fit:contain; filter:grayscale(1) contrast(1.4); }
 .ra-contacto { display:flex; align-items:center; gap:.7rem; margin-top:.35rem; }
 .ra-contacto-ico { display:inline-flex; align-items:center; justify-content:center; width:2.6rem; height:2.6rem; border-radius:50%; border:1px solid var(--borde); color:var(--texto); text-decoration:none; background:var(--papel); }
+.tk-dir { max-width:34ch; margin:0 auto; }
+.tk-pago-total { font-size:1.6em; font-weight:900; margin-top:.35rem; letter-spacing:.04em; }
