@@ -295,3 +295,5 @@ input.grande { font-size:1.4rem; text-align:right; }
 .ra-contacto-ico { display:inline-flex; align-items:center; justify-content:center; width:2.6rem; height:2.6rem; border-radius:50%; border:1px solid var(--borde); color:var(--texto); text-decoration:none; background:var(--papel); }
 .tk-dir { max-width:34ch; margin:0 auto; }
 .tk-pago-total { font-size:1.6em; font-weight:900; margin-top:.35rem; letter-spacing:.04em; }
+.banner-cot { margin:.4rem .8rem; padding:.55rem .7rem; border:1px solid var(--acento,#0a7a8c); border-radius:12px; background:var(--papel); display:flex; flex-direction:column; gap:.5rem; }
+.banner-cot-bt { display:flex; gap:.5rem; flex-wrap:wrap; }

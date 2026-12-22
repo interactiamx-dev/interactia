@@ -262,6 +262,16 @@ export default {
     }
     function cambio() { persistir(); pintarTicket(); if (!grid.className.startsWith('categorias')) pintarProductos(); }
 
+    // Cotización abierta en el ticket: se avisa y se ofrece Guardar o Cerrar
+    let cotBase = null;
+    const llaveCot = () => JSON.stringify([carrito.lineas.map((l) => [l.productoId, l.nombre, l.cantidad, l.precio]), carrito.descuento, carrito.iva, carrito.clienteId, carrito.plazo]);
+    const marcarCotAbierta = () => { cotBase = { id: carrito.cuentaId, llave: llaveCot() }; };
+    async function cerrarCotizacion() {
+      const sinCambios = cotBase && cotBase.id === carrito.cuentaId && cotBase.llave === llaveCot();
+      if (!sinCambios && !(await confirmar('Si hiciste cambios y no los guardaste, se pierden. La cotización sigue guardada como estaba. ¿Cerrarla?', { si: 'Cerrar sin guardar' }))) return;
+      carrito = nuevoCarrito(carrito.mostrador); cotBase = null; cambio(); pintarPend();
+      toast('Cotización cerrada: sigue guardada en Cotizaciones', 'ok');
+    }
     function pintarTicket() {
       const tot = totales();
       const n = carrito.lineas.filter((l) => l.precio > 0).reduce((a, l) => a + (l.vendidoPor === 'peso' ? 1 : l.cantidad), 0);
@@ -303,7 +313,12 @@ export default {
         optica ? h('button', { class: 'btn', type: 'button', onclick: abrirTickets }, `🎫 Mostrador ${carrito.mostrador || 1}${ticketsN ? ` (de ${ticketsN + 1})` : ''}`)
           : fl.permitir_cuentas_abiertas ? h('button', { class: 'btn', type: 'button', disabled: vacioTk, onclick: guardarCuenta }, '💾 Guardar') : null,
         h('button', { class: 'btn', type: 'button', disabled: vacioTk && !carrito.cuentaId, onclick: vaciar }, '🗑 Vaciar'));
-      panel.replaceChildren(cab, lineas, h('div', { class: 'tk-pie' }, filas, acc,
+      const bannerCot = carrito.folioCot && carrito.cuentaId ? h('div', { class: 'banner-cot' },
+        h('div', {}, h('strong', {}, `🧾 Cotización C${carrito.folioCot} abierta`), h('div', { class: 'sub' }, 'Para conservar los cambios toca Guardar cotización.')),
+        h('div', { class: 'banner-cot-bt' },
+          h('button', { class: 'btn primario chico', type: 'button', onclick: guardarComoCotizacion }, '💾 Guardar cotización'),
+          h('button', { class: 'btn chico', type: 'button', onclick: cerrarCotizacion }, 'Cerrar'))) : null;
+      panel.replaceChildren(cab, bannerCot, lineas, h('div', { class: 'tk-pie' }, filas, acc,
         h('button', { class: 'btn primario enorme', type: 'button', disabled: vacioTk, onclick: cobrar }, `${t('venta.cobrar', 'Cobrar')} ${money(tot.total)}`)));
     }
 
@@ -407,7 +422,7 @@ export default {
         if (optica) await aparcarActual();
         else if (carrito.lineas.length && !(await confirmar('El ticket actual se reemplazará. ¿Continuar?', { si: 'Continuar' }))) return;
         const { fecha, ...resto } = c;
-        carrito = { ...vacio(), ...resto, cuentaId: c.id, ticketId: undefined, mostrador: carrito.mostrador || 1 };
+        carrito = { ...vacio(), ...resto, cuentaId: c.id, ticketId: undefined, mostrador: carrito.mostrador || 1 }; marcarCotAbierta();
         await refrescarCuentas(); cerrar(); cambio(); pintarPend();
       };
       const m = abrirModal({
@@ -490,7 +505,7 @@ export default {
     async function abrirCotizaciones() { await abrirCuentas(); }
     async function cargarCotizacion(c) {
       await aparcarActual();
-      carrito = { ...vacio(), ...quitarMarcas(c), cuentaId: c.id, mostrador: carrito.mostrador || 1 };
+      carrito = { ...vacio(), ...quitarMarcas(c), cuentaId: c.id, mostrador: carrito.mostrador || 1 }; marcarCotAbierta();
       await refrescarCuentas(); cambio(); pintarPend();
       toast(`Cotización C${c.folioCot} en el ticket`, 'ok');
     }
