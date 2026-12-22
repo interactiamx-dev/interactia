@@ -17,7 +17,7 @@ export function ticketNodo(v, cfg) {
       direccion ? h('div', { class: 'tk-dir' }, direccion) : null,
       telefono ? h('div', {}, 'Tel. ' + telefono) : null,
       n.rfc ? h('div', {}, 'RFC ' + n.rfc) : null,
-      v.estado === 'completada' && !v.cotizacion ? h('div', { class: 'tk-pago-total' }, 'PAGO TOTAL') : null),
+      v.cotizacion ? h('div', { class: 'tk-pago-total' }, 'COTIZACIÓN') : v.estado === 'completada' ? h('div', { class: 'tk-pago-total' }, 'PAGO TOTAL') : null),
     h('hr'),
     fila(v.cotizacion ? 'COTIZACIÓN ' + v.folio : 'Recibo #' + v.folio, fmtFecha(v.fecha)),
     v.clienteNombre ? h('div', { class: 'tk-fila' }, h('span', {}, 'Cliente'), h('strong', {}, v.clienteNombre)) : null,
