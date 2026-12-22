@@ -82,6 +82,11 @@ try {
   await tabla.locator('.plazo-op:has-text("6 meses")').click(); await tabla.locator('.modal-acciones .primario').click();
   await page.waitForSelector('.mes-op.on:text-is("6")'); await foto('5-cobro');
   paso('el icono de Pago a meses abre la tabla de comisiones y aplica el plazo a ese pago');
+  const letra = (q) => page.locator(q).first().evaluate((e) => { const c = getComputedStyle(e); return [c.fontSize, c.fontWeight]; });
+  const arriba = '.cobro2 > .ra-sub.grande strong', term = '.meses-det .terminal strong';
+  assert.deepEqual(await letra(arriba), [(await letra(term))[0], '400']); assert.equal((await letra(term))[1], '700');
+  await page.click('.mes-op:text-is("1 pago")'); assert.equal((await letra(arriba))[1], '700'); await page.click('.mes-op:text-is("6")');
+  paso('a meses resalta "Cobrar en la terminal"; en 1 pago vuelve a resaltar "Por cobrar"');
   const det = await page.locator('.meses-det').innerText(); assert.match(det, /6 pagos mensuales de \$287\.39/); assert.doesNotMatch(det, /comisión/);
   assert.equal(await page.locator('.cobro2:has-text("Ver tabla"), .cobro2:has-text("Quitar este pago")').count(), 0);
   await page.click('[aria-label="Agregar otra forma de pago"]'); assert.equal(await page.locator('.quitar-pago').count(), 3);

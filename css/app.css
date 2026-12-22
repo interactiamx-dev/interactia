@@ -307,3 +307,4 @@ input.grande { font-size:1.4rem; text-align:right; }
 .reordenable [data-id] { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; } .reordenable .arrastrando { border-color:var(--acento); box-shadow:0 4px 14px #0005; background:var(--hover); position:relative; z-index:2; }
 .tk-meses .tk-fila { margin:0; }
 .cobro-caja { position:relative; } .quitar-pago { position:absolute; top:-2.55rem; right:.5rem; width:44px; height:44px; padding:0; display:grid; place-items:center; border:0; background:none; color:var(--peligro,#a61b1b); cursor:pointer; } .quitar-pago svg { box-sizing:content-box; padding:0 .4rem; background:var(--papel); }
+.cobro2 .ra-sub.con-meses strong { font-weight:400; } .cobro2 .ra-sub.terminal { align-items:center; gap:.4rem; } .ra-sub.terminal strong { font-weight:700; white-space:nowrap; }
