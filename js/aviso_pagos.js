@@ -22,6 +22,19 @@ self.AvisoPagos = (() => {
     const texto = `Hola ${v.clienteNombre || ''}, te saludamos de ${negocio}. Te recordamos tu pago programado${pago?.monto ? ' de ' + dinero(pago.monto) : ''}${pago?.fecha ? ' para el ' + deFecha(pago.fecha) : ''} (recibo #${v.folio}). Saldo pendiente: ${dinero(v.saldo)}. ¡Gracias!`;
     return `https://wa.me/${tel.length === 10 ? '52' + tel : tel}?text=${encodeURIComponent(texto)}`;
   }
+  /** Chat del cliente con el mensaje y el enlace de su ticket. */
+  function enlaceRecibo(r) {
+    const texto = `Hola ${r.cliente}, gracias por tu compra en ${r.negocio}. Aquí está tu recibo #${r.folio} por ${dinero(r.total)}: ${r.enlace}`;
+    return `https://wa.me/52${r.telefono}?text=${encodeURIComponent(texto)}`;
+  }
+  /** Un vendedor (o el dueño) pide que se mande un recibo desde el WhatsApp del negocio. */
+  function mostrarRecibo(reg, r) {
+    return reg.showNotification(`Enviar recibo · ${r.cliente}`, {
+      body: `Recibo #${r.folio}: ${dinero(r.total)}\n${[r.sucursal, r.empleado].filter(Boolean).join(' · ')}`,
+      icon: 'icons/whatsapp.png', badge: 'icons/campana.png', tag: 'recibo-' + r.id, lang: 'es', vibrate: [200, 80, 200], requireInteraction: true,
+      data: { jefe: true, recibos: true, wa: enlaceRecibo(r) }, actions: [{ action: 'wa', title: 'Enviar WhatsApp', icon: 'icons/whatsapp.png' }],
+    });
+  }
   function mostrar(reg, negocio, v, pago, telefono, whatsapp = true) {
     const conTel = whatsapp && String(telefono || '').replace(/\D/g, '').length >= 10;
     return reg.showNotification(v.clienteNombre || `Recibo #${v.folio}`, {
@@ -42,7 +55,7 @@ self.AvisoPagos = (() => {
     });
   }
   /** Muestra una notificación por cada pago pendiente que hoy no se haya avisado en este aparato. */
-  async function avisar(reg) {
+  async function avisar(reg, repetir = false) {
     const d = await abrir();
     try {
       const leer = (t, id) => { const s = d.transaction(t).objectStore(t); return p(id === undefined ? s.getAll() : s.get(id)); };
@@ -51,14 +64,14 @@ self.AvisoPagos = (() => {
       const previo = (await leer('ajustes', 'avisos_enviados'))?.valor, ids = previo?.dia === hoy() ? previo.ids : [];
       let n = 0;
       for (const { venta: v, pago } of vencidos(await leer('ventas'), conf.sucursal)) {
-        const marca = (conf.persona || '') + ':' + v.id; if (ids.includes(marca)) continue;
+        const marca = (conf.persona || '') + ':' + v.id; const ya = ids.includes(marca); if (ya && !repetir) continue;
         const cliente = v.clienteId ? await leer('clientes', v.clienteId) : null;
         await mostrar(reg, conf.negocio, v, pago, cliente?.telefono, conf.whatsapp);
-        ids.push(marca); n++;
+        if (!ya) ids.push(marca); n++;
       }
       if (n) await p(d.transaction('ajustes', 'readwrite').objectStore('ajustes').put({ id: 'avisos_enviados', valor: { dia: hoy(), ids } }));
       return n;
     } finally { d.close(); }
   }
-  return { vencidos, enlace, mostrar, avisar, aPagar, hoy };
+  return { programados, enlaceRecibo, mostrarRecibo, vencidos, enlace, mostrar, avisar, aPagar, hoy };
 })();

@@ -7,6 +7,7 @@ import { diasDesdeRespaldo } from './respaldo.js';
 import * as db from './db.js';
 import { asegurarPerfil } from './perfil.js';
 import { copiaAutomatica, respaldarAhora } from './drive.js';
+import { veRecibos, abrirRecibos, ponerAlDia } from './servidor.js';
 import { revisarRecordatorios, pagosVencidos, abrirRecordatorios } from './recordatorios.js';
 import venta from './views/venta.js';
 import catalogo from './views/catalogo.js';
@@ -83,12 +84,21 @@ async function iniciar() {
   };
   const copiaDrive = () => copiaAutomatica(cfg, { alNecesitarToque: botonCopia }).catch(() => {});
   // Tocar la notificación abre la lista de pagos (después del PIN, si hace falta)
-  let verPagos = new URLSearchParams(location.search).has('pagos');
+  const pide = new URLSearchParams(location.search); let ver = pide.has('recibos') ? 'recibos' : pide.has('pagos') ? 'pagos' : null;
   const mostrarPagos = async () => {
-    if (!verPagos || (hayEmpleados && !usuario)) return;
-    verPagos = false; const lista = await pagosVencidos(cfg, usuario); if (lista.length) abrirRecordatorios(cfg, lista, usuario);
+    if (!ver || (hayEmpleados && !usuario)) return;
+    const que = ver; ver = null;
+    if (que === 'recibos') { if (veRecibos(cfg, usuario)) abrirRecibos(cfg); return; }
+    const lista = await pagosVencidos(cfg, usuario); if (lista.length) abrirRecordatorios(cfg, lista, usuario);
   };
-  navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data === 'ver-pagos') { verPagos = true; mostrarPagos(); } });
+  // Servidor: recibos por enviar y avisos con la app cerrada
+  const servidorAlDia = () => { if (!hayEmpleados || usuario) ponerAlDia(cfg, usuario); };
+  navigator.serviceWorker?.addEventListener('message', (e) => {
+    if (e.data === 'recibo-nuevo') return servidorAlDia();
+    if (e.data === 'ver-pagos' || e.data === 'ver-recibos') { ver = e.data.slice(4); mostrarPagos(); }
+  });
+  addEventListener('online', servidorAlDia); document.addEventListener('visibilitychange', () => { if (!document.hidden) servidorAlDia(); });
+  setInterval(servidorAlDia, 5 * 60000); setTimeout(servidorAlDia, 2500);
   const pagosHoy = () => { if (hayEmpleados && !usuario) return; revisarRecordatorios(cfg, usuario, avisoPagos).catch((e) => console.warn('Recordatorios:', e)); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) pagosHoy(); });
   setInterval(pagosHoy, 15 * 60000); setTimeout(pagosHoy, 4000);
@@ -178,7 +188,7 @@ async function iniciar() {
   async function entrar(lista) {
     hayEmpleados = true;
     usuario = await pedirAcceso(cfg, lista, { alRecuperar: recuperar });
-    menu = menuTodo.filter((m) => puedeVer(cfg, usuario, m.id)); setTimeout(pagosHoy, 1500); copiaDrive();
+    menu = menuTodo.filter((m) => puedeVer(cfg, usuario, m.id)); setTimeout(pagosHoy, 1500); copiaDrive(); setTimeout(servidorAlDia, 800);
     pintarFranja();
     armarInactividad();
     await mostrar(location.hash.slice(1)); mostrarPagos();

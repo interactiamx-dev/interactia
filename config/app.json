@@ -9,6 +9,10 @@
     "rfc": "",
     "pie_ticket": "¡Gracias por su compra!"
   },
+  "_servidor_nota": "Dirección del servidor de Interactia en Cloudflare (no es secreta). Vacía = la app trabaja sola.",
+  "servidor": {
+    "url": ""
+  },
   "moneda": {
     "codigo": "MXN",
     "locale": "es-MX"
