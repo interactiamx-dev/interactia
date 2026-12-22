@@ -1,7 +1,7 @@
 // Pantallas de cobro: "Recibo actual" (revisar antes de cobrar), "Cobro" (forma de pago, dividir, anticipo)
 // y "Pago a plazos" (meses con tarjeta). Sin dependencias; recibe todo lo que necesita en `api`.
 import * as db from './db.js';
-import { h, money, abrirModal, toast, aCentavos, importe, comasAlEscribir } from './util.js';
+import { h, money, abrirModal, toast, aCentavos, importe, comasAlEscribir, icono } from './util.js';
 import { esTransferencia, abrirTransferencia } from './transferencia.js';
 import { evaluarPagos, totalConPlazo, recargoPlazo, admiteMeses } from './calc.js';
 import { abrirFormCliente, abrirGraduacion, tablaGraduacion } from './views/clientes.js';
@@ -191,21 +191,22 @@ export function abrirCobro({ cfg, total: T, permitirAnticipo = true, meses = fal
 
   function pintar() {
     const refs = [];
-    const caja = (leyenda, contenido) => h('fieldset', { class: 'cobro-caja' }, h('legend', {}, leyenda), contenido);
+    const caja = (leyenda, contenido, alQuitar) => h('fieldset', { class: 'cobro-caja' }, h('legend', {}, leyenda), contenido,
+      alQuitar ? h('button', { class: 'quitar-pago', type: 'button', title: 'Quitar este pago', 'aria-label': 'Quitar ' + leyenda, onclick: alQuitar }, icono('borrar', 20)) : null);
     const filaPago = (f, i, leyenda) => {
       const inp = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0.00', 'aria-label': 'Importe', value: f.monto ? importe(f.monto) : '',
         onblur: () => { inp.value = f.monto ? importe(f.monto) : ''; }, oninput: () => { comasAlEscribir(inp); f.monto = Math.min(aCentavos(inp.value.replace(/[^0-9.]/g, '')), 9999999999); f.manual = true; repartir(i); sincronizar(); } });
       refs[i] = inp;
-      const quitar = modo === 'dividir' && filas.length > 1 ? h('button', { class: 'btn-enlace quitar-pago', type: 'button', onclick: () => {
+      const quitar = modo === 'dividir' && filas.length > 1 ? () => {
         filas.splice(i, 1);
         if (filas.length === 1) { modo = 'total'; filas[0].monto = T; filas[0].manual = false; } else repartirIgual();
         pintar();
-      } }, '✕ Quitar este pago') : null;
+      } : null;
       return caja(leyenda, h('div', {}, h('div', { class: 'cobro-2col' },
         h('label', { class: 'campo' }, h('span', {}, 'Forma'),
           h('select', { onchange: (e) => { f.metodo = e.target.value; if (!conMeses(f.metodo)) f.plazo = null; pintar(); if (esTransferencia(metodoDe(f))) verTransferencia(f); } }, metodos.map((x) => h('option', { value: x.id, selected: x.id === f.metodo }, x.nombre)))),
         h('label', { class: 'campo' }, h('span', {}, 'Importe'), inp)), mesesDe(f, i),
-        esTransferencia(metodoDe(f)) ? h('button', { class: 'btn ver-cuenta', type: 'button', onclick: () => verTransferencia(f) }, 'Ver datos de la cuenta y QR') : null, quitar));
+        esTransferencia(metodoDe(f)) ? h('button', { class: 'btn ver-cuenta', type: 'button', onclick: () => verTransferencia(f) }, 'Ver datos de la cuenta y QR') : null), quitar);
     };
     // Al elegir una forma de pago que permite meses (Tarjeta MP) aparece el plazo de ESE pago
     const mesesDe = (f, i) => {
@@ -213,10 +214,10 @@ export function abrirCobro({ cfg, total: T, permitirAnticipo = true, meses = fal
       const op = (p) => { const on = (f.plazo?.meses || 0) === (p?.meses || 0);
         return h('button', { class: 'mes-op' + (on ? ' on' : ''), type: 'button', 'aria-pressed': String(on), onclick: () => { f.plazo = p ? { meses: p.meses, comision: p.comision } : null; pintar(); } }, p ? String(p.meses) : '1 pago'); };
       const det = h('div', { class: 'meses-det' }); (refs.det ||= [])[i] = det;
-      return h('div', { class: 'meses' }, h('button', { class: 'meses-tit', type: 'button', onclick: () => {
+      return h('div', { class: 'meses' }, h('button', { class: 'meses-tit', type: 'button', title: 'Ver tabla de pagos a meses', onclick: () => {
         if (!f.monto) return toast('Primero escribe el importe', 'aviso');
         abrirPlazos({ cfg, base: f.monto, actual: f.plazo, alElegir: (p) => { f.plazo = p; pintar(); } });
-      } }, iconoPlazos(26), 'Pago a meses', h('span', { class: 'meses-ver' }, 'Ver tabla ›')), h('div', { class: 'meses-ops' }, op(null), plazos.map(op)), det);
+      } }, iconoPlazos(26), 'Pago a meses'), h('div', { class: 'meses-ops' }, op(null), plazos.map(op)), det);
     };
     const por = h('div', { class: 'ra-sub grande' }, h('span', {}, 'Por cobrar'), h('strong', {}, money(T)));
     const aviso = h('div', { class: 'cobro-comision', hidden: true });
@@ -227,8 +228,8 @@ export function abrirCobro({ cfg, total: T, permitirAnticipo = true, meses = fal
         const inpProg = h('input', { type: 'text', inputmode: 'decimal', placeholder: '0.00', 'aria-label': 'Importe programado', value: x.monto ? importe(x.monto) : '',
           onblur: () => { inpProg.value = x.monto ? importe(x.monto) : ''; }, oninput: () => { comasAlEscribir(inpProg); x.monto = Math.min(aCentavos(inpProg.value.replace(/[^0-9.]/g, '')), 9999999999); sincronizar(); } });
         (refs.prog ||= [])[k] = inpProg;
-        const quitarP = progs.length > 1 ? h('button', { class: 'btn-enlace quitar-pago', type: 'button', onclick: () => { progs.splice(k, 1); repartirProg(); pintar(); } }, '✕ Quitar este pago') : null;
-        return caja(`Programado ${k + 2}`, h('div', {}, h('div', { class: 'cobro-2col' }, h('label', { class: 'campo' }, h('span', {}, 'Fecha (opcional)'), inpFecha), h('label', { class: 'campo' }, h('span', {}, 'Importe'), inpProg)), quitarP));
+        const quitarP = progs.length > 1 ? () => { progs.splice(k, 1); repartirProg(); pintar(); } : null;
+        return caja(`Programado ${k + 2}`, h('div', {}, h('div', { class: 'cobro-2col' }, h('label', { class: 'campo' }, h('span', {}, 'Fecha (opcional)'), inpFecha), h('label', { class: 'campo' }, h('span', {}, 'Importe'), inpProg))), quitarP);
       })];
     } else {
       cajas = filas.map((f, i) => filaPago(f, i, modo === 'dividir' ? `Pago ${i + 1}` : 'Pago'));
@@ -269,7 +270,7 @@ export function abrirCobro({ cfg, total: T, permitirAnticipo = true, meses = fal
       const t = f.monto + recargoDe(f);
       d.replaceChildren(...(f.plazo && f.monto ? [
         h('div', { class: 'ra-sub' }, h('span', {}, 'Cobrar en la terminal'), h('strong', {}, money(t))),
-        h('div', { class: 'sub' }, `${f.plazo.meses} pagos mensuales de ${money(Math.ceil(t / f.plazo.meses))} · incluye ${money(recargoDe(f))} de comisión`)] : [])); });
+        h('div', { class: 'sub' }, `${f.plazo.meses} pagos mensuales de ${money(Math.ceil(t / f.plazo.meses))}`)] : [])); });
     const com = filas.reduce((a, f) => a + recargoDe(f), 0);
     cuerpo._aviso.hidden = !com;
     cuerpo._aviso.replaceChildren(h('div', { class: 'ra-sub' }, h('span', {}, 'Comisión por meses'), h('span', {}, '+' + money(com))),

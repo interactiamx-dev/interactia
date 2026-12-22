@@ -82,6 +82,12 @@ try {
   await tabla.locator('.plazo-op:has-text("6 meses")').click(); await tabla.locator('.modal-acciones .primario').click();
   await page.waitForSelector('.mes-op.on:text-is("6")'); await foto('5-cobro');
   paso('el icono de Pago a meses abre la tabla de comisiones y aplica el plazo a ese pago');
+  const det = await page.locator('.meses-det').innerText(); assert.match(det, /6 pagos mensuales de \$287\.39/); assert.doesNotMatch(det, /comisión/);
+  assert.equal(await page.locator('.cobro2:has-text("Ver tabla"), .cobro2:has-text("Quitar este pago")').count(), 0);
+  await page.click('[aria-label="Agregar otra forma de pago"]'); assert.equal(await page.locator('.quitar-pago').count(), 3);
+  await page.click('[aria-label="Quitar Pago 3"]'); assert.equal(await imps.count(), 2);
+  await imps.first().fill('1500.50'); await imps.first().blur();
+  paso('la papelera quita el pago; la mensualidad sale sin hablar de comisión');
   await page.click('.modal-acciones .btn.primario:has-text("Registrar pago total")'); await page.waitForSelector('.modal:has-text("Venta registrada")');
   const v = await page.evaluate(async () => (await (await import('/js/db.js')).todos('ventas'))[0]);
   assert.equal(v.total, v.pagos.reduce((a, p) => a + p.monto, 0)); assert.equal(v.total - v.recargo, 269120);

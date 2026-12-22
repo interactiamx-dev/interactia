@@ -297,7 +297,7 @@ input.grande { font-size:1.4rem; text-align:right; }
 .tk-pago-total { font-size:1.6em; font-weight:900; margin-top:.35rem; letter-spacing:.04em; }
 .banner-cot { margin:.4rem .8rem; padding:.55rem .7rem; border:1px solid var(--acento,#0a7a8c); border-radius:12px; background:var(--papel); display:flex; flex-direction:column; gap:.5rem; }
 .banner-cot-bt { display:flex; gap:.5rem; flex-wrap:wrap; }
-.meses { margin-top:.6rem; } .meses-tit { display:flex; align-items:center; gap:.5rem; width:100%; min-height:44px; padding:.2rem 0; border:0; background:none; color:var(--acento); font:inherit; cursor:pointer; } .meses-ver { margin-left:auto; text-decoration:underline; }
+.meses { margin-top:.6rem; } .meses-tit { display:flex; align-items:center; gap:.5rem; width:100%; min-height:44px; padding:.2rem 0; border:0; background:none; color:var(--acento); font:inherit; cursor:pointer; }
 .meses-ops { display:grid; grid-template-columns:1.5fr repeat(4,1fr); gap:.35rem; } .mes-op { min-height:44px; border:1px solid var(--borde); border-radius:10px; background:var(--papel); color:var(--texto); font:inherit; padding:.2rem; cursor:pointer; }
 .mes-op.on { background:var(--principal); border-color:var(--principal); color:var(--sobre-principal,#fff); font-weight:700; } .meses-det { margin-top:.3rem; }
 .ver-cuenta { width:100%; margin-top:.6rem; }
@@ -306,3 +306,4 @@ input.grande { font-size:1.4rem; text-align:right; }
 .tr-qr { text-align:center; } .tr-qr img { width:min(230px,62vw); background:#fff; border-radius:12px; padding:6px; } .tr-vista { max-width:160px; background:#fff; border-radius:8px; margin-top:.4rem; } .tr-form { margin-top:1rem; padding-top:.8rem; border-top:1px solid var(--borde); }
 .reordenable [data-id] { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; } .reordenable .arrastrando { border-color:var(--acento); box-shadow:0 4px 14px #0005; background:var(--hover); position:relative; z-index:2; }
 .tk-meses .tk-fila { margin:0; }
+.cobro-caja { position:relative; } .quitar-pago { position:absolute; top:-2.55rem; right:.5rem; width:44px; height:44px; padding:0; display:grid; place-items:center; border:0; background:none; color:var(--peligro,#a61b1b); cursor:pointer; } .quitar-pago svg { box-sizing:content-box; padding:0 .4rem; background:var(--papel); }
