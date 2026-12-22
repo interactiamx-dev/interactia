@@ -33,10 +33,11 @@ export function ticketNodo(v, cfg) {
     fila('Subtotal', money(v.subtotal)),
     v.descuento ? fila('Descuento' + (v.descuentoInfo?.nombre ? ` (${v.descuentoInfo.nombre})` : ''), '−' + money(v.descuento)) : null,
     v.impuestos.map((i) => fila(`${i.nombre} ${i.tasa}%${i.modo === 'incluido' ? ' (incl.)' : ''}`, money(i.monto))),
-    v.recargo ? fila(`Pago a ${v.plazos?.meses} meses`, money(v.recargo)) : null,
+    v.recargo ? fila(etiquetaRecargo(v), money(v.recargo)) : null,
     fila('TOTAL', money(v.total), 'tk-total'),
-    v.recargo && v.plazos?.meses && !v.saldo ? fila(`${v.plazos.meses} pagos mensuales de`, money(Math.ceil(v.total / v.plazos.meses)), 'tk-total') : null,
-    v.pagos.map((p) => fila(p.nombre, money(p.recibido ?? p.monto))),
+    v.recargo && v.plazos?.meses && !v.saldo && v.pagos.length === 1 ? fila(`${v.plazos.meses} pagos mensuales de`, money(Math.ceil(v.total / v.plazos.meses)), 'tk-total') : null,
+    v.pagos.map((p) => [fila(nombrePago(p), money(p.recibido ?? p.monto)),
+      p.plazo ? fila(`${p.plazo.meses} pagos mensuales de`, money(mensualidad(p)), 'tk-total') : null]),
     v.cambio ? fila('Cambio', money(v.cambio)) : null,
     v.saldo ? fila('SALDO POR COBRAR', money(v.saldo), 'tk-total') : null,
     v.saldo ? (v.programados?.length ? v.programados : v.programado ? [v.programado] : []).filter((x) => x.fecha || x.monto).map((x, i) => fila(`Pago programado ${i + 1}${x.fecha ? ' · ' + x.fecha.split('-').reverse().join('/') : ''}`, money(x.monto || 0))) : null,
@@ -66,10 +67,13 @@ export function textoRecibo(v, cfg) {
   l.push('');
   for (const x of [...v.lineas].sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99)).filter((x) => x.precio > 0)) l.push(`${num(x.cantidad)} × ${x.nombre}  ${money(x.subtotal)}`);
   l.push('');
-  if (v.recargo) l.push(`Pago a ${v.plazos?.meses} meses: ${money(v.recargo)}`);
+  if (v.recargo) l.push(`${etiquetaRecargo(v)}: ${money(v.recargo)}`);
   l.push(`*TOTAL ${money(v.total)}*`);
-  if (v.recargo && v.plazos?.meses && !v.saldo) l.push(`${v.plazos.meses} pagos mensuales de ${money(Math.ceil(v.total / v.plazos.meses))}`);
-  for (const p of v.pagos || []) l.push(`${p.nombre}: ${money(p.recibido ?? p.monto)}`);
+  if (v.recargo && v.plazos?.meses && !v.saldo && v.pagos.length === 1) l.push(`${v.plazos.meses} pagos mensuales de ${money(Math.ceil(v.total / v.plazos.meses))}`);
+  for (const p of v.pagos || []) {
+    l.push(`${nombrePago(p)}: ${money(p.recibido ?? p.monto)}`);
+    if (p.plazo) l.push(`*${p.plazo.meses} pagos mensuales de ${money(mensualidad(p))}*`);
+  }
   if (v.saldo) l.push(`*Saldo por cobrar: ${money(v.saldo)}*`);
   const prog = (v.programados?.length ? v.programados : v.programado ? [v.programado] : []).filter((x) => x.fecha || x.monto);
   if (v.saldo) prog.forEach((x, i) => l.push(`Pago programado ${i + 1}${x.fecha ? ' · ' + x.fecha.split('-').reverse().join('/') : ''}: ${money(x.monto || 0)}`));
@@ -102,3 +106,8 @@ export async function ticketImagen(nodo) {
   cx.drawImage(img, pad * esc, pad * esc, w * esc, hh * esc);
   return new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('No se pudo crear la imagen'))), 'image/png'));
 }
+
+// Pagos a meses: cada pago lleva su plazo. Los recibos anteriores lo guardaban en toda la venta (v.plazos).
+const nombrePago = (p) => p.nombre + (p.plazo ? ` a ${p.plazo.meses} meses` : '');
+const mensualidad = (p) => Math.ceil(p.monto / p.plazo.meses);
+const etiquetaRecargo = (v) => (v.plazos?.meses ? `Pago a ${v.plazos.meses} meses` : 'Comisión por pago a meses');

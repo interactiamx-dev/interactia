@@ -520,7 +520,7 @@ export default {
       const pagado = v.pagos.reduce((a, p) => a + p.monto, 0);
       carrito = { ...vacio(), mostrador: carrito.mostrador || 1, anticipoId: v.id, anticipoFolio: v.folio, anticipoPagado: pagado,
         clienteId: v.clienteId || null, clienteNombre: v.clienteNombre || '', sucursalId: carrito.sucursalId || null,
-        iva: (v.impuestos || 0) > 0, plazo: v.plazos?.meses ? { meses: v.plazos.meses, comision: v.plazos.comision } : null,
+        iva: (v.impuestos || []).some((i) => i.monto > 0), anticipoRecargo: v.recargo || 0,
         descuento: v.descuentoInfo ? { ...v.descuentoInfo } : null, tipoPedido: v.tipoPedido || null, nota: v.nota || '',
         lineas: v.lineas.map((l) => ({ id: uid(), productoId: l.productoId, nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, costo: l.costo || 0, vendidoPor: l.vendidoPor || 'pieza', gravable: true, conCantidad: false, nota: l.nota || '' })) };
       await refrescarCuentas(); cambio(); pintarPend();

@@ -6,6 +6,7 @@ import { modoTema } from '../config.js';
 import { reducirLogo } from '../perfil.js';
 import { leerClienteId, estadoDrive, respaldarAhora, desconectar } from '../drive.js';
 import { icono, aCentavos, dePesos, uid as nuevoId } from '../util.js';
+import { admiteMeses } from '../calc.js';
 
 export default {
   id: 'ajustes',
@@ -340,7 +341,7 @@ export default {
       let todas = cfg.app.formas_pago_todas;
       const guardar = async () => { await db.guardarAjuste('formas_pago', todas); cfg.app.formas_pago_todas = todas; cfg.app.metodos_pago = todas.filter((m) => m.activo !== false); refrescar(); };
       const editar = (m) => {
-        const f = formulario([{ id: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true }, { id: 'da_cambio', etiqueta: 'Se puede pagar con más y dar cambio (efectivo)', tipo: 'si_no' }], m || {});
+        const f = formulario([{ id: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true }, { id: 'da_cambio', etiqueta: 'Se puede pagar con más y dar cambio (efectivo)', tipo: 'si_no' }, { id: 'meses', etiqueta: 'Permite pago a meses (Mercado Pago)', tipo: 'si_no' }], m ? { ...m, meses: admiteMeses(m, todas) } : {});
         abrirModal({ titulo: m ? 'Editar forma de pago' : 'Nueva forma de pago', cuerpo: f.el, acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
           const err = f.validar(); if (err) { toast(err, 'error'); return false; }
           const v = f.leer();
@@ -350,7 +351,7 @@ export default {
       };
       return [
         h('div', { class: 'vista-cab' }, h('h2', {}, 'Formas de pago'), btnC('+ Agregar', () => editar(null))),
-        h('div', { class: 'lista' }, todas.map((m) => fila(m.nombre, [m.da_cambio ? 'Da cambio' : null, m.activo === false ? 'Desactivada' : null].filter(Boolean).join(' · '),
+        h('div', { class: 'lista' }, todas.map((m) => fila(m.nombre, [m.da_cambio ? 'Da cambio' : null, admiteMeses(m, todas) ? 'Permite meses' : null, m.activo === false ? 'Desactivada' : null].filter(Boolean).join(' · '),
           btnC('Editar', () => editar(m)),
           btnC(m.activo === false ? 'Activar' : 'Desactivar', async () => {
             if (m.activo !== false && todas.filter((x) => x.activo !== false).length === 1) return toast('Debe quedar al menos una forma de pago activa', 'error');

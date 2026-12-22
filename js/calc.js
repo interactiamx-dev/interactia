@@ -81,6 +81,13 @@ export function totalConPlazo(base, comision) {
   if (!comision) return base;
   return Math.ceil((base / (1 - comision / 100)) - 1e-9);
 }
+/** ¿Esta forma de pago permite meses? Se marca en Ajustes; si no se ha marcado, son las de Mercado Pago ("Tarjeta MP"). */
+export function admiteMeses(m, metodos = []) {
+  if (!m || m.da_cambio) return false;
+  if (typeof m.meses === 'boolean') return m.meses;
+  const mp = (x) => /\bmp\b|mercado\s*pago/i.test(x.nombre || '');
+  return metodos.some(mp) ? mp(m) : /tarjeta/i.test(m.nombre || '');
+}
 export const recargoPlazo = (base, comision) => totalConPlazo(base, comision) - base;
 
 /** Billetes sugeridos para "recibí con…" */
