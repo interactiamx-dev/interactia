@@ -52,7 +52,7 @@ export default {
         titulo: `Recibo #${v.folio}`, cuerpo: ticketNodo(v, cfg),
         acciones: [
           v.estado === 'pendiente' ? { texto: 'Cobrar saldo', clase: 'primario', onClick: () => {
-            abrirCobro({ cfg, total: v.saldo, permitirAnticipo: false, titulo: 'Cobrar saldo', alRegistrar: async (pagos) => { await cobrarSaldo(cfg, v.id, pagos); toast('Saldo cobrado', 'ok'); m.cerrar(); pintar(); } });
+            abrirCobro({ cfg, meses: true, total: v.saldo, permitirAnticipo: false, titulo: 'Cobrar saldo', alRegistrar: async (pagos) => { await cobrarSaldo(cfg, v.id, pagos); toast('Saldo cobrado', 'ok'); m.cerrar(); pintar(); } });
             return false;
           } } : null,
           ['completada', 'pendiente'].includes(v.estado) ? { texto: 'Reembolsar', clase: 'peligro', onClick: async () => {

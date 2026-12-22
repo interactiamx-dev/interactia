@@ -297,3 +297,6 @@ input.grande { font-size:1.4rem; text-align:right; }
 .tk-pago-total { font-size:1.6em; font-weight:900; margin-top:.35rem; letter-spacing:.04em; }
 .banner-cot { margin:.4rem .8rem; padding:.55rem .7rem; border:1px solid var(--acento,#0a7a8c); border-radius:12px; background:var(--papel); display:flex; flex-direction:column; gap:.5rem; }
 .banner-cot-bt { display:flex; gap:.5rem; flex-wrap:wrap; }
+.meses { margin-top:.6rem; } .meses-tit { display:flex; align-items:center; gap:.4rem; color:var(--acento); font-size:.95rem; margin-bottom:.35rem; }
+.meses-ops { display:grid; grid-template-columns:1.5fr repeat(4,1fr); gap:.35rem; } .mes-op { min-height:44px; border:1px solid var(--borde); border-radius:10px; background:var(--papel); color:var(--texto); font:inherit; padding:.2rem; cursor:pointer; }
+.mes-op.on { background:var(--principal); border-color:var(--principal); color:var(--sobre-principal,#fff); font-weight:700; } .meses-det { margin-top:.3rem; }

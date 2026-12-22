@@ -1,17 +1,32 @@
 // Operaciones que tocan varias tablas a la vez (venta, anulación, ajuste de inventario).
 import * as db from './db.js';
-import { totalesTicket, evaluarPagos, totalConPlazo } from './calc.js';
+import { totalesTicket, evaluarPagos, recargoPlazo } from './calc.js';
 import { uid, hoyISO } from './util.js';
 import { etiquetaSucursal } from './acceso.js';
+
+/**
+ * Deja los pagos listos para guardar. El cambio se resta del efectivo (los reportes muestran lo que realmente entró) y,
+ * si un pago va a meses, se le suma su propia comisión: `monto` es lo que se cobra en la terminal.
+ */
+function prepararPagos(pagos, cambio, metodos) {
+  let cambioPorDar = cambio;
+  return pagos.map((p) => {
+    const m = metodos.find((x) => x.id === p.metodo);
+    let aplicado = p.monto;
+    if (m?.da_cambio && cambioPorDar > 0) { const d = Math.min(cambioPorDar, aplicado); aplicado -= d; cambioPorDar -= d; }
+    const plazo = p.plazo?.meses && !m?.da_cambio ? { meses: p.plazo.meses, comision: p.plazo.comision } : null;
+    const recargo = plazo ? recargoPlazo(aplicado, plazo.comision) : 0;
+    return { metodo: p.metodo, nombre: m?.nombre || p.metodo, monto: aplicado + recargo, recibido: p.monto + recargo, ...(plazo ? { plazo, recargo } : {}) };
+  });
+}
+const sumaRecargos = (pagos) => pagos.reduce((a, p) => a + (p.recargo || 0), 0);
 
 /** Registra una venta completa. Descuenta inventario y guarda todo junto. */
 export async function registrarVenta(cfg, carrito, pagos, usuario = null, extra = {}) {
   const { app } = cfg;
   const imp = app.impuestos;
   const tot = totalesTicket(carrito, imp);
-  const plazo = carrito.plazo?.meses ? carrito.plazo : null;
-  const recargo = plazo ? totalConPlazo(tot.total, plazo.comision) - tot.total : 0;
-  const totalCobrar = tot.total + recargo;
+  const totalCobrar = tot.total; // sin comisiones: cada pago a meses suma la suya
   if (!carrito.lineas.length) throw new Error('El ticket está vacío');
   // Anticipo: se paga una parte ahora y el resto queda pendiente
   const anticipo = !!extra.anticipo;
@@ -21,14 +36,8 @@ export async function registrarVenta(cfg, carrito, pagos, usuario = null, extra 
   if (anticipo && (ev.pagado <= 0 || ev.pagado >= totalCobrar)) throw new Error('El anticipo debe ser mayor a $0 y menor al total');
   if (!ev.ok) throw new Error('El pago no cubre el total');
 
-  // El cambio se resta del efectivo para que los reportes muestren lo que realmente entró
-  let cambioPorDar = ev.cambio;
-  const pagosFinal = pagos.map((p) => {
-    const m = app.metodos_pago.find((x) => x.id === p.metodo);
-    let aplicado = p.monto;
-    if (m?.da_cambio && cambioPorDar > 0) { const d = Math.min(cambioPorDar, aplicado); aplicado -= d; cambioPorDar -= d; }
-    return { metodo: p.metodo, nombre: m?.nombre || p.metodo, monto: aplicado, recibido: p.monto };
-  });
+  const pagosFinal = prepararPagos(pagos, ev.cambio, app.metodos_pago);
+  const recargo = sumaRecargos(pagosFinal);
 
   return db.transaccion(['ventas', 'productos', 'movimientos', 'ajustes', 'cuentas'], async (tx) => {
     const folio = ((await tx.obtener('ajustes', 'folio'))?.valor || 0) + 1;
@@ -38,13 +47,13 @@ export async function registrarVenta(cfg, carrito, pagos, usuario = null, extra 
     const venta = {
       id: uid(), folio, fecha, estado: anticipo ? 'pendiente' : 'completada',
       saldo: anticipo ? totalCobrar - ev.pagado : 0, programado: anticipo ? (extra.programado || null) : null, programados: anticipo ? (extra.programados || []) : [],
-      recargo, plazos: plazo ? { meses: plazo.meses, comision: plazo.comision } : null,
+      recargo, plazos: null,
       lineas: carrito.lineas.map((l, i) => ({
         productoId: l.productoId, nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, costo: l.costo || 0,
         vendidoPor: l.vendidoPor, nota: l.nota || '', orden: l.orden ?? 99, subtotal: tot.lineas[i].subtotal, descuento: tot.lineas[i].descuento, neto: tot.lineas[i].neto, impuesto: tot.lineas[i].impuesto,
       })),
       descuentoInfo: carrito.descuento ? { nombre: carrito.descuento.nombre, tipo: carrito.descuento.tipo, valor: carrito.descuento.valor } : null,
-      subtotal: tot.subtotal, descuento: tot.descuento, impuestos: tot.impuestos, total: totalCobrar,
+      subtotal: tot.subtotal, descuento: tot.descuento, impuestos: tot.impuestos, total: totalCobrar + recargo,
       pagos: pagosFinal, cambio: ev.cambio,
       clienteId: carrito.clienteId || null, clienteNombre: carrito.clienteNombre || '',
       empleadoId: usuario?.id || null, empleado: usuario?.nombre || '', sucursal: sucElegida ? sucElegida.nombre : usuario ? etiquetaSucursal(cfg, usuario) || '' : '',
@@ -108,8 +117,6 @@ export async function cobrarSaldo(cfg, id, pagos, carrito = null) {
     // Si al cobrar se agregaron o cambiaron artículos, el recibo se actualiza con el nuevo total
     if (carrito) {
       const tot = totalesTicket(carrito, cfg.app.impuestos);
-      const plazo = carrito.plazo?.meses ? carrito.plazo : null;
-      const recargo = plazo ? totalConPlazo(tot.total, plazo.comision) - tot.total : 0;
       const nuevas = carrito.lineas.map((l, i) => ({
         productoId: l.productoId, nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, costo: l.costo || 0,
         vendidoPor: l.vendidoPor, nota: l.nota || '', orden: l.orden ?? 99, subtotal: tot.lineas[i].subtotal, descuento: tot.lineas[i].descuento, neto: tot.lineas[i].neto, impuesto: tot.lineas[i].impuesto,
@@ -117,21 +124,17 @@ export async function cobrarSaldo(cfg, id, pagos, carrito = null) {
       await moverInventario(tx, v.lineas, +1, 'ajuste', `Recibo #${v.folio} actualizado`, fecha, v.id);
       await moverInventario(tx, nuevas, -1, 'venta', `Recibo #${v.folio} actualizado`, fecha, v.id);
       const pagado = v.pagos.reduce((a, p) => a + p.monto, 0);
-      v.lineas = nuevas; v.subtotal = tot.subtotal; v.descuento = tot.descuento; v.impuestos = tot.impuestos; v.recargo = recargo;
-      v.plazos = plazo ? { meses: plazo.meses, comision: plazo.comision } : null; v.total = tot.total + recargo;
+      v.lineas = nuevas; v.subtotal = tot.subtotal; v.descuento = tot.descuento; v.impuestos = tot.impuestos;
+      v.total = tot.total + (v.recargo || 0); // las comisiones ya acordadas se conservan
       v.descuentoInfo = carrito.descuento ? { nombre: carrito.descuento.nombre, tipo: carrito.descuento.tipo, valor: carrito.descuento.valor } : null;
       v.saldo = v.total - pagado;
       if (v.saldo <= 0) throw new Error('El nuevo total no deja saldo por cobrar');
     }
     const ev = evaluarPagos(v.saldo, pagos, metodos);
     if (!ev.ok) throw new Error('El pago no cubre el saldo');
-    let cambioPorDar = ev.cambio;
-    for (const p of pagos) {
-      const m = metodos.find((x) => x.id === p.metodo);
-      let aplicado = p.monto;
-      if (m?.da_cambio && cambioPorDar > 0) { const d = Math.min(cambioPorDar, aplicado); aplicado -= d; cambioPorDar -= d; }
-      v.pagos.push({ metodo: p.metodo, nombre: m?.nombre || p.metodo, monto: aplicado, recibido: p.monto, fecha, saldoPago: true });
-    }
+    const nuevos = prepararPagos(pagos, ev.cambio, metodos), recargo = sumaRecargos(nuevos);
+    v.pagos.push(...nuevos.map((p) => ({ ...p, fecha, saldoPago: true })));
+    v.recargo = (v.recargo || 0) + recargo; v.total += recargo;
     v.saldo = 0; v.programado = null; v.programados = []; v.estado = 'completada'; v.cambio = ev.cambio;
     await tx.guardar('ventas', v);
     return v;
