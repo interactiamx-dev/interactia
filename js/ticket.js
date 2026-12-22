@@ -25,7 +25,7 @@ export function ticketNodo(v, cfg) {
     estado,
     h('hr'),
     // Los artículos en $0 son referencias internas (ej. CR-W): no salen en el recibo
-    v.lineas.filter((l) => l.precio > 0).map((l) => h('div', { class: 'tk-linea' },
+    [...v.lineas].sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99)).filter((l) => l.precio > 0).map((l) => h('div', { class: 'tk-linea' },
       fila(`${num(l.cantidad)}${l.vendidoPor === 'peso' ? ' kg/l' : ''} × ${l.nombre}`, money(l.subtotal)),
       l.nota ? h('div', { class: 'tk-nota' }, '↳ ' + l.nota) : null)),
     h('hr'),
@@ -63,7 +63,7 @@ export function textoRecibo(v, cfg) {
   if (v.clienteNombre) l.push(`Cliente: ${v.clienteNombre}`);
   if (v.estado === 'pendiente') l.push('*ANTICIPO*');
   l.push('');
-  for (const x of v.lineas.filter((x) => x.precio > 0)) l.push(`${num(x.cantidad)} × ${x.nombre}  ${money(x.subtotal)}`);
+  for (const x of [...v.lineas].sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99)).filter((x) => x.precio > 0)) l.push(`${num(x.cantidad)} × ${x.nombre}  ${money(x.subtotal)}`);
   l.push('');
   if (v.recargo) l.push(`Pago a ${v.plazos?.meses} meses: ${money(v.recargo)}`);
   l.push(`*TOTAL ${money(v.total)}*`);
