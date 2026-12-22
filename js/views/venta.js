@@ -427,6 +427,7 @@ export default {
         const { fecha, ...resto } = c;
         carrito = { ...vacio(), ...resto, cuentaId: c.id, ticketId: undefined, mostrador: carrito.mostrador || 1 }; marcarCotAbierta();
         await refrescarCuentas(); cerrar(); cambio(); pintarPend();
+        root.firstChild.classList.add('ver-ticket'); // en el celular abre el ticket con la cotización
       };
       const m = abrirModal({
         titulo: optica ? 'Cotizaciones' : 'Cuentas abiertas',
@@ -510,6 +511,7 @@ export default {
       await aparcarActual();
       carrito = { ...vacio(), ...quitarMarcas(c), cuentaId: c.id, mostrador: carrito.mostrador || 1 }; marcarCotAbierta();
       await refrescarCuentas(); cambio(); pintarPend();
+      root.firstChild.classList.add('ver-ticket');
       toast(`Cotización C${c.folioCot} en el ticket`, 'ok');
     }
     /** Carga el anticipo en el ticket: se ve el recibo completo, se puede agregar algo y cobrar el saldo. */
