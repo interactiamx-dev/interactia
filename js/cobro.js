@@ -66,7 +66,7 @@ export async function reciboActual(api) {
         : h('button', { class: 'btn-enlace', type: 'button', onclick: async () => { await api.elegirCliente(); setTimeout(pintar, 400); } }, '+ Agregar cliente al recibo'));
 
     const visibles = car().lineas.map((l, i) => ({ l, s: tot.lineas[i].subtotal })).filter((x) => x.l.precio > 0);
-    const lineas = h('div', { class: 'ra-lineas' }, visibles.map(({ l, s }) => h('div', { class: 'ra-linea ra-tocable', role: 'button', tabindex: 0, 'aria-label': 'Editar ' + l.nombre, onclick: () => api.editarLinea(l, pintar) },
+    const lineas = h('div', { class: 'ra-lineas' }, visibles.map(({ l, s }) => h('div', { class: 'ra-linea ra-tocable', role: 'button', tabindex: 0, 'aria-label': 'Editar ' + l.nombre, onclick: () => api.editarArticulo(l, () => m.cerrar(), pintar) },
       h('span', { class: 'ra-nombre' }, (l.cantidad !== 1 ? `${l.cantidad} × ` : '') + l.nombre), h('span', {}, money(s)))));
 
     const g = cliente?.graduacion;
