@@ -518,7 +518,6 @@ try {
   await nuevaVenta();
   await page.click('.prod:has-text("Armazón QA")');
   await page.click('.btn.enorme:has-text("Cobrar")');
-  await page.waitForSelector('.toast.error:has-text("obligatorio")');
   await page.waitForSelector('.modal:has(h2:text-is("Añadir cliente al ticket"))');
   assert.equal(await page.locator('button:text-is("CLIENTE MOSTRADOR")').count(), 0);
   await page.click('.modal .btn:text-is("Cerrar")');

@@ -11,6 +11,7 @@ export function ticketNodo(v, cfg) {
   const tipo = cfg.app.tipos_pedido?.opciones?.find((o) => o.id === v.tipoPedido)?.nombre;
   return h('div', { class: 'ticket' },
     h('div', { class: 'tk-centro' },
+      n.logo_ticket || n.logo ? h('img', { class: 'tk-logo', src: n.logo_ticket || n.logo, alt: n.nombre }) : null,
       h('strong', {}, n.nombre),
       suc ? h('div', {}, suc.nombre) : null,
       direccion ? h('div', {}, direccion) : null,
@@ -18,7 +19,7 @@ export function ticketNodo(v, cfg) {
       n.rfc ? h('div', {}, 'RFC ' + n.rfc) : null),
     h('hr'),
     fila(v.cotizacion ? 'COTIZACIÓN ' + v.folio : 'Recibo #' + v.folio, fmtFecha(v.fecha)),
-    v.clienteNombre ? fila('Cliente', v.clienteNombre) : null,
+    v.clienteNombre ? h('div', { class: 'tk-fila' }, h('span', {}, 'Cliente'), h('strong', {}, v.clienteNombre)) : null,
     tipo ? fila('Tipo de pedido', tipo) : null,
     v.cuentaNombre && v.cuentaNombre !== v.clienteNombre ? fila('Cuenta', v.cuentaNombre) : null,
     estado,
@@ -33,6 +34,7 @@ export function ticketNodo(v, cfg) {
     v.impuestos.map((i) => fila(`${i.nombre} ${i.tasa}%${i.modo === 'incluido' ? ' (incl.)' : ''}`, money(i.monto))),
     v.recargo ? fila(`Pago a ${v.plazos?.meses} meses`, money(v.recargo)) : null,
     fila('TOTAL', money(v.total), 'tk-total'),
+    v.recargo && v.plazos?.meses && !v.saldo ? fila(`${v.plazos.meses} pagos mensuales de`, money(Math.ceil(v.total / v.plazos.meses)), 'tk-total') : null,
     v.pagos.map((p) => fila(p.nombre, money(p.recibido ?? p.monto))),
     v.cambio ? fila('Cambio', money(v.cambio)) : null,
     v.saldo ? fila('SALDO POR COBRAR', money(v.saldo), 'tk-total') : null,
@@ -65,6 +67,7 @@ export function textoRecibo(v, cfg) {
   l.push('');
   if (v.recargo) l.push(`Pago a ${v.plazos?.meses} meses: ${money(v.recargo)}`);
   l.push(`*TOTAL ${money(v.total)}*`);
+  if (v.recargo && v.plazos?.meses && !v.saldo) l.push(`${v.plazos.meses} pagos mensuales de ${money(Math.ceil(v.total / v.plazos.meses))}`);
   for (const p of v.pagos || []) l.push(`${p.nombre}: ${money(p.recibido ?? p.monto)}`);
   if (v.saldo) l.push(`*Saldo por cobrar: ${money(v.saldo)}*`);
   const prog = (v.programados?.length ? v.programados : v.programado ? [v.programado] : []).filter((x) => x.fecha || x.monto);

@@ -235,6 +235,11 @@ export default {
     const secLogo = seccion('🖼️ Logotipo', 'Aparece arriba de la pantalla. Usa una imagen cuadrada o ancha, con fondo claro.', vistaLogo,
         h('input', { type: 'file', accept: 'image/*', onchange: async (e) => { const f = e.target.files[0]; if (!f) return; try { await guardarLogo(await reducirLogo(f)); } catch (er) { toast(er.message, 'error'); } } }),
         cfg.app.negocio.logo ? h('button', { class: 'btn chico', type: 'button', onclick: () => guardarLogo('') }, 'Quitar logotipo') : null);
+    const vistaLogoTk = h('img', { class: 'bienv-logo', alt: 'Logotipo del ticket', src: cfg.app.negocio.logo_ticket || '', hidden: !cfg.app.negocio.logo_ticket });
+    const guardarLogoTk = async (logo_ticket) => { await db.guardarAjuste('negocio', { ...(await db.ajuste('negocio', {})), logo_ticket }); toast('Logotipo del ticket guardado', 'ok'); setTimeout(() => location.reload(), 600); };
+    const secLogoTicket = seccion('🧾 Logotipo del ticket', 'Va en la cabecera del ticket impreso y del recibo. Si no subes uno, se usa el logotipo general. Se imprime en blanco y negro.', vistaLogoTk,
+        h('input', { type: 'file', accept: 'image/*', onchange: async (e) => { const f = e.target.files[0]; if (!f) return; try { await guardarLogoTk(await reducirLogo(f)); } catch (er) { toast(er.message, 'error'); } } }),
+        cfg.app.negocio.logo_ticket ? h('button', { class: 'btn chico', type: 'button', onclick: () => guardarLogoTk('') }, 'Quitar logotipo del ticket') : null);
     // Sucursales: se crean y se les cambia el nombre aquí; cada persona elige dónde trabaja.
     const cajaSuc = h('div', {});
     const guardarSucursales = (l) => { cfg.app.sucursales = l; return db.guardarAjuste('sucursales', l); };
@@ -405,7 +410,7 @@ export default {
       proveedores: { titulo: 'Proveedores', icono: '🚚', hacer: paginaProveedores },
       pagos: { titulo: 'Formas de pago', icono: '💳', hacer: paginaFormasPago },
       empleados: { titulo: 'Empleados', icono: '🔐', hacer: async () => [secPersonal] },
-      general: { titulo: 'General', icono: '🏪', hacer: async () => [secNegocio, secLogo, secSucursales, secApariencia, ...(await paginaDescuentos())] },
+      general: { titulo: 'General', icono: '🏪', hacer: async () => [secNegocio, secLogo, secLogoTicket, secSucursales, secApariencia, ...(await paginaDescuentos())] },
       respaldo: { titulo: 'Respaldo', icono: '💾', hacer: async () => [secRespaldo, secDrive, secCSV] },
       datos: { titulo: 'Opciones de la demo', icono: '🧪', hacer: async () => [secCatalogoInicial, ...(enProduccion ? [] : [secEjemplos]), secTiempoReal, secApp] },
     };
