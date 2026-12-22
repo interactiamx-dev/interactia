@@ -43,7 +43,7 @@ export default {
     function pintarPersonal() {
       cajaPersonal.replaceChildren(
         personal.length ? h('div', { class: 'lista' }, personal.map((e) => h('div', { class: 'fila-lista estatica' },
-          h('div', { class: 'crece' }, h('strong', {}, e.nombre), h('div', { class: 'sub' }, [cfg.ui.roles?.[e.rol]?.nombre || e.rol, etiquetaSucursal(cfg, e)].filter(Boolean).join(' · '))),
+          h('div', { class: 'crece' }, h('strong', {}, e.nombre), h('div', { class: 'sub' }, [cfg.ui.roles?.[e.rol]?.nombre || e.rol, etiquetaSucursal(cfg, e), e.celular && '📱 ' + e.celular].filter(Boolean).join(' · '))),
           h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': `Editar a ${e.nombre}`, onclick: () => editarPersona(e) }, icono('editar')),
           h('button', { class: 'btn chico', type: 'button', onclick: () => cambiarPin(e) }, 'Cambiar PIN'),
           h('button', { class: 'btn chico peligro', type: 'button', onclick: () => quitar(e) }, 'Quitar'))))
@@ -80,6 +80,7 @@ export default {
       if (primera) rol.disabled = true;
       const lapizRol = primera ? null : h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Editar los puestos', title: 'Editar los puestos', onclick: () => puestos(llenarRoles, rol) }, icono('editar'));
       const pin = h('input', { type: 'password', inputmode: 'numeric', maxlength: largo, placeholder: `${largo} números`, autocomplete: 'off', class: 'grande' });
+      const cel = campoCelular('');
       const suc = selectSucursal(primera ? 'todas' : null);
       abrirModal({
         titulo: primera ? 'Tu PIN de dueño' : 'Agregar persona',
@@ -87,11 +88,13 @@ export default {
           h('label', { class: 'campo' }, h('span', {}, 'Nombre'), nombre),
           h('div', { class: 'campo' }, h('span', {}, 'Puesto'), h('div', { class: 'fila-puesto' }, rol, lapizRol)),
           suc ? h('label', { class: 'campo' }, h('span', {}, 'Sucursal donde trabaja'), suc) : null,
+          h('label', { class: 'campo' }, h('span', {}, 'Celular (10 dígitos, para avisos de WhatsApp)'), cel),
           h('label', { class: 'campo' }, h('span', {}, `PIN (${largo} números)`), pin)),
         acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
           if (!nombre.value.trim()) { toast('Escribe el nombre', 'error'); return false; }
           if (!new RegExp(`^\\d{${largo}}$`).test(pin.value)) { toast(`El PIN debe tener ${largo} números`, 'error'); return false; }
-          try { personal = [...personal, { ...(await crearEmpleado(personal, { nombre: nombre.value, rol: rol.value, pin: pin.value })), sucursal: suc ? suc.value : 'todas' }]; }
+          if (cel.value && cel.value.length !== 10) { toast('El celular debe tener 10 dígitos', 'error'); return false; }
+          try { personal = [...personal, { ...(await crearEmpleado(personal, { nombre: nombre.value, rol: rol.value, pin: pin.value })), sucursal: suc ? suc.value : 'todas', celular: cel.value }]; }
           catch (e) { toast(e.message, 'error'); return false; }
           await guardarPersonal(personal); pintarPersonal();
           if (primera) {
@@ -104,6 +107,7 @@ export default {
         } }],
       });
     }
+    const campoCelular = (v) => h('input', { type: 'tel', inputmode: 'numeric', maxlength: 10, placeholder: '10 dígitos', value: v, oninput: (ev) => { ev.target.value = ev.target.value.replace(/\D/g, '').slice(0, 10); } });
     // Lista de sucursales para elegir dónde trabaja una persona (no aparece si no hay sucursales)
     function selectSucursal(valor) {
       const lista = cfg.app.sucursales || [];
@@ -117,13 +121,17 @@ export default {
       const rol = h('select', {}, listaRoles().map(([k, r]) => h('option', { value: k, selected: k === e.rol }, r.nombre)));
       if (e.rol === 'dueno') rol.disabled = true;
       const suc = selectSucursal(e.sucursal || 'todas');
+      const cel = campoCelular(e.celular || '');
       abrirModal({ titulo: `Editar a ${e.nombre}`,
         cuerpo: h('div', { class: 'formulario' },
           h('label', { class: 'campo' }, h('span', {}, 'Nombre'), nombre),
           h('label', { class: 'campo' }, h('span', {}, 'Puesto'), rol),
-          suc ? h('label', { class: 'campo' }, h('span', {}, 'Sucursal donde trabaja'), suc) : null),
+          suc ? h('label', { class: 'campo' }, h('span', {}, 'Sucursal donde trabaja'), suc) : null,
+          h('label', { class: 'campo' }, h('span', {}, 'Celular (10 dígitos, para avisos de WhatsApp)'), cel)),
         acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
           if (!nombre.value.trim()) { toast('Escribe el nombre', 'error'); return false; }
+          if (cel.value && cel.value.length !== 10) { toast('El celular debe tener 10 dígitos', 'error'); return false; }
+          e.celular = cel.value;
           e.nombre = nombre.value.trim(); if (e.rol !== 'dueno') e.rol = rol.value; if (suc) e.sucursal = suc.value;
           await guardarPersonal(personal); pintarPersonal(); toast('Guardado', 'ok');
         } }] });

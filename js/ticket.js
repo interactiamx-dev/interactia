@@ -36,7 +36,7 @@ export function ticketNodo(v, cfg) {
     v.pagos.map((p) => fila(p.nombre, money(p.recibido ?? p.monto))),
     v.cambio ? fila('Cambio', money(v.cambio)) : null,
     v.saldo ? fila('SALDO POR COBRAR', money(v.saldo), 'tk-total') : null,
-    v.saldo && v.programado?.fecha ? fila('Pago programado', v.programado.fecha.split('-').reverse().join('/')) : null,
+    v.saldo ? (v.programados?.length ? v.programados : v.programado ? [v.programado] : []).filter((x) => x.fecha || x.monto).map((x, i) => fila(`Pago programado ${i + 1}${x.fecha ? ' · ' + x.fecha.split('-').reverse().join('/') : ''}`, money(x.monto || 0))) : null,
     v.cotizacion ? h('div', { class: 'tk-centro tk-total' }, `Vigencia: ${v.cotizacion.vigenciaDias} días`) : null,
     v.cotizacion?.hasta ? h('div', { class: 'tk-centro' }, 'Válida hasta ' + new Date(v.cotizacion.hasta).toLocaleDateString('es-MX')) : null,
     v.nota ? h('div', { class: 'tk-nota' }, v.nota) : null,
