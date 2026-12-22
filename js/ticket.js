@@ -33,6 +33,7 @@ export function ticketNodo(v, cfg) {
     v.impuestos.map((i) => fila(`${i.nombre} ${i.tasa}%${i.modo === 'incluido' ? ' (incl.)' : ''}`, money(i.monto))),
     v.recargo ? fila(`Pago a ${v.plazos?.meses} meses`, money(v.recargo)) : null,
     fila('TOTAL', money(v.total), 'tk-total'),
+    v.recargo && v.plazos?.meses && !v.saldo ? fila(`${v.plazos.meses} pagos mensuales de`, money(Math.ceil(v.total / v.plazos.meses)), 'tk-total') : null,
     v.pagos.map((p) => fila(p.nombre, money(p.recibido ?? p.monto))),
     v.cambio ? fila('Cambio', money(v.cambio)) : null,
     v.saldo ? fila('SALDO POR COBRAR', money(v.saldo), 'tk-total') : null,
@@ -65,6 +66,7 @@ export function textoRecibo(v, cfg) {
   l.push('');
   if (v.recargo) l.push(`Pago a ${v.plazos?.meses} meses: ${money(v.recargo)}`);
   l.push(`*TOTAL ${money(v.total)}*`);
+  if (v.recargo && v.plazos?.meses && !v.saldo) l.push(`${v.plazos.meses} pagos mensuales de ${money(Math.ceil(v.total / v.plazos.meses))}`);
   for (const p of v.pagos || []) l.push(`${p.nombre}: ${money(p.recibido ?? p.monto)}`);
   if (v.saldo) l.push(`*Saldo por cobrar: ${money(v.saldo)}*`);
   const prog = (v.programados?.length ? v.programados : v.programado ? [v.programado] : []).filter((x) => x.fecha || x.monto);

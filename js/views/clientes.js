@@ -181,9 +181,9 @@ export async function abrirFormCliente(cfg, cliente, alGuardar, opciones = {}) {
   const resumen = h('div', { class: 'grad-resumen' });
   const pintarGrad = () => {
     btnGrad.textContent = grad ? 'Editar graduación' : 'Agregar graduación';
-    const ls = lineasGraduacion(grad);
-    resumen.replaceChildren(...ls.map((l) => h('div', { class: 'grad-linea' }, h('strong', {}, l.ojo), h('span', {}, l.texto))));
-    resumen.hidden = !ls.length;
+    const t = tablaGraduacion(grad);
+    resumen.replaceChildren(...(t ? [t] : []));
+    resumen.hidden = !t;
   };
   pintarGrad();
   const chk = (inp, txt) => h('label', { class: 'campo campo-check' }, inp, h('span', {}, txt));
@@ -337,3 +337,13 @@ export default {
     await cargar();
   },
 };
+
+/** Tabla de graduación (Sph / Cyl / Eje / ADD, una fila por ojo): igual en el formulario y en el recibo. */
+export function tablaGraduacion(g, props = {}) {
+  if (!g || !(g.od || g.oi)) return null;
+  const sg = (v) => (v == null || v === '' ? '—' : (Number(v) > 0 ? '+' : Number(v) < 0 ? '−' : '') + Math.abs(Number(v)).toFixed(2));
+  const fila = (ojo, x) => h('tr', {}, h('th', {}, ojo), h('td', {}, sg(x?.esf)), h('td', {}, sg(x?.cil)), h('td', {}, x?.eje == null || x?.eje === '' ? '—' : x.eje + '°'), h('td', {}, sg(x?.add)));
+  return h('table', { class: 'ra-grad-tabla', ...props },
+    h('thead', {}, h('tr', {}, h('th', {}), ['Sph', 'Cyl', 'Eje', 'ADD'].map((t) => h('th', {}, t)))),
+    h('tbody', {}, fila('OD', g.od), fila('OI', g.oi)));
+}

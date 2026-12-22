@@ -500,7 +500,7 @@ export default {
     };
     async function falta_cliente() {
       if (!optica || carrito.clienteId || !(await reciboRequiereCliente())) return false;
-      toast('Con armazón o micas el nombre del cliente es obligatorio', 'error'); elegirCliente(); return true;
+      elegirCliente(); return true;
     }
     async function cobrar() {
       if (edicion) { edicion = false; pintarBanner(); }
