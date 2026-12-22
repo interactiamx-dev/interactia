@@ -65,5 +65,33 @@ try {
   await page.click('.btn:has-text("Enviar una de prueba")'); assert.equal((await hasta(1))[0].t, 'Cliente de prueba');
   await page.click('.btn:text-is("Desactivar")'); await page.waitForSelector('text=Desactivadas en este aparato');
   paso('Configuración → Notificaciones: prueba y desactivar');
+  // Quién ve qué: vendedor solo su sucursal, sin WhatsApp ni utilidad; administrador y dueño, todo
+  await page.evaluate(async () => {
+    const d = await import('/js/db.js'), a = await import('/js/acceso.js'), hoy = self.AvisoPagos.hoy();
+    const suc = [{ id: 's1', nombre: 'Plaza Bravo' }, { id: 's2', nombre: 'Plaza Maryn' }]; await d.guardarAjuste('sucursales', suc);
+    for (const v of await d.todos('ventas')) await d.borrar('ventas', v.id);
+    const v = (id, nombre, s, empleado) => d.guardar('ventas', { id, folio: 7, fecha: new Date().toISOString(), estado: 'pendiente', lineas: [{ id: 'l', nombre: 'X', cantidad: 1, precio: 100000, subtotal: 100000, costo: 0 }], pagos: [], total: 100000, saldo: 50000, clienteId: 'c1', clienteNombre: nombre, sucursal: s, empleado, programados: [{ fecha: hoy, monto: 20000 }] });
+    await v('a', 'Cliente Uno', suc[0].nombre, 'Ana'); await v('b', 'Cliente Dos', suc[1].nombre, 'Beto'); await v('c', 'Cliente Gus', 'Ambas sucursales', 'Gus');
+    const cot = (id, s) => d.guardar('cuentas', { id, tipo: 'cotizacion', folioCot: 1, clienteNombre: 'Cot ' + id, lineas: [], fecha: new Date().toISOString(), venceVigencia: new Date().toISOString(), sucursal: s });
+    await cot('x', suc[0].nombre); await cot('y', suc[1].nombre);
+    const l = []; for (const [nombre, rol, pin, sucursal] of [['Gus', 'dueno', '1111', 'todas'], ['Ana', 'vendedor', '2222', suc[0].id], ['Adi', 'administrador', '3333', suc[1].id]]) l.push({ ...(await a.crearEmpleado(l, { nombre, rol, pin })), sucursal });
+    await a.guardarPersonal(l); await d.borrar('ajustes', 'avisos_enviados'); await d.guardarAjuste('avisos_conf', { activo: true });
+  });
+  const entrar = async (d) => { await page.goto(base + '#venta'); await page.reload(); await page.waitForSelector('.pin'); for (const n of d) await page.click(`.pin-teclado button[aria-label="${n}"]`); await page.waitForSelector('.pin', { state: 'detached' }); };
+  const lista = async (b) => { await page.click(b); const t = await page.locator('.modal').innerText(); const w = await page.locator('.modal [aria-label*="WhatsApp"]').count(); await page.click('.modal [aria-label="Cerrar"]'); return [t, w]; };
+  await cerrarAvisos();
+  for (const [quien, pin] of [['dueño', '1111'], ['administrador', '3333']]) {
+    await entrar(pin); const l = await hasta(3); assert.equal(l.length, 3, quien); assert.ok(l.every((x) => x.wa && x.a[0] === 'Enviar WhatsApp'));
+    const [t, w] = await lista('.pend-btn.ant'); assert.match(t, /Uno[\s\S]*Ana/); assert.match(t, /Dos/); assert.match(t, /Gus/); assert.equal(w, 3);
+    if (quien === 'dueño') await cerrarAvisos();
+  }
+  await entrar('2222'); await page.waitForTimeout(2500); const l = await hasta(1);
+  assert.deepEqual(l.map((x) => x.t), ['Cliente Uno']); assert.ok(!l[0].wa); assert.deepEqual(l[0].a, []); assert.match(l[0].b, /Paga hoy: \$200\.00\nSaldo: \$500\.00/);
+  const [ta, wa] = await lista('.pend-btn.ant'); assert.match(ta, /Uno/); assert.doesNotMatch(ta, /Dos|Gus/); assert.equal(wa, 0);
+  const [tc] = await lista('.pend-btn.cot'); assert.match(tc, /Cot x/); assert.doesNotMatch(tc, /Cot y/);
+  await page.evaluate(() => { location.hash = '#reportes'; }); await page.waitForSelector('text=Ventas netas');
+  const rep = await page.locator('.vista').innerText(); assert.match(rep, /Cliente Uno/); assert.doesNotMatch(rep, /Cliente Dos|Cliente Gus|Utilidad/);
+  if (process.env.FOTOS) { await page.evaluate(() => { location.hash = '#venta'; }); await page.click('.pend-btn.ant'); await page.waitForTimeout(300); await page.screenshot({ path: process.env.FOTOS + '/rol-vendedor.png' }); await entrar('1111'); await page.click('.pend-btn.ant'); await page.waitForTimeout(300); await page.screenshot({ path: process.env.FOTOS + '/rol-dueno.png' }); }
+  paso('vendedor: solo su sucursal, sin WhatsApp ni utilidad; dueño y administrador ven todo');
   assert.deepEqual(errores, []); console.log('\nTODO BIEN (avisos)');
 } catch (e) { console.error('\n✗ FALLÓ:', e.message, errores); process.exitCode = 1; } finally { await browser.close(); srv.close(); }

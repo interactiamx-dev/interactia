@@ -55,6 +55,18 @@ export function etiquetaSucursal(cfg, persona) {
   return lista.find((x) => x.id === s)?.nombre || 'Sin sucursal';
 }
 
+/** Dueño y Administrador: ven lo de todas las sucursales y personas. */
+export function esJefe(cfg, usuario) {
+  return !usuario || usuario.rol === 'dueno' || /admin/i.test(cfg.ui.roles?.[usuario.rol]?.nombre || usuario.rol || '');
+}
+/** Sucursal a la que se limita la persona; null = sin límite (jefes, o negocio de una sola sucursal). */
+export function limiteSucursal(cfg, usuario) {
+  if (esJefe(cfg, usuario) || !(cfg.app.sucursales || []).length || !usuario.sucursal || usuario.sucursal === 'todas') return null;
+  return etiquetaSucursal(cfg, usuario);
+}
+/** ¿Puede ver esta venta, anticipo o cotización? El vendedor solo ve lo de su sucursal. */
+export const puedeVerRegistro = (cfg, usuario, r) => { const s = limiteSucursal(cfg, usuario); return !s || r.sucursal === s; };
+
 export const puedeVer = (cfg, usuario, seccion) => {
   if (!usuario) return true;
   const m = cfg.ui.roles?.[usuario.rol]?.menu;

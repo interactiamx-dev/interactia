@@ -19,6 +19,8 @@ export async function cargarConfig() {
   app.descuentos = (await ajuste('descuentos', null)) || app.descuentos;
   // Puestos creados o editados dentro de la app (Configuración → Empleados) se suman a los del archivo
   const rolesPropios = await ajuste('roles', null);
+  // Si el negocio ya creó su propio puesto de Administrador, no se duplica
+  if (rolesPropios && Object.entries(rolesPropios).some(([k, r]) => k !== 'administrador' && /admin/i.test(r?.nombre || ''))) delete ui.roles.administrador;
   if (rolesPropios) ui.roles = { ...ui.roles, ...rolesPropios, dueno: ui.roles.dueno };
   app.sucursales = (await ajuste('sucursales', null)) || [];
   const cfg = { app, ui, flujos };

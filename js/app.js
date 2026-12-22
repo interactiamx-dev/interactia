@@ -86,7 +86,7 @@ async function iniciar() {
   let verPagos = new URLSearchParams(location.search).has('pagos');
   const mostrarPagos = async () => {
     if (!verPagos || (hayEmpleados && !usuario)) return;
-    verPagos = false; const lista = await pagosVencidos(cfg, usuario); if (lista.length) abrirRecordatorios(cfg, lista);
+    verPagos = false; const lista = await pagosVencidos(cfg, usuario); if (lista.length) abrirRecordatorios(cfg, lista, usuario);
   };
   navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data === 'ver-pagos') { verPagos = true; mostrarPagos(); } });
   const pagosHoy = () => { if (hayEmpleados && !usuario) return; revisarRecordatorios(cfg, usuario, avisoPagos).catch((e) => console.warn('Recordatorios:', e)); };

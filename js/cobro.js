@@ -1,6 +1,7 @@
 // Pantallas de cobro: "Recibo actual" (revisar antes de cobrar), "Cobro" (forma de pago, dividir, anticipo)
 // y "Pago a plazos" (meses con tarjeta). Sin dependencias; recibe todo lo que necesita en `api`.
 import * as db from './db.js';
+import { esJefe } from './acceso.js';
 import { h, money, abrirModal, toast, aCentavos, importe, comasAlEscribir, icono } from './util.js';
 import { esTransferencia, abrirTransferencia } from './transferencia.js';
 import { evaluarPagos, totalConPlazo, recargoPlazo, admiteMeses } from './calc.js';
@@ -15,9 +16,7 @@ export function iconoPlazos(tam = 24) {
 
 /** ¿Esta persona puede elegir la sucursal de la venta? (dueño y administrador) */
 export function puedeElegirSucursal(cfg, usuario) {
-  if (!usuario) return true;
-  const rol = cfg.ui.roles?.[usuario.rol];
-  return usuario.rol === 'dueno' || /admin/i.test(rol?.nombre || usuario.rol || '');
+  return esJefe(cfg, usuario);
 }
 
 const fechaCorta = (iso) => (iso ? iso.split('-').reverse().join('/') : '');

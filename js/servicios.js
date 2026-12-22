@@ -145,7 +145,7 @@ export async function cobrarSaldo(cfg, id, pagos, carrito = null) {
 const sumaMeses = (iso, n) => { const d = new Date(iso); d.setMonth(d.getMonth() + n); return d.toISOString(); };
 
 /** Guarda el recibo en curso como cotización. Se borra sola después de `conservar_meses`. */
-export async function guardarCotizacion(cfg, carrito) {
+export async function guardarCotizacion(cfg, carrito, usuario = null) {
   const conf = cfg.flujos.cotizacion || {};
   const vigencia = conf.vigencia_dias || 15, meses = conf.conservar_meses || 2;
   if (!carrito.lineas.some((l) => l.precio > 0)) throw new Error('Agrega al menos un artículo con precio');
@@ -156,6 +156,9 @@ export async function guardarCotizacion(cfg, carrito) {
     const id = carrito.cuentaId && (await tx.obtener('cuentas', carrito.cuentaId))?.tipo === 'cotizacion' ? carrito.cuentaId : uid();
     const previa = await tx.obtener('cuentas', id);
     const c = { ...carrito, id, cuentaId: id, tipo: 'cotizacion', folioCot: previa?.folioCot || n, cuentaNombre: carrito.clienteNombre || 'Cotización',
+      // Se queda con la sucursal y la persona que la hicieron, aunque después la corrija otra
+      sucursal: previa?.sucursal || (cfg.app.sucursales || []).find((x) => x.id === carrito.sucursalId)?.nombre || (usuario ? etiquetaSucursal(cfg, usuario) || '' : ''),
+      empleado: previa?.empleado || usuario?.nombre || '',
       fecha, vigenciaDias: vigencia, venceVigencia: new Date(Date.parse(fecha) + vigencia * 86400000).toISOString(), vence: sumaMeses(fecha, meses) };
     await tx.guardar('cuentas', c);
     return c;

@@ -2,6 +2,7 @@ import * as db from '../db.js';
 import { resumirVentas, rangoPeriodo } from '../calc.js';
 import { anularVenta, cobrarSaldo } from '../servicios.js';
 import { abrirCobro } from '../cobro.js';
+import { esJefe, puedeVerRegistro } from '../acceso.js';
 import { ticketNodo, imprimirNodo } from '../ticket.js';
 import { h, money, num, abrirModal, confirmar, toast, fmtFecha } from '../util.js';
 
@@ -17,7 +18,8 @@ export default {
 
     async function pintar() {
       const [a, b] = rangoPeriodo(estado.periodo, new Date(), estado.desde, estado.hasta);
-      const todas = await db.todos('ventas');
+      const jefe = esJefe(cfg, ctx.usuario);
+      const todas = (await db.todos('ventas')).filter((v) => puedeVerRegistro(cfg, ctx.usuario, v)); // el vendedor, solo su sucursal
       const ventas = todas.filter((v) => { const f = new Date(v.fecha); return f >= a && f < b; }).sort((x, y) => y.fecha.localeCompare(x.fecha));
       const r = resumirVentas(ventas);
 
@@ -33,7 +35,7 @@ export default {
         h('div', { class: 'tarjetas' },
           tar('Ventas netas', money(r.netas), 'destacada'),
           tar('Ventas brutas', money(r.brutas)), tar('Descuentos', money(r.descuentos)), tar('Reembolsos', money(r.reembolsos)),
-          tar('Utilidad bruta', money(r.utilidad)), tar('Ventas', r.numVentas), tar('Ticket promedio', money(r.ticketPromedio)), tar('Impuestos incluidos/cobrados', money(r.impuestos))),
+          jefe ? tar('Utilidad bruta', money(r.utilidad)) : null, tar('Ventas', r.numVentas), tar('Ticket promedio', money(r.ticketPromedio)), tar('Impuestos incluidos/cobrados', money(r.impuestos))),
         h('div', { class: 'dos-col' },
           h('section', { class: 'caja' }, h('h3', {}, 'Por método de pago'),
             Object.keys(r.porMetodo).length ? Object.entries(r.porMetodo).map(([k, v]) => h('div', { class: 'tot' }, h('span', {}, k), h('strong', {}, money(v)))) : h('p', { class: 'vacio' }, 'Sin ventas en este periodo.')),
@@ -43,7 +45,7 @@ export default {
               h('div', { class: 'barra' }, h('i', { style: { width: Math.max(3, (x.neto / maxArt) * 100) + '%' } })))) : h('p', { class: 'vacio' }, 'Sin ventas en este periodo.'))),
         h('section', { class: 'caja' }, h('h3', {}, 'Recibos'),
           ventas.length ? h('div', { class: 'lista' }, ventas.map((v) => h('button', { class: 'fila-lista' + (v.estado !== 'completada' ? ' inactivo' : ''), type: 'button', onclick: () => detalle(v) },
-            h('div', { class: 'crece' }, h('strong', {}, `Recibo #${v.folio}`), h('div', { class: 'sub' }, [fmtFecha(v.fecha), v.clienteNombre, v.cuentaNombre, v.estado !== 'completada' && v.estado.toUpperCase(), v.estado === 'pendiente' && 'saldo ' + money(v.saldo)].filter(Boolean).join(' · '))),
+            h('div', { class: 'crece' }, h('strong', {}, `Recibo #${v.folio}`), h('div', { class: 'sub' }, [fmtFecha(v.fecha), v.clienteNombre, jefe && v.sucursal, jefe && v.empleado, v.cuentaNombre, v.estado !== 'completada' && v.estado.toUpperCase(), v.estado === 'pendiente' && 'saldo ' + money(v.saldo)].filter(Boolean).join(' · '))),
             h('strong', {}, money(v.total))))) : h('p', { class: 'vacio' }, 'No hay recibos en este periodo.')));
     }
 

@@ -11,7 +11,7 @@ self.AvisoPagos = (() => {
   function vencidos(ventas, sucursal) {
     const out = [];
     for (const v of ventas.filter((x) => x.estado === 'pendiente')) {
-      if (sucursal && v.sucursal && v.sucursal !== sucursal) continue;
+      if (sucursal && v.sucursal !== sucursal) continue;
       const p = programados(v).filter((x) => x.fecha <= hoy()).sort((a, b) => a.fecha.localeCompare(b.fecha))[0];
       if (p) out.push({ venta: v, pago: p });
     }
@@ -22,13 +22,13 @@ self.AvisoPagos = (() => {
     const texto = `Hola ${v.clienteNombre || ''}, te saludamos de ${negocio}. Te recordamos tu pago programado${pago?.monto ? ' de ' + dinero(pago.monto) : ''}${pago?.fecha ? ' para el ' + deFecha(pago.fecha) : ''} (recibo #${v.folio}). Saldo pendiente: ${dinero(v.saldo)}. ¡Gracias!`;
     return `https://wa.me/${tel.length === 10 ? '52' + tel : tel}?text=${encodeURIComponent(texto)}`;
   }
-  function mostrar(reg, negocio, v, pago, telefono) {
-    const conTel = String(telefono || '').replace(/\D/g, '').length >= 10;
+  function mostrar(reg, negocio, v, pago, telefono, whatsapp = true) {
+    const conTel = whatsapp && String(telefono || '').replace(/\D/g, '').length >= 10;
     return reg.showNotification(v.clienteNombre || `Recibo #${v.folio}`, {
       body: `${pago.fecha < hoy() ? 'Pago atrasado' : 'Paga hoy'}: ${dinero(aPagar(v, pago))}\nSaldo: ${dinero(v.saldo)}`,
       icon: conTel ? 'icons/whatsapp.png' : 'icons/icon-192.png', badge: 'icons/campana.png',
       tag: 'pago-' + v.id, lang: 'es', vibrate: [120, 60, 120], requireInteraction: true,
-      data: { wa: conTel ? enlace(negocio, v, pago, telefono) : null },
+      data: { jefe: whatsapp, wa: conTel ? enlace(negocio, v, pago, telefono) : null },
       actions: conTel ? [{ action: 'wa', title: 'Enviar WhatsApp', icon: 'icons/whatsapp.png' }] : [],
     });
   }
@@ -51,10 +51,10 @@ self.AvisoPagos = (() => {
       const previo = (await leer('ajustes', 'avisos_enviados'))?.valor, ids = previo?.dia === hoy() ? previo.ids : [];
       let n = 0;
       for (const { venta: v, pago } of vencidos(await leer('ventas'), conf.sucursal)) {
-        if (ids.includes(v.id)) continue;
+        const marca = (conf.persona || '') + ':' + v.id; if (ids.includes(marca)) continue;
         const cliente = v.clienteId ? await leer('clientes', v.clienteId) : null;
-        await mostrar(reg, conf.negocio, v, pago, cliente?.telefono);
-        ids.push(v.id); n++;
+        await mostrar(reg, conf.negocio, v, pago, cliente?.telefono, conf.whatsapp);
+        ids.push(marca); n++;
       }
       if (n) await p(d.transaction('ajustes', 'readwrite').objectStore('ajustes').put({ id: 'avisos_enviados', valor: { dia: hoy(), ids } }));
       return n;

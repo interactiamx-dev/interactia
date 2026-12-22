@@ -420,7 +420,7 @@ export default {
       const est = await estadoAvisos();
       const hacer = (fn, ok) => async () => { try { await fn(); toast(ok, 'ok'); ctx.recargar(); } catch (e) { toast(e.message || 'No se pudo', 'error'); } };
       const TXT = { si: '✅ Activadas en este aparato', no: '⚪ Desactivadas en este aparato', bloqueadas: '⛔ Bloqueadas por el celular', sin_soporte: '⛔ Este navegador no las permite' };
-      return [seccion('🔔 Pagos de anticipo', 'El día del pago llega una notificación con el nombre del cliente, lo que paga hoy, su saldo y el botón de WhatsApp. Se activa en cada aparato.',
+      return [seccion('🔔 Pagos de anticipo', 'El día del pago llega una notificación con el nombre del cliente, lo que paga hoy y su saldo. El dueño y el administrador reciben los de todas las sucursales, con botón de WhatsApp; el vendedor, solo los de su sucursal y sin WhatsApp. Se activa en cada aparato.',
         h('p', {}, TXT[est]),
         est === 'bloqueadas' ? h('p', { class: 'sub' }, 'Para permitirlas: deja pulsado el icono de la app → Información de la aplicación → Notificaciones → Permitir.') : null,
         h('p', { class: 'sub' }, 'Con la app abierta o minimizada llega desde las 10 am. Con la app cerrada, el celular decide a qué hora revisar y puede no llegar.'),
