@@ -1,0 +1,13 @@
+{
+  // Servidor de Interactia (Cloudflare Workers). Aquí no va ninguna clave: las que hacen falta se crean solas al arrancar.
+  "name": "interactia-servidor",
+  "main": "src/index.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "NEGOCIO", "class_name": "Negocio" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Negocio"] }],
+  // 16:00 UTC = 10:00 de la mañana en el centro de México
+  "triggers": { "crons": ["0 16 * * *"] },
+  "vars": { "ORIGENES": "https://interactiamx-dev.github.io,https://interactia.app" }
+}

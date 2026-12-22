@@ -1,8 +1,8 @@
 // Permite usar Interactia sin internet: guarda una copia de la aplicación en el equipo.
-const VERSION = 'interactia-v0.9.51';
+const VERSION = 'interactia-v0.9.52';
 const BASE = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/app.js', 'js/db.js', 'js/config.js', 'js/calc.js', 'js/util.js', 'js/servicios.js', 'js/ticket.js', 'js/acceso.js', 'js/respaldo.js', 'js/perfil.js', 'js/imagen.js', 'js/drive.js', 'js/drive_api.js', 'js/cobro.js', 'js/transferencia.js', 'js/qr.js', 'js/recordatorios.js', 'js/aviso_pagos.js', 'js/variantes.js',
+  'js/app.js', 'js/db.js', 'js/config.js', 'js/calc.js', 'js/util.js', 'js/servicios.js', 'js/ticket.js', 'js/acceso.js', 'js/respaldo.js', 'js/perfil.js', 'js/imagen.js', 'js/drive.js', 'js/drive_api.js', 'js/cobro.js', 'js/transferencia.js', 'js/qr.js', 'js/recordatorios.js', 'js/aviso_pagos.js', 'js/servidor.js', 'js/variantes.js',
   'js/views/venta.js', 'js/views/catalogo.js', 'js/views/inventario.js', 'js/views/clientes.js', 'js/views/reportes.js', 'js/views/ajustes.js',
   'config/app.json', 'config/ui.json', 'config/flujos.json', 'config/ejemplos.json', 'config/perfiles/mxoptica.json', 'config/perfiles/optica.json', 'config/perfiles/salon.json', 'config/perfiles/cafeteria.json', 'config/perfiles/taqueria.json', 'config/perfiles/restaurante.json',
   'icons/logo.png', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/whatsapp.png', 'icons/campana.png',
@@ -38,13 +38,24 @@ importScripts('js/aviso_pagos.js');
 self.addEventListener('periodicsync', (e) => {
   if (e.tag === 'pagos-anticipo' && new Date().getHours() >= 8) e.waitUntil(self.AvisoPagos.avisar(self.registration));
 });
+// Avisos que manda el servidor, aunque la app esté cerrada
+self.addEventListener('push', (e) => {
+  let d = {}; try { d = e.data.json(); } catch { /* vacío */ }
+  e.waitUntil((async () => {
+    if (d.tipo === 'recibo') {
+      await self.AvisoPagos.mostrarRecibo(self.registration, d);
+      for (const v of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) v.postMessage('recibo-nuevo');
+    } else if (d.tipo === 'pagos') await self.AvisoPagos.avisar(self.registration, true);
+  })());
+});
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const wa = e.notification.data?.wa;
   e.waitUntil((async () => {
     if (e.action === 'wa' && wa) return self.clients.openWindow(wa);
     const v = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))[0];
-    if (v) { v.postMessage('ver-pagos'); return v.focus(); }
-    return self.clients.openWindow('./?pagos=1');
+    const que = e.notification.data?.recibos ? 'recibos' : 'pagos';
+    if (v) { v.postMessage('ver-' + que); return v.focus(); }
+    return self.clients.openWindow('./?' + que + '=1');
   })());
 });

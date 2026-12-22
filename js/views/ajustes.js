@@ -4,6 +4,7 @@ import { h, abrirModal, confirmar, formulario, toast, fmtFecha, norm, pedirValor
 import { cargarPersonal, guardarPersonal, crearEmpleado, etiquetaSucursal, nuevoCodigoRecuperacion, guardarPregunta, leerPregunta, hashPin, nuevaSal } from '../acceso.js';
 import { modoTema } from '../config.js';
 import { reducirLogo } from '../perfil.js';
+import * as srv from '../servidor.js';
 import { estadoAvisos, activarAvisos, desactivarAvisos, avisoDePrueba } from '../recordatorios.js';
 import { leerClienteId, estadoDrive, respaldarAhora, desconectar } from '../drive.js';
 import { icono, aCentavos, dePesos, uid as nuevoId, hacerReordenable } from '../util.js';
@@ -430,6 +431,43 @@ export default {
           est === 'si' ? h('button', { class: 'btn', type: 'button', onclick: hacer(() => desactivarAvisos(cfg, ctx.usuario), 'Notificaciones desactivadas') }, 'Desactivar') : null))];
     }
 
+    async function paginaServidor() {
+      const c = srv.conexion(), puesto = (r) => ({ dueno: 'Dueño', administrador: 'Administrador', vendedor: 'Vendedor' })[r] || r;
+      const con = (fn) => async () => { try { return await fn(); } catch (e) { toast(e.message, 'error'); return false; } };
+      const listo = async (t) => { toast(t, 'ok'); await srv.ponerAlDia(cfg, ctx.usuario); ctx.recargar(); };
+      if (!c) {
+        const url = h('input', { type: 'url', value: cfg.app.servidor?.url || '', placeholder: 'https://…workers.dev', autocomplete: 'off', autocapitalize: 'none' });
+        const seguir = con(async () => {
+          const u = srv.limpiarUrl(url.value), e = await srv.revisarServidor(u);
+          const f = formulario([e.reclamado ? { id: 'codigo', etiqueta: 'Código que te dio el dueño', tipo: 'texto', requerido: true } : { id: 'nombre', etiqueta: 'Nombre de este aparato', tipo: 'texto', requerido: true, ayuda: 'Ej. Celular de Gus' }]);
+          abrirModal({ titulo: e.reclamado ? 'Unir este aparato' : 'Conectar como dueño', cuerpo: h('div', {}, e.reclamado ? null : h('p', { class: 'sub' }, 'Es la primera conexión: este aparato queda como el del dueño y podrá autorizar a los demás.'), f.el),
+            acciones: [{ texto: 'Cancelar' }, { texto: 'Conectar', clase: 'primario', onClick: con(async () => {
+              const err = f.validar(); if (err) { toast(err, 'error'); return false; } const v = f.leer();
+              if (e.reclamado) await srv.unirse(u, v.codigo); else await srv.reclamar(u, cfg.app.negocio.nombre, v.nombre);
+              await listo('Aparato conectado');
+            }) }] });
+        });
+        return [seccion('🔗 Conectar este aparato', 'Sirve para pedirle al administrador que mande los recibos por WhatsApp y para que los avisos lleguen con la app cerrada.',
+          h('label', { class: 'campo' }, h('span', {}, 'Dirección del servidor'), url), h('div', { class: 'botones-grid' }, h('button', { class: 'btn primario', type: 'button', onclick: seguir }, 'Continuar')))];
+      }
+      const agregar = () => {
+        const f = formulario([{ id: 'nombre', etiqueta: 'Nombre del aparato', tipo: 'texto', requerido: true, ayuda: 'Ej. Celular de Ana' }, { id: 'rol', etiqueta: 'Puesto', tipo: 'lista', requerido: true, opciones: [['vendedor', 'Vendedor'], ['administrador', 'Administrador'], ['dueno', 'Dueño']] }]);
+        abrirModal({ titulo: 'Agregar aparato', cuerpo: f.el, acciones: [{ texto: 'Cancelar' }, { texto: 'Crear código', clase: 'primario', onClick: con(async () => {
+          const err = f.validar(); if (err) { toast(err, 'error'); return false; } const v = f.leer(), r = await srv.invitar(v.rol, v.nombre);
+          abrirModal({ titulo: 'Código para ' + v.nombre, cuerpo: h('div', {}, h('p', { class: 'codigo-aparato' }, r.codigo.replace(/(.{4})/, '$1 ')), h('p', {}, 'En el otro aparato entra con tu PIN de dueño a Configuración → Equipos conectados, escribe la misma dirección del servidor y este código. Al terminar, cierra tu sesión ahí. Sirve una sola vez y vence en 15 minutos.')), acciones: [{ texto: 'Listo', clase: 'primario', onClick: () => ctx.recargar() }] });
+        }) }] });
+      };
+      let lista = null, falla = '';
+      if (c.rol === 'dueno') try { lista = await srv.aparatos(); } catch (e) { falla = e.message; }
+      return [seccion('🔗 Este aparato', null, h('p', {}, `✅ Conectado como ${puesto(c.rol)} · ${c.nombre}`),
+        (await estadoAvisos()) === 'si' ? null : h('p', { class: 'sub' }, '⚠️ Faltan las notificaciones: actívalas en Configuración → Notificaciones.'),
+        h('div', { class: 'botones-grid' }, h('button', { class: 'btn', type: 'button', onclick: con(async () => { if (await confirmar('¿Desconectar este aparato? Para volver a unirlo hará falta un código nuevo.', { si: 'Desconectar', peligro: true })) { await srv.salir(); ctx.recargar(); } }) }, 'Desconectar'))),
+      c.rol === 'dueno' ? seccion('📱 Aparatos autorizados', 'Si se pierde un celular o alguien deja de trabajar contigo, quita su aparato aquí.', falla ? h('p', {}, falla) : h('div', { class: 'lista' }, lista.map((a) => h('div', { class: 'fila-lista estatica' },
+        h('div', { class: 'crece' }, h('strong', {}, a.nombre), h('div', { class: 'sub' }, [puesto(a.rol), a.avisos ? 'recibe avisos' : 'sin avisos', a.este ? 'este aparato' : 'visto ' + fmtFecha(a.visto)].join(' · '))),
+        a.este ? null : h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': 'Quitar ' + a.nombre, onclick: con(async () => { if (await confirmar(`¿Quitar “${a.nombre}”?`, { si: 'Quitar', peligro: true })) { await srv.quitarAparato(a.id); ctx.recargar(); } }) }, icono('borrar'))))),
+        h('div', { class: 'botones-grid' }, h('button', { class: 'btn primario', type: 'button', onclick: agregar }, '+ Agregar aparato'))) : null].filter(Boolean);
+    }
+
     // ---------- Índice y páginas ----------
     const PAGINAS = {
       proveedores: { titulo: 'Proveedores', icono: '🚚', hacer: paginaProveedores },
@@ -437,6 +475,7 @@ export default {
       empleados: { titulo: 'Empleados', icono: '🔐', hacer: async () => [secPersonal] },
       general: { titulo: 'General', icono: '🏪', hacer: async () => [secNegocio, secLogo, secLogoTicket, secSucursales, secApariencia, ...(await paginaDescuentos())] },
       avisos: { titulo: 'Notificaciones', icono: '🔔', hacer: paginaAvisos },
+      servidor: { titulo: 'Equipos conectados', icono: '🔗', hacer: paginaServidor },
       respaldo: { titulo: 'Respaldo', icono: '💾', hacer: async () => [secRespaldo, secDrive, secCSV] },
       datos: { titulo: 'Opciones de la demo', icono: '🧪', hacer: async () => [secCatalogoInicial, ...(enProduccion ? [] : [secEjemplos]), secTiempoReal, secApp] },
     };

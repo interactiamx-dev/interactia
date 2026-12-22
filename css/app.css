@@ -308,3 +308,4 @@ input.grande { font-size:1.4rem; text-align:right; }
 .tk-meses .tk-fila { margin:0; }
 .cobro-caja { position:relative; } .quitar-pago { position:absolute; top:-2.55rem; right:.5rem; width:44px; height:44px; padding:0; display:grid; place-items:center; border:0; background:none; color:var(--peligro,#a61b1b); cursor:pointer; } .quitar-pago svg { box-sizing:content-box; padding:0 .4rem; background:var(--papel); }
 .cobro2 .ra-sub.con-meses strong { font-weight:400; } .cobro2 .ra-sub.terminal { align-items:center; gap:.4rem; } .ra-sub.terminal strong { font-weight:700; white-space:nowrap; }
+.pend-btn.enviar { grid-column:1/-1; flex:1 1 100%; border-color:#1fa855; } .por-enviar { flex-direction:column; align-items:stretch; gap:.6rem; } .por-enviar .aviso-btns .btn { flex:1; } .campo + .botones-grid, .lista + .botones-grid { margin-top:.7rem; } .codigo-aparato { text-align:center; font-size:2.2rem; font-weight:700; letter-spacing:.12em; margin:.4rem 0; }

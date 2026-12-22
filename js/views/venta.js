@@ -8,6 +8,7 @@ import { ticketNodo, imprimirNodo, textoRecibo, ticketImagen } from '../ticket.j
 import { elegirClienteRecibo, abrirGraduacion } from './clientes.js';
 import { enlaceWhatsApp } from '../recordatorios.js';
 import { esJefe, puedeVerRegistro } from '../acceso.js';
+import { conexion, veRecibos, abrirRecibos, porEnviar, pedirEnvio } from '../servidor.js';
 import { h, money, num, uid, norm, icono, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias, enBoton } from '../util.js';
 
 const vacio = () => ({ lineas: [], descuento: null, clienteId: null, clienteNombre: '', tipoPedido: null, nota: '', cuentaId: null, cuentaNombre: '', iva: false, plazo: null, sucursalId: null, mostrador: 1 });
@@ -488,8 +489,11 @@ export default {
       const nc = cs.filter((c) => c.tipo === 'cotizacion' && mio(c)).length, na = vs.filter((v) => v.estado === 'pendiente' && mio(v)).length;
       pend.replaceChildren(
         h('button', { class: 'btn pend-btn ant', type: 'button', onclick: abrirAnticipos }, 'Anticipos', h('span', { class: 'pend-n' }, String(na))),
-        h('button', { class: 'btn pend-btn cot', type: 'button', onclick: abrirCotizaciones }, 'Cotizaciones', h('span', { class: 'pend-n' }, String(nc))));
+        h('button', { class: 'btn pend-btn cot', type: 'button', onclick: abrirCotizaciones }, 'Cotizaciones', h('span', { class: 'pend-n' }, String(nc))),
+        ...(veRecibos(cfg, ctx.usuario) && porEnviar.length ? [h('button', { class: 'btn pend-btn enviar', type: 'button', onclick: () => abrirRecibos(cfg) }, 'Recibos por enviar', h('span', { class: 'pend-n' }, String(porEnviar.length)))] : []));
     }
+    const alCambiarRecibos = () => { if (pend.isConnected) pintarPend(); else removeEventListener('recibos-por-enviar', alCambiarRecibos); };
+    setTimeout(() => addEventListener('recibos-por-enviar', alCambiarRecibos), 0);
     /** Anticipos en filas: primero el pago programado más próximo. */
     async function abrirAnticipos() {
       const ants = (await db.todos('ventas')).filter((v) => v.estado === 'pendiente' && mio(v))
@@ -618,12 +622,23 @@ export default {
           window.open(`https://wa.me/${tel ? '52' + tel : ''}`, '_blank', 'noopener');
         }
       }
+      const pideEnvio = conexion() && conexion().rol !== 'administrador';
+      async function pedirWhatsApp() {
+        const c = venta.clienteId ? await db.obtener('clientes', venta.clienteId) : null, tel = String(c?.telefono || '').replace(/\D/g, '').slice(-10);
+        if (tel.length !== 10) { toast('El cliente no tiene teléfono registrado', 'error'); return false; }
+        try {
+          const llego = await pedirEnvio({ ...venta, clienteNombre: c.nombre }, tel, await ticketImagen(nodo));
+          toast(llego ? 'Listo: el administrador lo enviará por WhatsApp' : 'Sin internet: se pedirá solo al volver la conexión', llego ? 'ok' : 'aviso');
+        } catch (e) { toast(e.message, 'error'); return false; }
+        irAInicio();
+      }
       abrirModal({
         titulo: venta.estado === 'pendiente' ? 'Anticipo registrado ✅' : 'Venta registrada ✅',
         cuerpo: h('div', {}, venta.cambio ? h('div', { class: 'cobro-total cambio' }, 'Cambio', h('strong', {}, money(venta.cambio))) : null, nodo),
         // El vendedor no manda nada al cliente: su equipo no tiene el número del negocio
         acciones: [
-          jefe && { texto: 'WhatsApp', onClick: async () => { await enviarImagen(`Recibo #${venta.folio}`, true); irAInicio(); } },
+          // Con servidor, solo el aparato del administrador abre WhatsApp; los demás le piden el envío
+          pideEnvio ? { texto: 'Pedir WhatsApp', onClick: pedirWhatsApp } : jefe && { texto: 'WhatsApp', onClick: async () => { await enviarImagen(`Recibo #${venta.folio}`, true); irAInicio(); } },
           { texto: '🖨 Imprimir', onClick: () => { imprimirNodo(ticketNodo(venta, cfg)); irAInicio(); } },
           jefe ? { texto: 'Compartir', clase: 'primario', onClick: async () => { await enviarImagen(`Recibo #${venta.folio}`, false); irAInicio(); } } : { texto: 'Listo', clase: 'primario', onClick: () => irAInicio() },
         ].filter(Boolean),
