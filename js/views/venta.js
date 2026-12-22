@@ -600,7 +600,7 @@ export default {
     function mostrarRecibo(venta) {
       const texto = textoRecibo(venta, cfg);
       const nodo = ticketNodo(venta, cfg);
-      const nombre = `recibo-${venta.folio}.png`;
+      const nombre = `recibo-${venta.folio}.png`, jefe = esJefe(cfg, ctx.usuario);
       /** Manda el ticket como imagen. En el celular abre el menú de compartir (ahí se elige WhatsApp u otra app). */
       async function enviarImagen(titulo, aWhatsApp) {
         let archivo = null;
@@ -621,11 +621,12 @@ export default {
       abrirModal({
         titulo: venta.estado === 'pendiente' ? 'Anticipo registrado ✅' : 'Venta registrada ✅',
         cuerpo: h('div', {}, venta.cambio ? h('div', { class: 'cobro-total cambio' }, 'Cambio', h('strong', {}, money(venta.cambio))) : null, nodo),
+        // El vendedor no manda nada al cliente: su equipo no tiene el número del negocio
         acciones: [
-          { texto: 'WhatsApp', onClick: async () => { await enviarImagen(`Recibo #${venta.folio}`, true); irAInicio(); } },
+          jefe && { texto: 'WhatsApp', onClick: async () => { await enviarImagen(`Recibo #${venta.folio}`, true); irAInicio(); } },
           { texto: '🖨 Imprimir', onClick: () => { imprimirNodo(ticketNodo(venta, cfg)); irAInicio(); } },
-          { texto: 'Compartir', clase: 'primario', onClick: async () => { await enviarImagen(`Recibo #${venta.folio}`, false); irAInicio(); } },
-        ],
+          jefe ? { texto: 'Compartir', clase: 'primario', onClick: async () => { await enviarImagen(`Recibo #${venta.folio}`, false); irAInicio(); } } : { texto: 'Listo', clase: 'primario', onClick: () => irAInicio() },
+        ].filter(Boolean),
       });
     }
 

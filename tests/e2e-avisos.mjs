@@ -92,6 +92,19 @@ try {
   await page.evaluate(() => { location.hash = '#reportes'; }); await page.waitForSelector('text=Ventas netas');
   const rep = await page.locator('.vista').innerText(); assert.match(rep, /Cliente Uno/); assert.doesNotMatch(rep, /Cliente Dos|Cliente Gus|Utilidad/);
   if (process.env.FOTOS) { await page.evaluate(() => { location.hash = '#venta'; }); await page.click('.pend-btn.ant'); await page.waitForTimeout(300); await page.screenshot({ path: process.env.FOTOS + '/rol-vendedor.png' }); await entrar('1111'); await page.click('.pend-btn.ant'); await page.waitForTimeout(300); await page.screenshot({ path: process.env.FOTOS + '/rol-dueno.png' }); }
+  // Al vender: el vendedor no tiene WhatsApp ni Compartir; el dueño sí
+  await page.evaluate(async () => { const d = await import('/js/db.js'); await d.guardar('categorias', { id: 'k', nombre: 'Accesorios', orden: 1 }); await d.guardar('productos', { id: 'p', nombre: 'Estuche QA', precio: 5000, costo: 0, activo: true, categoriaId: 'k' }); });
+  for (const [pin, botones] of [['2222', ['🖨 Imprimir', 'Listo']], ['1111', ['WhatsApp', '🖨 Imprimir', 'Compartir']]]) {
+    await entrar(pin); await page.click('.cat-fila:has-text("Accesorios")'); await page.click('.prod:has-text("Estuche QA")'); await page.click('.barra-ticket');
+    await page.click('.btn:has-text("Cliente")'); await page.click('.fila-btn:has-text("Ale Prueba")');
+    await page.click('.btn.enorme:has-text("Cobrar")'); await page.waitForSelector('.recibo-actual');
+    assert.equal(await page.locator('.ra-contacto [aria-label="Escribir por WhatsApp"]').count(), pin === '1111' ? 1 : 0); assert.equal(await page.locator('.ra-contacto [aria-label="Llamar"]').count(), 1);
+    await page.click('.modal-acciones .btn.primario:has-text("Cobrar")'); await page.waitForSelector('.cobro2');
+    await page.click('.modal-acciones .btn.primario:has-text("Registrar pago total")'); await page.waitForSelector('.modal:has-text("Venta registrada")');
+    assert.deepEqual(await page.locator('.modal:has-text("Venta registrada") .modal-acciones .btn').allInnerTexts(), botones);
+    if (pin === '2222') { await page.click('.btn:text-is("Listo")'); await page.waitForSelector('.pend-btn.ant'); }
+  }
+  paso('vendedor: al terminar la venta no hay WhatsApp ni Compartir');
   paso('vendedor: solo su sucursal, sin WhatsApp ni utilidad; dueño y administrador ven todo');
   assert.deepEqual(errores, []); console.log('\nTODO BIEN (avisos)');
 } catch (e) { console.error('\n✗ FALLÓ:', e.message, errores); process.exitCode = 1; } finally { await browser.close(); srv.close(); }

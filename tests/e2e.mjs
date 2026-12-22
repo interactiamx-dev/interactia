@@ -73,7 +73,7 @@ try {
   await page.click('.modal-acciones .btn.primario:has-text("Registrar pago total")');
   await page.waitForSelector('text=Venta registrada');
   assert.match(await page.locator('.modal').innerText(), /Recibo #1/);
-  await page.click('.modal .btn:has-text("Compartir")');
+  await page.click('.modal .btn.primario:is(:text-is("Compartir"), :text-is("Listo"))');
   paso('cobro en efectivo con cambio $88.50, recibo #1');
 
   // Inventario descontado
@@ -167,7 +167,7 @@ try {
   await page.waitForSelector('.recibo-actual');
   await page.click('.modal-acciones .btn.primario:has-text("Cobrar")');
   await page.click('.modal-acciones .btn.primario:has-text("Registrar pago total")');
-  await page.waitForSelector('text=Venta registrada'); await page.click('.modal .btn:has-text("Compartir")');
+  await page.waitForSelector('text=Venta registrada'); await page.click('.modal .btn.primario:is(:text-is("Compartir"), :text-is("Listo"))');
   await page.evaluate(() => document.querySelector('.menu-accion').click());
   await page.waitForSelector('.pin');
   for (const d of '1234') await page.click(`.pin-teclado button:text-is("${d}")`);
@@ -232,7 +232,7 @@ try {
   await page.waitForSelector('text=Venta registrada');
   assert.match(await page.locator('.modal').innerText(), /Recibo #3/);
   paso('modo sin internet: la app recarga, pide PIN y vende (recibo #3)');
-  await page.click('.modal .btn:has-text("Compartir")');
+  await page.click('.modal .btn.primario:is(:text-is("Compartir"), :text-is("Listo"))');
   await ctx.setOffline(false);
 
   // Catálogo inicial (idempotente) y vista en cuadros
@@ -435,7 +435,7 @@ try {
   await page.waitForSelector('.modal:has-text("Anticipo registrado")');
   const vp = await page.evaluate(async () => (await (await import('/js/db.js')).todos('ventas')).find((v) => v.estado === 'pendiente'));
   assert.equal(vp.saldo, 40000); assert.equal(vp.total, 51050); assert.equal(vp.pagos[0].plazo.meses, 3); assert.equal(vp.pagos[0].monto, 11050);
-  await page.click('.modal .btn.primario:has-text("Compartir")');
+  await page.click('.modal .btn.primario:is(:text-is("Compartir"), :text-is("Listo"))');
   paso('anticipo de $100 a 3 meses: la comisión es solo de ese pago y quedan $400 por cobrar');
   await page.evaluate(() => { location.hash = '#reportes'; });
   await page.click('.fila-lista:has-text("PENDIENTE")');
@@ -458,7 +458,7 @@ try {
   await page.waitForSelector('.modal:has-text("Venta registrada")');
   const vd = await page.evaluate(async () => (await (await import('/js/db.js')).todos('ventas')).sort((a, b) => b.folio - a.folio)[0]);
   assert.equal(vd.pagos.length, 2); assert.equal(vd.pagos[1].monto, 30000);
-  await page.click('.modal .btn.primario:has-text("Compartir")');
+  await page.click('.modal .btn.primario:is(:text-is("Compartir"), :text-is("Listo"))');
   paso('dividir el pago: al escribir $200 el otro importe se llena con $300');
   // cada pago con su propio plazo
   const ultima = () => page.evaluate(async () => (await (await import('/js/db.js')).todos('ventas')).sort((a, b) => b.folio - a.folio)[0]);
@@ -482,7 +482,7 @@ try {
   const vm = await ultima();
   assert.deepEqual(vm.pagos.map((x) => [x.monto, x.plazo.meses]), [[22100, 3], [37042, 12]].map((x) => x));
   assert.equal(vm.total, vm.pagos.reduce((a, x) => a + x.monto, 0)); assert.equal(vm.saldo, 0);
-  await page.click('.modal .btn.primario:has-text("Compartir")');
+  await page.click('.modal .btn.primario:is(:text-is("Compartir"), :text-is("Listo"))');
   paso('dividir en dos plazos distintos: cada pago con su comisión y el total cuadra');
   // anticipo con IVA: al abrirlo el saldo debe conservar el IVA; el saldo se puede pagar a meses
   await nuevaVenta();
@@ -492,7 +492,7 @@ try {
   await page.click('.modal-acciones .btn.primario:has-text("Cobrar")'); await page.waitForSelector('.cobro2');
   await page.click('.btn.anticipo'); await imps.first().fill('100');
   await page.click('.modal-acciones .btn.primario:has-text("Registrar anticipo")');
-  await page.click('.modal .btn.primario:has-text("Compartir")');
+  await page.click('.modal .btn.primario:is(:text-is("Compartir"), :text-is("Listo"))');
   await page.click('.pend-btn.ant'); await page.click('.modal button.fila-btn');
   await page.waitForSelector('.recibo-actual:has-text("Saldo por cobrar")');
   assert.match(await page.locator('.ra-total').last().innerText(), /480\.00/);
@@ -503,7 +503,7 @@ try {
   const vi = await ultima();
   assert.equal(vi.estado, 'completada'); assert.equal(vi.impuestos[0].monto, 8000); assert.equal(vi.pagos[1].plazo.meses, 6);
   assert.equal(vi.total, vi.pagos.reduce((a, x) => a + x.monto, 0)); assert.equal(vi.total, 58000 + vi.recargo);
-  await page.click('.modal .btn.primario:has-text("Compartir")');
+  await page.click('.modal .btn.primario:is(:text-is("Compartir"), :text-is("Listo"))');
   paso('anticipo con IVA: el saldo conserva el IVA y se puede pagar a meses');
   await page.evaluate(() => localStorage.removeItem('interactia_vista'));
   // Agregar cliente con tres botones
@@ -552,13 +552,13 @@ try {
   await page.click('.btn.anticipo');
   await page.locator('.cobro2 input[aria-label="Importe"]').first().fill('100');
   await page.click('.modal-acciones .btn.primario:has-text("Registrar anticipo")');
-  await page.click('.modal .btn.primario:has-text("Compartir")');
+  await page.click('.modal .btn.primario:is(:text-is("Compartir"), :text-is("Listo"))');
   await page.waitForSelector('.pend-btn.ant .pend-n:text-is("1")');
   await page.click('.pend-btn.ant'); await page.click('.modal button.fila-btn');
   await page.waitForSelector('.recibo-actual:has-text("Saldo por cobrar")');
   await page.click('.modal-acciones .btn.primario:has-text("Cobrar saldo")'); await page.waitForSelector('.cobro2');
   await page.click('.modal-acciones .btn.primario:has-text("Registrar pago total")');
-  await page.click('.modal .btn.primario:has-text("Compartir")');
+  await page.click('.modal .btn.primario:is(:text-is("Compartir"), :text-is("Listo"))');
   await page.waitForSelector('.pend-btn.ant .pend-n:text-is("0")');
   paso('Anticipos: botón abajo, lista en filas y desde ahí se cobra el saldo');
   // armazón o micas obligan a poner cliente; accesorios permiten Cliente mostrador
