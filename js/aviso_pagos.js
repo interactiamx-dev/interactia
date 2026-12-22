@@ -1,0 +1,64 @@
+// Notificación de pagos de anticipo (la que sale arriba en el celular). Este archivo lo usan la app y el
+// "trabajador" sw.js, que puede correr con la app cerrada; por eso es un script sencillo, sin import/export.
+self.AvisoPagos = (() => {
+  const dinero = (c) => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format((Number(c) || 0) / 100);
+  const hoy = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const deFecha = (f) => (f ? f.split('-').reverse().join('/') : '');
+  const aPagar = (v, pago) => Math.min(pago?.monto || v.saldo, v.saldo);
+  const programados = (v) => (v.programados?.length ? v.programados : v.programado ? [v.programado] : []).filter((x) => x.fecha);
+
+  /** Anticipos con un pago para hoy o atrasado. `sucursal` vacío = todas. */
+  function vencidos(ventas, sucursal) {
+    const out = [];
+    for (const v of ventas.filter((x) => x.estado === 'pendiente')) {
+      if (sucursal && v.sucursal && v.sucursal !== sucursal) continue;
+      const p = programados(v).filter((x) => x.fecha <= hoy()).sort((a, b) => a.fecha.localeCompare(b.fecha))[0];
+      if (p) out.push({ venta: v, pago: p });
+    }
+    return out.sort((a, b) => a.pago.fecha.localeCompare(b.pago.fecha));
+  }
+  function enlace(negocio, v, pago, telefono) {
+    const tel = String(telefono || '').replace(/\D/g, '');
+    const texto = `Hola ${v.clienteNombre || ''}, te saludamos de ${negocio}. Te recordamos tu pago programado${pago?.monto ? ' de ' + dinero(pago.monto) : ''}${pago?.fecha ? ' para el ' + deFecha(pago.fecha) : ''} (recibo #${v.folio}). Saldo pendiente: ${dinero(v.saldo)}. ¡Gracias!`;
+    return `https://wa.me/${tel.length === 10 ? '52' + tel : tel}?text=${encodeURIComponent(texto)}`;
+  }
+  function mostrar(reg, negocio, v, pago, telefono) {
+    const conTel = String(telefono || '').replace(/\D/g, '').length >= 10;
+    return reg.showNotification(v.clienteNombre || `Recibo #${v.folio}`, {
+      body: `${pago.fecha < hoy() ? 'Pago atrasado' : 'Paga hoy'}: ${dinero(aPagar(v, pago))}\nSaldo: ${dinero(v.saldo)}`,
+      icon: conTel ? 'icons/whatsapp.png' : 'icons/icon-192.png', badge: 'icons/campana.png',
+      tag: 'pago-' + v.id, lang: 'es', vibrate: [120, 60, 120], requireInteraction: true,
+      data: { wa: conTel ? enlace(negocio, v, pago, telefono) : null },
+      actions: conTel ? [{ action: 'wa', title: 'Enviar WhatsApp', icon: 'icons/whatsapp.png' }] : [],
+    });
+  }
+
+  const p = (rq) => new Promise((res, rej) => { rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error); });
+  function abrir() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('interactia');
+      r.onupgradeneeded = () => r.transaction.abort(); // la app todavía no crea sus datos: no hay nada que avisar
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  }
+  /** Muestra una notificación por cada pago pendiente que hoy no se haya avisado en este aparato. */
+  async function avisar(reg) {
+    const d = await abrir();
+    try {
+      const leer = (t, id) => { const s = d.transaction(t).objectStore(t); return p(id === undefined ? s.getAll() : s.get(id)); };
+      const conf = (await leer('ajustes', 'avisos_conf'))?.valor;
+      if (!conf?.activo) return 0;
+      const previo = (await leer('ajustes', 'avisos_enviados'))?.valor, ids = previo?.dia === hoy() ? previo.ids : [];
+      let n = 0;
+      for (const { venta: v, pago } of vencidos(await leer('ventas'), conf.sucursal)) {
+        if (ids.includes(v.id)) continue;
+        const cliente = v.clienteId ? await leer('clientes', v.clienteId) : null;
+        await mostrar(reg, conf.negocio, v, pago, cliente?.telefono);
+        ids.push(v.id); n++;
+      }
+      if (n) await p(d.transaction('ajustes', 'readwrite').objectStore('ajustes').put({ id: 'avisos_enviados', valor: { dia: hoy(), ids } }));
+      return n;
+    } finally { d.close(); }
+  }
+  return { vencidos, enlace, mostrar, avisar, aPagar, hoy };
+})();

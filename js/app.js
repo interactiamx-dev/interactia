@@ -7,7 +7,7 @@ import { diasDesdeRespaldo } from './respaldo.js';
 import * as db from './db.js';
 import { asegurarPerfil } from './perfil.js';
 import { copiaAutomatica, respaldarAhora } from './drive.js';
-import { revisarRecordatorios } from './recordatorios.js';
+import { revisarRecordatorios, pagosVencidos, abrirRecordatorios } from './recordatorios.js';
 import venta from './views/venta.js';
 import catalogo from './views/catalogo.js';
 import inventario from './views/inventario.js';
@@ -82,7 +82,14 @@ async function iniciar() {
     avisoDrive.hidden = false;
   };
   const copiaDrive = () => copiaAutomatica(cfg, { alNecesitarToque: botonCopia }).catch(() => {});
-  const pagosHoy = () => revisarRecordatorios(cfg, usuario, avisoPagos).catch(() => {});
+  // Tocar la notificación abre la lista de pagos (después del PIN, si hace falta)
+  let verPagos = new URLSearchParams(location.search).has('pagos');
+  const mostrarPagos = async () => {
+    if (!verPagos || (hayEmpleados && !usuario)) return;
+    verPagos = false; const lista = await pagosVencidos(cfg, usuario); if (lista.length) abrirRecordatorios(cfg, lista);
+  };
+  navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data === 'ver-pagos') { verPagos = true; mostrarPagos(); } });
+  const pagosHoy = () => { if (hayEmpleados && !usuario) return; revisarRecordatorios(cfg, usuario, avisoPagos).catch((e) => console.warn('Recordatorios:', e)); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) pagosHoy(); });
   setInterval(pagosHoy, 15 * 60000); setTimeout(pagosHoy, 4000);
   addEventListener('online', copiaDrive);
@@ -174,18 +181,18 @@ async function iniciar() {
     menu = menuTodo.filter((m) => puedeVer(cfg, usuario, m.id)); setTimeout(pagosHoy, 1500); copiaDrive();
     pintarFranja();
     armarInactividad();
-    await mostrar(location.hash.slice(1));
+    await mostrar(location.hash.slice(1)); mostrarPagos();
   }
   async function bloquear() {
     const lista = await cargarPersonal();
     if (!lista.length) return;
-    usuario = null; avisoDrive.hidden = true; clearTimeout(temporizador);
+    usuario = null; avisoDrive.hidden = true; avisoPagos.hidden = true; clearTimeout(temporizador);
     await entrar(lista);
   }
   ctx.bloquear = bloquear;
 
   const personal = await cargarPersonal();
-  if (personal.length) { await entrar(personal); } else { await mostrar(location.hash.slice(1)); }
+  if (personal.length) { await entrar(personal); } else { await mostrar(location.hash.slice(1)); mostrarPagos(); }
 }
 
 iniciar();
