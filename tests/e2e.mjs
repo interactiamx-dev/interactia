@@ -270,7 +270,7 @@ try {
 
   // Copia automática en Drive: sección visible y sin conectar (no se puede probar Google desde aquí)
   await aj('respaldo');
-  await page.waitForSelector('text=Copia automática en Google Drive');
+  await page.waitForSelector('text=Copia en Google Drive');
   assert.match(await page.locator('body').innerText(), /Sin conectar/);
   paso('Respaldo muestra la copia automática en Google Drive (sin conectar)');
 

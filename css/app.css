@@ -24,7 +24,7 @@ input.grande { font-size:1.4rem; text-align:right; }
 .marca img { height:40px; max-width:46vw; object-fit:contain; vertical-align:middle; }
 .cab-der { justify-self:end; display:flex; align-items:center; gap:.4rem; min-width:0; }
 .red { font-size:.8rem; } .red.on { color:var(--ok); } .red.off { color:var(--aviso); font-weight:600; }
-.aviso-top { grid-area:aviso; background:var(--aviso-fondo); color:var(--aviso-texto); padding:.5rem 1rem; font-size:.9rem; } .aviso-top a { color:inherit; font-weight:700; }
+.aviso-top { grid-area:aviso; background:var(--aviso-fondo); color:var(--aviso-texto); padding:.5rem 1rem; font-size:.9rem; } .aviso-btns { display:flex; gap:.5rem; margin-top:.4rem; } .aviso-top a { color:inherit; font-weight:700; }
 #contenido { grid-area:main; overflow:auto; min-height:0; }
 .menu { position:absolute; left:.7rem; top:calc(100% + 4px); min-width:230px; background:var(--papel); border:1px solid var(--borde); border-radius:14px; box-shadow:0 16px 50px #15323a40; padding:.4rem; display:grid; gap:.1rem; }
 .menu a { display:flex; align-items:center; gap:.7rem; padding:.8rem .9rem; border-radius:10px; text-decoration:none; color:var(--texto); font-size:1.05rem; min-height:48px; }
