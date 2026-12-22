@@ -88,8 +88,8 @@ input.grande { font-size:1.4rem; text-align:right; }
 .cobro { display:grid; gap:.6rem; } .cobro-total { display:flex; justify-content:space-between; align-items:center; font-size:1.1rem; } .cobro-total strong { font-size:2rem; } .cobro-total.cambio { color:var(--ok); }
 
 /* Modales y avisos */
-.modal-fondo { position:fixed; inset:0; background:#0007; display:flex; align-items:flex-end; justify-content:center; z-index:300; }
-.modal { background:var(--papel); width:100%; max-width:560px; max-height:92dvh; display:flex; flex-direction:column; border-radius:18px 18px 0 0; }
+.modal-fondo { position:fixed; left:0; right:0; top:var(--vvt,0px); height:var(--vvh,100dvh); background:#0007; display:flex; align-items:flex-end; justify-content:center; z-index:300; }
+.modal { background:var(--papel); width:100%; max-width:560px; max-height:min(92dvh, calc(var(--vvh,100dvh) - 8px)); display:flex; flex-direction:column; border-radius:18px 18px 0 0; }
 @media (min-width:700px) { .modal-fondo { align-items:center; } .modal { border-radius:18px; } }
 .modal-titulo { display:flex; justify-content:space-between; align-items:center; padding:.9rem 1rem .4rem; } .modal-cuerpo { padding:.5rem 1rem 1rem; overflow:auto; }
 .modal-acciones { display:flex; gap:.5rem; justify-content:flex-end; flex-wrap:wrap; padding:.7rem 1rem calc(.7rem + env(safe-area-inset-bottom)); border-top:1px solid var(--borde); } .modal-acciones .btn.enorme { flex-basis:100%; order:-1; }
@@ -266,7 +266,7 @@ input.grande { font-size:1.4rem; text-align:right; }
 .pend-chip span { opacity:.75; }
 
 /* Lista de clientes (pantalla completa) */
-.modal.modal-pantalla { max-width:640px; height:100dvh; max-height:100dvh; border-radius:0; }
+.modal.modal-pantalla { max-width:640px; height:var(--vvh,100dvh); max-height:var(--vvh,100dvh); border-radius:0; }
 @media (min-width:700px) { .modal.modal-pantalla { height:88dvh; max-height:88dvh; border-radius:18px; } }
 .cli-buscar { width:100%; margin-bottom:.6rem; }
 .cli-nuevo { width:100%; margin-bottom:.8rem; }
