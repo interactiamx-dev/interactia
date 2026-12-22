@@ -74,6 +74,9 @@ export async function copiaAutomatica(cfg, { alNecesitarToque } = {}) {
   if (!e.conectado || !navigator.onLine) return;
   const horas = cfg.app.respaldo?.drive_cada_horas ?? 6;
   if (e.ultima && Date.now() - Date.parse(e.ultima) < horas * 3600e3) return;
+  // Sin permiso vigente, Google necesita abrir una ventanita y Chrome la bloquea si nadie tocó la pantalla (y muestra el aviso
+  // "Se bloqueó una ventana emergente"). Entonces se espera al siguiente toque normal en lugar de intentarlo ahora.
+  if (!(token && Date.now() < vence)) { alNecesitarToque?.(); return; }
   try { await respaldarAhora(cfg, { silencioso: true }); }
   catch (er) { if (er.interaccion) alNecesitarToque?.(); }
 }
