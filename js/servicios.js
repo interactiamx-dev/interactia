@@ -37,7 +37,7 @@ export async function registrarVenta(cfg, carrito, pagos, usuario = null, extra 
     const sucElegida = (app.sucursales || []).find((x) => x.id === carrito.sucursalId);
     const venta = {
       id: uid(), folio, fecha, estado: anticipo ? 'pendiente' : 'completada',
-      saldo: anticipo ? totalCobrar - ev.pagado : 0, programado: anticipo ? (extra.programado || null) : null,
+      saldo: anticipo ? totalCobrar - ev.pagado : 0, programado: anticipo ? (extra.programado || null) : null, programados: anticipo ? (extra.programados || []) : [],
       recargo, plazos: plazo ? { meses: plazo.meses, comision: plazo.comision } : null,
       lineas: carrito.lineas.map((l, i) => ({
         productoId: l.productoId, nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, costo: l.costo || 0,
@@ -113,7 +113,7 @@ export async function cobrarSaldo(cfg, id, pagos) {
       if (m?.da_cambio && cambioPorDar > 0) { const d = Math.min(cambioPorDar, aplicado); aplicado -= d; cambioPorDar -= d; }
       v.pagos.push({ metodo: p.metodo, nombre: m?.nombre || p.metodo, monto: aplicado, recibido: p.monto, fecha: hoyISO(), saldoPago: true });
     }
-    v.saldo = 0; v.programado = null; v.estado = 'completada'; v.cambio = ev.cambio;
+    v.saldo = 0; v.programado = null; v.programados = []; v.estado = 'completada'; v.cambio = ev.cambio;
     await tx.guardar('ventas', v);
     return v;
   });

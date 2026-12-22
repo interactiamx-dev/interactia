@@ -6,6 +6,7 @@ import { registrarVenta, cobrarSaldo, guardarCotizacion, cotizacionComoRecibo, l
 import { reciboActual, abrirCobro } from '../cobro.js';
 import { ticketNodo, imprimirNodo } from '../ticket.js';
 import { elegirClienteRecibo } from './clientes.js';
+import { enlaceWhatsApp } from '../recordatorios.js';
 import { h, money, num, uid, norm, icono, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias, enBoton } from '../util.js';
 
 const vacio = () => ({ lineas: [], descuento: null, clienteId: null, clienteNombre: '', tipoPedido: null, nota: '', cuentaId: null, cuentaNombre: '', iva: false, plazo: null, sucursalId: null, mostrador: 1 });
@@ -270,7 +271,7 @@ export default {
       cambio();
     }
 
-    function editarLinea(l) {
+    function editarLinea(l, despues) {
       const cant = h('input', { type: 'number', step: 'any', min: '0', value: l.cantidad, class: 'grande' });
       const precio = h('input', { type: 'number', step: '0.01', value: dePesos(l.precio) });
       const nota = h('input', { type: 'text', value: l.nota || '', placeholder: 'Ej. sin cebolla, bien cocido…' });
@@ -282,13 +283,13 @@ export default {
           abierto ? h('label', { class: 'campo' }, h('span', {}, 'Precio ($)'), precio) : null,
           fl.permitir_notas_en_linea ? h('label', { class: 'campo' }, h('span', {}, 'Nota'), nota) : null),
         acciones: [
-          { texto: 'Quitar del ticket', clase: 'peligro', onClick: () => { carrito.lineas = carrito.lineas.filter((x) => x !== l); cambio(); } },
+          { texto: 'Quitar del ticket', clase: 'peligro', onClick: () => { carrito.lineas = carrito.lineas.filter((x) => x !== l); cambio(); despues?.(); } },
           { texto: 'Guardar', clase: 'primario', onClick: () => {
             const c = Number(cant.value);
             if (!(c > 0)) { toast('La cantidad debe ser mayor a cero', 'error'); return false; }
             l.cantidad = c; l.nota = nota.value.trim();
             if (abierto) l.precio = aCentavos(precio.value);
-            cambio();
+            cambio(); despues?.();
           } },
         ],
       });
@@ -429,10 +430,16 @@ export default {
         .sort((a, b) => (a.programado?.fecha || '9999').localeCompare(b.programado?.fecha || '9999') || a.fecha.localeCompare(b.fecha));
       const m = abrirModal({
         titulo: 'Anticipos',
-        cuerpo: ants.length ? h('div', { class: 'lista' }, ants.map((v) => h('button', { class: 'fila-lista fila-btn', type: 'button', onclick: () => { m.cerrar(); abrirAnticipo(v); } },
-          h('div', {}, h('strong', {}, v.clienteNombre || `Recibo #${v.folio}`),
-            h('div', { class: 'sub' }, v.programado?.fecha ? `Próximo pago: ${v.programado.fecha.split('-').reverse().join('/')}` : 'Sin fecha de pago')),
-          h('strong', {}, 'Debe ' + money(v.saldo))))) : h('p', { class: 'vacio' }, 'No hay anticipos pendientes.'),
+        cuerpo: ants.length ? h('div', { class: 'lista' }, ants.map((v) => {
+          const lista = (v.programados?.length ? v.programados : v.programado ? [v.programado] : []).filter((x) => x.fecha);
+          const prox = lista.slice().sort((a, b) => a.fecha.localeCompare(b.fecha))[0] || null;
+          return h('div', { class: 'fila-lista' },
+            h('button', { class: 'fila-btn', type: 'button', onclick: () => { m.cerrar(); abrirAnticipo(v); } },
+              h('strong', {}, v.clienteNombre || `Recibo #${v.folio}`),
+              h('div', { class: 'sub' }, prox ? `Próximo pago: ${prox.fecha.split('-').reverse().join('/')}${lista.length > 1 ? ` (${lista.length} pagos)` : ''}` : 'Sin fecha de pago')),
+            h('strong', {}, 'Debe ' + money(v.saldo)),
+            h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': 'Avisar al cliente por WhatsApp', title: 'Avisar al cliente por WhatsApp', onclick: async () => window.open(await enlaceWhatsApp(cfg, v, prox), '_blank', 'noopener') }, '💬'));
+        })) : h('p', { class: 'vacio' }, 'No hay anticipos pendientes.'),
         acciones: [{ texto: 'Cerrar' }],
       });
     }
@@ -455,7 +462,7 @@ export default {
 
     // ---------- Cobro ----------
     const api = {
-      cfg, ctx, carrito: () => carrito, totales, persistir, cambio, elegirCliente,
+      cfg, ctx, carrito: () => carrito, totales, persistir, cambio, elegirCliente, editarLinea,
       cotizacion: () => guardarComoCotizacion(),
       async registrar(pagos, extra) {
         const venta = await registrarVenta(cfg, carrito, pagos, ctx.usuario, extra);

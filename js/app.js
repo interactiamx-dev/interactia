@@ -7,6 +7,7 @@ import { diasDesdeRespaldo } from './respaldo.js';
 import * as db from './db.js';
 import { asegurarPerfil } from './perfil.js';
 import { copiaAutomatica, respaldarAhora } from './drive.js';
+import { revisarRecordatorios } from './recordatorios.js';
 import venta from './views/venta.js';
 import catalogo from './views/catalogo.js';
 import inventario from './views/inventario.js';
@@ -45,6 +46,7 @@ async function iniciar() {
   pintarFranja();
   const aviso = h('div', { class: 'aviso-top', hidden: true });
   const avisoDrive = h('div', { class: 'aviso-top', hidden: true });
+  const avisoPagos = h('div', { class: 'aviso-top', hidden: true });
   const esOscuro = () => document.documentElement.dataset.tema === 'oscuro';
   const btnUsuario = h('button', { class: 'btn-cab usuario', type: 'button', 'aria-label': 'Agregar cliente', title: 'Agregar cliente', onclick: async () => {
     const sinAdicion = await reciboConMonofocal();
@@ -52,7 +54,7 @@ async function iniciar() {
   } }, icono('usuario', 24));
   app.replaceChildren(h('div', { class: 'marco' },
     h('header', { class: 'cab' }, btnMenu, h('strong', { class: 'marca' }, cfg.app.negocio.logo ? h('img', { src: cfg.app.negocio.logo, alt: cfg.app.negocio.nombre }) : cfg.app.negocio.nombre), h('div', { class: 'cab-der' }, btnUsuario), nav),
-    franja, aviso, avisoDrive, contenido));
+    franja, aviso, avisoDrive, avisoPagos, contenido));
 
   const ctx = { cfg, get usuario() { return usuario; }, recargar: () => mostrar(actual), esOscuro, alternarTema: () => tema.cambiar(esOscuro() ? 'claro' : 'oscuro') };
   let actual = null;
@@ -84,6 +86,9 @@ async function iniciar() {
     try { await respaldarAhora(cfg, { silencioso: true }); fallos = 0; avisoDrive.hidden = true; }
     catch (e) { if (++fallos >= 3 && usuario?.rol === 'dueno') botonCopia(); }
   }, true);
+  const pagosHoy = () => revisarRecordatorios(cfg, usuario, avisoPagos).catch(() => {});
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pagosHoy(); });
+  setInterval(pagosHoy, 15 * 60000); setTimeout(pagosHoy, 4000);
   addEventListener('online', copiaDrive);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) copiaDrive(); });
   setInterval(copiaDrive, 30 * 60000);
@@ -169,7 +174,7 @@ async function iniciar() {
 
   async function entrar(lista) {
     usuario = await pedirAcceso(cfg, lista, { alRecuperar: recuperar });
-    menu = menuTodo.filter((m) => puedeVer(cfg, usuario, m.id));
+    menu = menuTodo.filter((m) => puedeVer(cfg, usuario, m.id)); setTimeout(pagosHoy, 1500);
     pintarFranja();
     armarInactividad();
     await mostrar(location.hash.slice(1));

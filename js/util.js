@@ -188,3 +188,9 @@ export function icono(nombre, tam = 22) {
 
 /** ¿El artículo pertenece a este botón (ej. Línea / Marca) de su categoría? Sin botón asignado cuenta para el primero. */
 export const enBoton = (p, ejes, nombre) => (p.tab && ejes.some((e) => e.nombre === p.tab) ? p.tab === nombre : ejes[0]?.nombre === nombre);
+
+// Nunca mostrar la palabra "null" (o "undefined"/"false") si un hijo viene vacío al armar pantallas.
+for (const nombre of ['replaceChildren', 'append', 'prepend']) {
+  const orig = Element.prototype[nombre];
+  Element.prototype[nombre] = function (...hijos) { return orig.apply(this, hijos.filter((x) => x !== null && x !== undefined && x !== false)); };
+}

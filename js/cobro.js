@@ -66,7 +66,7 @@ export async function reciboActual(api) {
         : h('button', { class: 'btn-enlace', type: 'button', onclick: async () => { await api.elegirCliente(); setTimeout(pintar, 400); } }, '+ Agregar cliente al recibo'));
 
     const visibles = car().lineas.map((l, i) => ({ l, s: tot.lineas[i].subtotal })).filter((x) => x.l.precio > 0);
-    const lineas = h('div', { class: 'ra-lineas' }, visibles.map(({ l, s }) => h('div', { class: 'ra-linea' },
+    const lineas = h('div', { class: 'ra-lineas' }, visibles.map(({ l, s }) => h('div', { class: 'ra-linea ra-tocable', role: 'button', tabindex: 0, 'aria-label': 'Editar ' + l.nombre, onclick: () => api.editarLinea(l, pintar) },
       h('span', { class: 'ra-nombre' }, (l.cantidad !== 1 ? `${l.cantidad} × ` : '') + l.nombre), h('span', {}, money(s)))));
 
     const g = cliente?.graduacion;
@@ -152,7 +152,8 @@ export function abrirCobro({ cfg, total: T, permitirAnticipo = true, plazo = nul
   const primero = (metodos.find((x) => x.da_cambio) || metodos[0])?.id;
   let modo = 'total'; // total | dividir | anticipo
   let filas = [{ metodo: primero, monto: T, manual: false }];
-  let prog = { fecha: '', monto: 0 };
+  let progs = [{ fecha: '', monto: 0 }];
+  const MAX_PROG = 4;
   const cuerpo = h('div', { class: 'cobro2' });
   const btnOk = h('button', { class: 'btn primario', type: 'button' }, 'Registrar pago total');
   const sum = (arr) => arr.reduce((a, f) => a + f.monto, 0);
@@ -162,8 +163,12 @@ export function abrirCobro({ cfg, total: T, permitirAnticipo = true, plazo = nul
       const auto = i === filas.length - 1 ? filas.length - 2 : filas.length - 1;
       filas[auto].monto = Math.max(0, T - sum(filas.filter((_, k) => k !== auto)));
     }
-    if (modo === 'anticipo') prog.monto = Math.max(0, T - filas[0].monto);
+    if (modo === 'anticipo') repartirProg();
   }
+  // Reparte en partes iguales (el centavo que sobre va a la primera).
+  function igual(total, n) { const b = Math.floor(total / n); return Array.from({ length: n }, (_, k) => b + (k < total - b * n ? 1 : 0)); }
+  function repartirIgual() { const parts = igual(T, filas.length); filas.forEach((f, k) => { f.monto = parts[k]; f.manual = false; }); }
+  function repartirProg() { const parts = igual(Math.max(0, T - filas[0].monto), progs.length); progs.forEach((x, k) => { x.monto = parts[k]; }); }
 
   function pintar() {
     const refs = [];
@@ -181,30 +186,35 @@ export function abrirCobro({ cfg, total: T, permitirAnticipo = true, plazo = nul
     const aviso = plazo ? h('div', { class: 'sub' }, `Incluye pago a ${plazo.meses} meses`) : null;
     let cajas;
     if (modo === 'anticipo') {
-      const inpFecha = h('input', { type: 'date', value: prog.fecha, onchange: () => { prog.fecha = inpFecha.value; } });
-      const inpProg = h('input', { type: 'text', inputmode: 'decimal', placeholder: '0.00', 'aria-label': 'Importe programado', value: prog.monto ? dePesos(prog.monto) : '',
-        oninput: () => { prog.monto = Math.min(aCentavos(inpProg.value.replace(/[^0-9.]/g, '')), 9999999999); } });
-      refs.prog = inpProg;
-      cajas = [filaPago(filas[0], 0, 'Recibido ahora 1'),
-        caja('Programado 2', h('div', { class: 'cobro-2col' }, h('label', { class: 'campo' }, h('span', {}, 'Fecha (opcional)'), inpFecha), h('label', { class: 'campo' }, h('span', {}, 'Importe'), inpProg)))];
+      cajas = [filaPago(filas[0], 0, 'Recibido ahora 1'), ...progs.map((x, k) => {
+        const inpFecha = h('input', { type: 'date', value: x.fecha, 'aria-label': 'Fecha del pago', onchange: () => { x.fecha = inpFecha.value; } });
+        const inpProg = h('input', { type: 'text', inputmode: 'decimal', placeholder: '0.00', 'aria-label': 'Importe programado', value: x.monto ? dePesos(x.monto) : '',
+          oninput: () => { x.monto = Math.min(aCentavos(inpProg.value.replace(/[^0-9.]/g, '')), 9999999999); sincronizar(); } });
+        (refs.prog ||= [])[k] = inpProg;
+        return caja(`Programado ${k + 2}`, h('div', { class: 'cobro-2col' }, h('label', { class: 'campo' }, h('span', {}, 'Fecha (opcional)'), inpFecha), h('label', { class: 'campo' }, h('span', {}, 'Importe'), inpProg)));
+      })];
     } else {
       cajas = filas.map((f, i) => filaPago(f, i, modo === 'dividir' ? `Pago ${i + 1}` : 'Pago'));
     }
     const botones = h('div', { class: 'cobro-botones' },
       permitirAnticipo ? h('button', { class: 'btn anticipo' + (modo === 'anticipo' ? ' activo' : ''), type: 'button', onclick: () => {
         if (modo === 'anticipo') { modo = 'total'; filas = [{ metodo: filas[0].metodo, monto: T, manual: false }]; }
-        else { modo = 'anticipo'; filas = [{ metodo: filas[0].metodo, monto: 0, manual: true }]; prog = { fecha: '', monto: T }; }
+        else { modo = 'anticipo'; filas = [{ metodo: filas[0].metodo, monto: 0, manual: true }]; progs = [{ fecha: '', monto: T }]; }
         pintar();
       } }, 'Anticipo') : null,
+      permitirAnticipo && modo === 'anticipo' ? h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': 'Agregar otro pago programado', onclick: () => {
+        if (progs.length >= MAX_PROG) return toast('Máximo 4 pagos programados', 'aviso');
+        progs.push({ fecha: '', monto: 0 }); repartirProg(); pintar();
+      } }, '+') : null,
       modo === 'anticipo' ? null : h('button', { class: 'btn' + (modo === 'dividir' ? ' activo' : ''), type: 'button', onclick: () => {
         if (modo === 'dividir') { modo = 'total'; filas = [{ metodo: filas[0].metodo, monto: T, manual: false }]; }
-        else { modo = 'dividir'; filas = [{ metodo: filas[0].metodo, monto: T, manual: false }, { metodo: filas[0].metodo, monto: 0, manual: false }]; }
+        else { modo = 'dividir'; filas = [{ metodo: filas[0].metodo, monto: 0, manual: false }, { metodo: filas[0].metodo, monto: 0, manual: false }]; repartirIgual(); }
         pintar();
       } }, 'Dividir'),
       modo === 'anticipo' ? null : h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': 'Agregar otra forma de pago', onclick: () => {
-        if (modo === 'total') { modo = 'dividir'; filas = [{ metodo: filas[0].metodo, monto: T, manual: false }, { metodo: filas[0].metodo, monto: 0, manual: false }]; }
+        if (modo === 'total') { modo = 'dividir'; filas = [{ metodo: filas[0].metodo, monto: 0, manual: false }, { metodo: filas[0].metodo, monto: 0, manual: false }]; }
         else filas.push({ metodo: filas[0].metodo, monto: 0, manual: false });
-        pintar();
+        repartirIgual(); pintar();
       } }, '+'));
     const saldo = h('div', { class: 'ra-sub' }, h('span', {}, 'Saldo por cobrar'), h('strong', { class: 'saldo' }, ''));
     const cambioFila = h('div', { class: 'ra-sub cambio', hidden: true }, h('span', {}, 'Cambio'), h('strong', { class: 'cambio-v' }, ''));
@@ -217,13 +227,13 @@ export function abrirCobro({ cfg, total: T, permitirAnticipo = true, plazo = nul
   function sincronizar() {
     const refs = cuerpo._refs || [];
     filas.forEach((f, i) => { const r = refs[i]; if (r && document.activeElement !== r) r.value = f.monto ? dePesos(f.monto) : ''; });
-    if (modo === 'anticipo' && refs.prog && document.activeElement !== refs.prog) refs.prog.value = prog.monto ? dePesos(prog.monto) : '';
+    if (modo === 'anticipo' && refs.prog) progs.forEach((x, k) => { const r = refs.prog[k]; if (r && document.activeElement !== r) r.value = x.monto ? dePesos(x.monto) : ''; });
     let ok;
     if (modo === 'anticipo') {
       const r = filas[0].monto;
       cuerpo._saldo.textContent = money(Math.max(0, T - r));
       cuerpo._cambio.hidden = true;
-      ok = r > 0 && r < T && prog.monto <= T - r;
+      ok = r > 0 && r < T && sum(progs) <= T - r;
     } else {
       const ev = evaluarPagos(T, filas.filter((f) => f.monto > 0), metodos);
       cuerpo._saldo.textContent = money(ev.falta);
@@ -240,7 +250,9 @@ export function abrirCobro({ cfg, total: T, permitirAnticipo = true, plazo = nul
     btnOk.disabled = true;
     try {
       const pagos = filas.filter((f) => f.monto > 0).map((f) => ({ metodo: f.metodo, monto: f.monto }));
-      const extra = modo === 'anticipo' ? { anticipo: true, programado: { fecha: prog.fecha || null, monto: prog.monto } } : {};
+      const lista = progs.map((x) => ({ fecha: x.fecha || null, monto: x.monto }));
+      const proxima = [...lista].filter((x) => x.fecha).sort((a, b) => a.fecha.localeCompare(b.fecha))[0] || lista[0];
+      const extra = modo === 'anticipo' ? { anticipo: true, programado: proxima, programados: lista } : {};
       await alRegistrar(pagos, extra);
       m.cerrar();
     } catch (e) { toast(e.message || 'No se pudo cobrar', 'error'); sincronizar(); }
