@@ -177,10 +177,15 @@ export function abrirCobro({ cfg, total: T, permitirAnticipo = true, plazo = nul
       const inp = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0.00', 'aria-label': 'Importe', value: f.monto ? dePesos(f.monto) : '',
         oninput: () => { f.monto = Math.min(aCentavos(inp.value.replace(/[^0-9.]/g, '')), 9999999999); f.manual = true; repartir(i); sincronizar(); } });
       refs[i] = inp;
-      return caja(leyenda, h('div', { class: 'cobro-2col' },
+      const quitar = modo === 'dividir' && filas.length > 1 ? h('button', { class: 'btn-enlace quitar-pago', type: 'button', onclick: () => {
+        filas.splice(i, 1);
+        if (filas.length === 1) { modo = 'total'; filas[0].monto = T; filas[0].manual = false; } else repartirIgual();
+        pintar();
+      } }, '✕ Quitar este pago') : null;
+      return caja(leyenda, h('div', {}, h('div', { class: 'cobro-2col' },
         h('label', { class: 'campo' }, h('span', {}, 'Forma'),
           h('select', { onchange: (e) => { f.metodo = e.target.value; sincronizar(); } }, metodos.map((x) => h('option', { value: x.id, selected: x.id === f.metodo }, x.nombre)))),
-        h('label', { class: 'campo' }, h('span', {}, 'Importe'), inp)));
+        h('label', { class: 'campo' }, h('span', {}, 'Importe'), inp)), quitar));
     };
     const por = h('div', { class: 'ra-sub grande' }, h('span', {}, 'Por cobrar'), h('strong', {}, money(T)));
     const aviso = plazo ? h('div', { class: 'sub' }, `Incluye pago a ${plazo.meses} meses`) : null;
@@ -191,7 +196,8 @@ export function abrirCobro({ cfg, total: T, permitirAnticipo = true, plazo = nul
         const inpProg = h('input', { type: 'text', inputmode: 'decimal', placeholder: '0.00', 'aria-label': 'Importe programado', value: x.monto ? dePesos(x.monto) : '',
           oninput: () => { x.monto = Math.min(aCentavos(inpProg.value.replace(/[^0-9.]/g, '')), 9999999999); sincronizar(); } });
         (refs.prog ||= [])[k] = inpProg;
-        return caja(`Programado ${k + 2}`, h('div', { class: 'cobro-2col' }, h('label', { class: 'campo' }, h('span', {}, 'Fecha (opcional)'), inpFecha), h('label', { class: 'campo' }, h('span', {}, 'Importe'), inpProg)));
+        const quitarP = progs.length > 1 ? h('button', { class: 'btn-enlace quitar-pago', type: 'button', onclick: () => { progs.splice(k, 1); repartirProg(); pintar(); } }, '✕ Quitar este pago') : null;
+        return caja(`Programado ${k + 2}`, h('div', {}, h('div', { class: 'cobro-2col' }, h('label', { class: 'campo' }, h('span', {}, 'Fecha (opcional)'), inpFecha), h('label', { class: 'campo' }, h('span', {}, 'Importe'), inpProg)), quitarP));
       })];
     } else {
       cajas = filas.map((f, i) => filaPago(f, i, modo === 'dividir' ? `Pago ${i + 1}` : 'Pago'));
