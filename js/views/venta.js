@@ -418,6 +418,9 @@ export default {
 
     async function abrirCuentas() {
       const cs = (await db.todos('cuentas')).filter((c) => c.tipo !== 'ticket').sort((a, b) => b.fecha.localeCompare(a.fecha));
+      // El título es el nombre actual del cliente (si se corrige o se agrega después, se actualiza solo)
+      const clientesPor = new Map((await db.todos('clientes')).map((x) => [x.id, x.nombre]));
+      const tituloDe = (c) => clientesPor.get(c.clienteId) || c.clienteNombre || (c.tipo === 'cotizacion' ? 'Sin nombre de cliente' : c.cuentaNombre);
       const cargarCuenta = async (c, cerrar) => {
         if (optica) await aparcarActual();
         else if (carrito.lineas.length && !(await confirmar('El ticket actual se reemplazará. ¿Continuar?', { si: 'Continuar' }))) return;
@@ -430,10 +433,10 @@ export default {
         cuerpo: cs.length ? h('div', { class: 'lista' }, cs.map((c) => {
           const tot = totalesTicket(c, cfg.app.impuestos).total;
           return h('div', { class: 'fila-lista' },
-            h('button', { class: 'fila-btn', type: 'button', onclick: () => cargarCuenta(c, m.cerrar) }, h('strong', {}, (c.tipo === 'cotizacion' ? `Cotización C${c.folioCot} · ` : '') + c.cuentaNombre), h('div', { class: 'sub' }, `${c.lineas.length} artículo(s) · ${fmtFecha(c.fecha)}${c.tipo === 'cotizacion' ? ' · vigencia hasta ' + new Date(c.venceVigencia).toLocaleDateString('es-MX') : ''}`)),
+            h('button', { class: 'fila-btn', type: 'button', onclick: () => cargarCuenta(c, m.cerrar) }, h('strong', {}, tituloDe(c)), h('div', { class: 'sub' }, `${c.lineas.length} artículo(s) · ${fmtFecha(c.fecha)}${c.tipo === 'cotizacion' ? ' · vigencia hasta ' + new Date(c.venceVigencia).toLocaleDateString('es-MX') : ''}`)),
             h('strong', {}, money(tot)),
             h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Eliminar', onclick: async () => {
-              if (!(await confirmar(`¿Eliminar “${c.cuentaNombre}”?`, { si: 'Eliminar', peligro: true }))) return;
+              if (!(await confirmar(`¿Eliminar “${tituloDe(c)}”?`, { si: 'Eliminar', peligro: true }))) return;
               await db.borrar('cuentas', c.id); if (carrito.cuentaId === c.id) carrito.cuentaId = null;
               await refrescarCuentas(); m.cerrar(); cambio(); pintarPend(); abrirCuentas();
             } }, '🗑'));
