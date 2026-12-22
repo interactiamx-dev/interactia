@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { descargar, sello, aCSV, uid } from './util.js';
 
-export const VERSION_APP = '0.9.35';
+export const VERSION_APP = '0.9.36';
 
 export async function armarRespaldo() {
   const datos = {};

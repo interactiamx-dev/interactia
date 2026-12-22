@@ -4,7 +4,7 @@ import { visualArticulo } from '../imagen.js';
 import { totalesTicket, evaluarPagos, sugerenciasEfectivo } from '../calc.js';
 import { registrarVenta, cobrarSaldo, guardarCotizacion, cotizacionComoRecibo, limpiarCotizaciones } from '../servicios.js';
 import { reciboActual, abrirCobro } from '../cobro.js';
-import { ticketNodo, imprimirNodo, textoRecibo } from '../ticket.js';
+import { ticketNodo, imprimirNodo, textoRecibo, ticketImagen } from '../ticket.js';
 import { elegirClienteRecibo } from './clientes.js';
 import { enlaceWhatsApp } from '../recordatorios.js';
 import { h, money, num, uid, norm, icono, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias, enBoton } from '../util.js';
@@ -474,14 +474,17 @@ export default {
       await refrescarCuentas(); cambio(); pintarPend();
       toast(`Cotización C${c.folioCot} en el ticket`, 'ok');
     }
-    function abrirAnticipo(v) {
-      const m = abrirModal({
-        titulo: `Anticipo · Recibo #${v.folio}`, cuerpo: ticketNodo(v, cfg),
-        acciones: [{ texto: 'Cerrar' }, { texto: 'Cobrar saldo', clase: 'primario', onClick: () => {
-          abrirCobro({ cfg, total: v.saldo, permitirAnticipo: false, titulo: 'Cobrar saldo', alRegistrar: async (pagos) => { await cobrarSaldo(cfg, v.id, pagos); toast('Saldo cobrado', 'ok'); m.cerrar(); pintarPend(); await ctx.recargar?.(); } });
-          return false;
-        } }],
-      });
+    /** Carga el anticipo en el ticket: se ve el recibo completo, se puede agregar algo y cobrar el saldo. */
+    async function abrirAnticipo(v) {
+      await aparcarActual();
+      const pagado = v.pagos.reduce((a, p) => a + p.monto, 0);
+      carrito = { ...vacio(), mostrador: carrito.mostrador || 1, anticipoId: v.id, anticipoFolio: v.folio, anticipoPagado: pagado,
+        clienteId: v.clienteId || null, clienteNombre: v.clienteNombre || '', sucursalId: carrito.sucursalId || null,
+        iva: (v.impuestos || 0) > 0, plazo: v.plazos?.meses ? { meses: v.plazos.meses, comision: v.plazos.comision } : null,
+        descuento: v.descuentoInfo ? { ...v.descuentoInfo } : null, tipoPedido: v.tipoPedido || null, nota: v.nota || '',
+        lineas: v.lineas.map((l) => ({ id: uid(), productoId: l.productoId, nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, costo: l.costo || 0, vendidoPor: l.vendidoPor || 'pieza', gravable: true, conCantidad: false, nota: l.nota || '' })) };
+      await refrescarCuentas(); cambio(); pintarPend();
+      reciboActual(api);
     }
 
     // ---------- Cobro ----------
@@ -489,7 +492,7 @@ export default {
       cfg, ctx, carrito: () => carrito, totales, persistir, cambio, elegirCliente, editarLinea, editarArticulo,
       cotizacion: () => guardarComoCotizacion(),
       async registrar(pagos, extra) {
-        const venta = await registrarVenta(cfg, carrito, pagos, ctx.usuario, extra);
+        const venta = carrito.anticipoId ? await cobrarSaldo(cfg, carrito.anticipoId, pagos, carrito) : await registrarVenta(cfg, carrito, pagos, ctx.usuario, extra);
         carrito = nuevoCarrito(carrito.mostrador);
         await persistir(); await refrescarCuentas(); pintarPend();
         mostrarRecibo(venta);
@@ -512,6 +515,7 @@ export default {
     }
 
     async function guardarComoCotizacion() {
+      if (carrito.anticipoId) { toast('Este recibo ya es un anticipo: cóbralo o ciérralo', 'error'); return; }
       if (await falta_cliente()) return;
       try {
         const c = await guardarCotizacion(cfg, carrito);
@@ -534,24 +538,32 @@ export default {
     }
     function mostrarRecibo(venta) {
       const texto = textoRecibo(venta, cfg);
+      const nodo = ticketNodo(venta, cfg);
+      const nombre = `recibo-${venta.folio}.png`;
+      /** Manda el ticket como imagen. En el celular abre el menú de compartir (ahí se elige WhatsApp u otra app). */
+      async function enviarImagen(titulo, aWhatsApp) {
+        let archivo = null;
+        try { archivo = new File([await ticketImagen(nodo)], nombre, { type: 'image/png' }); } catch { /* sin imagen: se manda texto */ }
+        try {
+          if (archivo && navigator.canShare?.({ files: [archivo] })) { await navigator.share({ files: [archivo], title: titulo, text: `${cfg.app.negocio.nombre} · Recibo #${venta.folio}` }); return; }
+          if (!archivo && navigator.share) { await navigator.share({ title: titulo, text: texto }); return; }
+        } catch (e) { if (e?.name === 'AbortError') return; }
+        // Computadora: se guarda la imagen para adjuntarla
+        if (archivo) { const a = h('a', { href: URL.createObjectURL(archivo), download: nombre }); document.body.append(a); a.click(); a.remove(); toast('Imagen del ticket guardada: adjúntala en el chat', 'ok'); }
+        else { await navigator.clipboard?.writeText(texto); toast('Recibo copiado: pégalo donde quieras', 'ok'); }
+        if (aWhatsApp) {
+          const c = venta.clienteId ? await db.obtener('clientes', venta.clienteId) : null;
+          const tel = String(c?.telefono || '').replace(/\D/g, '').slice(-10);
+          window.open(`https://wa.me/${tel ? '52' + tel : ''}`, '_blank', 'noopener');
+        }
+      }
       abrirModal({
         titulo: venta.estado === 'pendiente' ? 'Anticipo registrado ✅' : 'Venta registrada ✅',
-        cuerpo: h('div', {}, venta.cambio ? h('div', { class: 'cobro-total cambio' }, 'Cambio', h('strong', {}, money(venta.cambio))) : null, ticketNodo(venta, cfg)),
+        cuerpo: h('div', {}, venta.cambio ? h('div', { class: 'cobro-total cambio' }, 'Cambio', h('strong', {}, money(venta.cambio))) : null, nodo),
         acciones: [
-          { texto: 'WhatsApp', onClick: async () => {
-            const c = venta.clienteId ? await db.obtener('clientes', venta.clienteId) : null;
-            const tel = String(c?.telefono || '').replace(/\D/g, '');
-            window.open(`https://wa.me/${tel.length === 10 ? '52' + tel : tel}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
-            irAInicio();
-          } },
+          { texto: 'WhatsApp', onClick: async () => { await enviarImagen(`Recibo #${venta.folio}`, true); irAInicio(); } },
           { texto: '🖨 Imprimir', onClick: () => { imprimirNodo(ticketNodo(venta, cfg)); irAInicio(); } },
-          { texto: 'Compartir', clase: 'primario', onClick: async () => {
-            try {
-              if (navigator.share) await navigator.share({ title: `${cfg.app.negocio.nombre} · Recibo #${venta.folio}`, text: texto });
-              else { await navigator.clipboard?.writeText(texto); toast('Recibo copiado: pégalo donde quieras', 'ok'); }
-            } catch { /* canceló */ }
-            irAInicio();
-          } },
+          { texto: 'Compartir', clase: 'primario', onClick: async () => { await enviarImagen(`Recibo #${venta.folio}`, false); irAInicio(); } },
         ],
       });
     }
