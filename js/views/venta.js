@@ -68,7 +68,27 @@ export default {
     const banner = h('div', { class: 'banner-edicion', hidden: true });
     let filtro = null; // {eje, valor}: opción elegida dentro de una categoría (ej. Línea → Económica)
 
-    const persistir = () => db.guardarAjuste('carrito', carrito);
+    /** Orden fijo del recibo: Armazón, Tipo de mica, Material, Tratamientos, Alto índice, Accesorios, Trabajos. */
+    function rangoLinea(l) {
+      const p = porId.get(l.productoId), cat = categorias.find((c) => c.id === p?.categoriaId)?.nombre || '', g = p?.grupo || '';
+      const t = `${cat} ${g} ${p ? '' : l.nombre}`;
+      if (/armaz/i.test(t)) return 0;
+      if (/mica|material|tratamiento|alto|índice|indice|tipo/i.test(t)) {
+        if (/tratamiento/i.test(g)) return 3;
+        if (/alto|índice|indice/i.test(g)) return 4;
+        if (/material/i.test(g)) return 2;
+        return 1;
+      }
+      if (/accesor/i.test(t)) return 5;
+      if (/trabajo/i.test(t)) return 6;
+      return 7;
+    }
+    function ordenarLineas() {
+      if (!optica) return;
+      for (const l of carrito.lineas) l.orden = rangoLinea(l);
+      carrito.lineas.sort((a, b) => a.orden - b.orden); // estable: dentro de cada rango conserva el orden en que se agregaron
+    }
+    const persistir = () => { ordenarLineas(); return db.guardarAjuste('carrito', carrito); };
     const totales = () => totalesTicket(carrito, cfg.app.impuestos);
     const enCarrito = (id) => carrito.lineas.filter((l) => l.productoId === id).reduce((a, l) => a + l.cantidad, 0);
 
@@ -492,6 +512,7 @@ export default {
       cfg, ctx, carrito: () => carrito, totales, persistir, cambio, elegirCliente, editarLinea, editarArticulo,
       cotizacion: () => guardarComoCotizacion(),
       async registrar(pagos, extra) {
+        ordenarLineas();
         const venta = carrito.anticipoId ? await cobrarSaldo(cfg, carrito.anticipoId, pagos, carrito) : await registrarVenta(cfg, carrito, pagos, ctx.usuario, extra);
         carrito = nuevoCarrito(carrito.mostrador);
         await persistir(); await refrescarCuentas(); pintarPend();
