@@ -1,6 +1,6 @@
 // Copia automática de tus datos en TU Google Drive. El permiso "drive.file" solo deja ver lo que la app crea.
-// El navegador no guarda contraseñas ni claves de Google: el permiso dura una hora y se renueva solo cuando se puede;
-// si Google pide que toques algo, la app avisa con un botón.
+// El navegador no guarda contraseñas ni claves de Google: el permiso dura una hora y para renovarlo
+// Google abre una ventana. Por eso la app nunca lo renueva sola: una vez al día muestra un botón al dueño.
 import * as db from './db.js';
 import { armarRespaldo } from './respaldo.js';
 import { sello } from './util.js';
@@ -22,30 +22,34 @@ function cargarGoogle() {
   });
 }
 
-async function pedirToken(clienteId, silencioso) {
+async function pedirToken(clienteId) {
   await cargarGoogle();
   return new Promise((res, rej) => {
-    const reloj = setTimeout(() => rej(Object.assign(new Error('Google no respondió'), { interaccion: true })), silencioso ? 20000 : 240000);
-    const falla = (m, interaccion) => { clearTimeout(reloj); rej(Object.assign(new Error(m), { interaccion })); };
+    const reloj = setTimeout(() => rej(new Error('Google no respondió')), 240000);
+    const falla = (m) => { clearTimeout(reloj); rej(new Error(m)); };
     const cliente = window.google.accounts.oauth2.initTokenClient({
-      client_id: clienteId, scope: PERMISO, prompt: silencioso ? 'none' : '',
+      client_id: clienteId, scope: PERMISO, prompt: '',
       callback: (r) => {
-        if (r.error) return falla(r.error, /interaction|consent|login|access_denied/.test(r.error));
+        if (r.error) return falla('Google no dio el permiso. Intenta otra vez.');
         clearTimeout(reloj); token = r.access_token; vence = Date.now() + (Number(r.expires_in) - 60) * 1000; res(token);
       },
-      error_callback: (e) => falla(e?.type || 'popup', true),
+      error_callback: (e) => falla(e?.type === 'popup_failed_to_open' ? 'El navegador bloqueó la ventana de Google' : 'Se cerró la ventana de Google sin dar el permiso'),
     });
     cliente.requestAccessToken();
   });
 }
 
+const vigente = () => !!token && Date.now() < vence;
+/** Pedir permiso SIEMPRE abre una ventana de Google: solo se hace cuando alguien tocó el botón de la copia. */
 async function conToken(cfg, silencioso) {
   const id = await leerClienteId(cfg);
   if (!id) throw new Error('Falta el ID de cliente de Google (ver pasos en esta misma pantalla)');
-  return token && Date.now() < vence ? token : pedirToken(id, silencioso);
+  if (vigente()) return token;
+  if (silencioso) throw Object.assign(new Error('Falta el permiso de Google'), { interaccion: true });
+  return pedirToken(id);
 }
 
-/** Guarda una copia ahora. `silencioso`: sin ventanas; si Google necesita que toques algo, falla con `interaccion`. */
+/** Guarda una copia ahora. `silencioso`: nunca abre ventanas; si no hay permiso vigente, falla con `interaccion`. */
 export async function respaldarAhora(cfg, { silencioso = false } = {}) {
   const intentar = async () => {
     const t = await conToken(cfg, silencioso);
@@ -68,15 +72,13 @@ export async function desconectar() {
   await db.guardarAjuste('drive', { ...e, conectado: false });
 }
 
-/** Se llama al abrir la app, al volver el internet y cada rato: si toca copia, la hace sola. */
+/** Se llama al abrir la app, al volver el internet y cada rato. Con permiso vigente la copia se hace sola;
+ *  si no, y ya pasó un día sin copia, avisa con `alNecesitarToque` para mostrar el botón (nunca abre ventanas). */
 export async function copiaAutomatica(cfg, { alNecesitarToque } = {}) {
   const e = await estadoDrive();
   if (!e.conectado || !navigator.onLine) return;
-  const horas = cfg.app.respaldo?.drive_cada_horas ?? 6;
-  if (e.ultima && Date.now() - Date.parse(e.ultima) < horas * 3600e3) return;
-  // Sin permiso vigente, Google necesita abrir una ventanita y Chrome la bloquea si nadie tocó la pantalla (y muestra el aviso
-  // "Se bloqueó una ventana emergente"). Entonces se espera al siguiente toque normal en lugar de intentarlo ahora.
-  if (!(token && Date.now() < vence)) { alNecesitarToque?.(); return; }
-  try { await respaldarAhora(cfg, { silencioso: true }); }
-  catch (er) { if (er.interaccion) alNecesitarToque?.(); }
+  const horas = e.ultima ? (Date.now() - Date.parse(e.ultima)) / 3600e3 : Infinity;
+  if (horas < (cfg.app.respaldo?.drive_cada_horas ?? 6)) return;
+  if (vigente()) { try { await respaldarAhora(cfg, { silencioso: true }); return; } catch (er) { if (!er.interaccion) return; } }
+  if (horas >= 24) alNecesitarToque?.();
 }

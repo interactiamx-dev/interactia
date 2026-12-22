@@ -202,7 +202,7 @@ export default {
     const idGoogle = await leerClienteId(cfg);
     const drive = await estadoDrive();
     const campoId = h('input', { type: 'text', value: idGoogle, placeholder: 'xxxx.apps.googleusercontent.com', autocomplete: 'off' });
-    const secDrive = seccion('☁️ Copia automática en Google Drive', 'La app guarda sola una copia de tus datos en TU Drive (carpeta “Interactia respaldos”), sin que tengas que hacer nada. Conserva las últimas 30. Necesita internet.',
+    const secDrive = seccion('☁️ Copia en Google Drive', 'Una vez al día la app te muestra el botón “Guardar copia”: un toque y tus datos quedan en TU Drive (carpeta “Interactia respaldos”). Conserva las últimas 30. Necesita internet.',
         h('p', {}, drive.conectado ? `✅ Conectado. Última copia en Drive: ${drive.ultima ? fmtFecha(drive.ultima) : 'todavía ninguna'}` : '⚪ Sin conectar'),
         h('label', { class: 'campo' }, h('span', {}, 'ID de cliente de Google (se pide una sola vez)'), campoId),
         h('div', { class: 'botones-grid' },

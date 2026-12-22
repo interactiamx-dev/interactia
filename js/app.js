@@ -33,7 +33,7 @@ async function iniciar() {
 
   const menuTodo = cfg.ui.menu.filter((m) => m.activo !== false && VISTAS[m.id]);
   let menu = menuTodo;
-  let usuario = null;
+  let usuario = null, hayEmpleados = false; // con empleados dados de alta, sin usuario = pantalla de PIN
   const contenido = h('main', { id: 'contenido' });
   const nav = h('nav', { class: 'menu', 'aria-label': 'Secciones', hidden: true });
   const btnMenu = h('button', { class: 'btn-menu', type: 'button', 'aria-label': 'Menú principal', 'aria-expanded': 'false', onclick: (e) => { e.stopPropagation(); cerrarMenu(nav.hidden); } }, '☰');
@@ -67,25 +67,21 @@ async function iniciar() {
   }
   addEventListener('online', pintarRed); addEventListener('offline', pintarRed); pintarRed();
 
-  // Copia automática en Google Drive (si el dueño la conectó): al abrir, al volver el internet y cada 30 minutos.
-  // Chrome solo deja abrir la ventanita de Google si hay un toque del usuario. Por eso, cuando toca copia,
-  // se hace sola en el siguiente toque normal (al vender, etc.), sin avisos. Solo si falla varias veces
-  // y quien usa la app es el dueño, se le muestra el botón.
-  let esperaToque = false, fallos = 0;
-  const copiaDrive = () => copiaAutomatica(cfg, { alNecesitarToque: () => { esperaToque = true; } }).catch(() => {});
+  // Copia en Google Drive (si el dueño la conectó). Renovar el permiso abre una ventana de Google, así que la app
+  // nunca lo intenta sola: una vez al día le muestra al dueño un botón, que se puede dejar para más tarde.
+  const DIA = 24 * 3600e3, pospuesto = () => Date.now() - Number(localStorage.getItem('drive_mas_tarde') || 0) < DIA;
   const botonCopia = () => {
+    if ((usuario ? usuario.rol !== 'dueno' : hayEmpleados) || pospuesto() || !avisoDrive.hidden) return;
+    const guardar = h('button', { class: 'btn chico primario', type: 'button', onclick: async () => {
+      guardar.disabled = true;
+      try { await respaldarAhora(cfg); avisoDrive.hidden = true; toast('Copia guardada en tu Drive', 'ok'); } catch (e) { toast(e.message || 'No se pudo guardar la copia', 'error'); }
+      guardar.disabled = false;
+    } }, 'Guardar copia');
+    avisoDrive.replaceChildren(h('div', {}, '☁️ Toca guardar la copia de hoy en tu Drive.'), h('div', { class: 'aviso-btns' }, guardar,
+      h('button', { class: 'btn chico', type: 'button', onclick: () => { localStorage.setItem('drive_mas_tarde', Date.now()); avisoDrive.hidden = true; } }, 'Más tarde')));
     avisoDrive.hidden = false;
-    avisoDrive.replaceChildren('☁️ Falta renovar el permiso de Google para la copia en Drive. ',
-      h('button', { class: 'btn chico primario', type: 'button', onclick: async () => {
-        try { await respaldarAhora(cfg); fallos = 0; avisoDrive.hidden = true; toast('Copia guardada en tu Drive', 'ok'); } catch (e) { toast(e.message || 'No se pudo guardar la copia', 'error'); }
-      } }, 'Renovar y guardar copia'));
   };
-  document.addEventListener('click', async () => {
-    if (!esperaToque) return;
-    esperaToque = false;
-    try { await respaldarAhora(cfg, { silencioso: true }); fallos = 0; avisoDrive.hidden = true; }
-    catch (e) { if (++fallos >= 3 && usuario?.rol === 'dueno') botonCopia(); }
-  }, true);
+  const copiaDrive = () => copiaAutomatica(cfg, { alNecesitarToque: botonCopia }).catch(() => {});
   const pagosHoy = () => revisarRecordatorios(cfg, usuario, avisoPagos).catch(() => {});
   document.addEventListener('visibilitychange', () => { if (!document.hidden) pagosHoy(); });
   setInterval(pagosHoy, 15 * 60000); setTimeout(pagosHoy, 4000);
@@ -173,8 +169,9 @@ async function iniciar() {
   ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, armarInactividad, { passive: true }));
 
   async function entrar(lista) {
+    hayEmpleados = true;
     usuario = await pedirAcceso(cfg, lista, { alRecuperar: recuperar });
-    menu = menuTodo.filter((m) => puedeVer(cfg, usuario, m.id)); setTimeout(pagosHoy, 1500);
+    menu = menuTodo.filter((m) => puedeVer(cfg, usuario, m.id)); setTimeout(pagosHoy, 1500); copiaDrive();
     pintarFranja();
     armarInactividad();
     await mostrar(location.hash.slice(1));
@@ -182,7 +179,7 @@ async function iniciar() {
   async function bloquear() {
     const lista = await cargarPersonal();
     if (!lista.length) return;
-    usuario = null; clearTimeout(temporizador);
+    usuario = null; avisoDrive.hidden = true; clearTimeout(temporizador);
     await entrar(lista);
   }
   ctx.bloquear = bloquear;
