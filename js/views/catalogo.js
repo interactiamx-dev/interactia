@@ -1,7 +1,7 @@
 import * as db from '../db.js';
 import { editorVariantes } from '../variantes.js';
 import { editorImagen, visualArticulo } from '../imagen.js';
-import { h, money, num, abrirModal, confirmar, pedirValor, formulario, toast, uid, norm, icono, ordenarCategorias, enBoton } from '../util.js';
+import { h, money, num, abrirModal, confirmar, pedirValor, formulario, toast, uid, norm, icono, ordenarCategorias, enBoton, esRegalable } from '../util.js';
 
 const COLORES = ['#007D90', '#164C59', '#2f9e8f', '#5b7fa6', '#8a6d3b', '#e8590c', '#d6336c', '#7048e8'];
 
@@ -219,7 +219,7 @@ export default {
         { id: 'regalable', etiqueta: 'Se puede dar de regalo (pregunta al vender)', tipo: 'si_no' },
         { id: 'activo', etiqueta: 'Visible en la pantalla de venta', tipo: 'si_no' },
       ];
-      const f = formulario(campos, prod ? { ...prod, tab: ejesCat.length ? (ejesCat.some((x) => x.nombre === prod.tab) ? prod.tab : ejesCat[0].nombre) : '', ...Object.fromEntries(ejesCon.map((x, i) => ['eje_' + i, prod.ejes?.[x.nombre] || ''])), vendidoPor: prod.vendidoPor || 'pieza' } : { vendidoPor: 'pieza', activo: true, impuesto: true, categoriaId: catPorDefecto, tab: tabPorDefecto || ejesCat[0]?.nombre || '' });
+      const f = formulario(campos, prod ? { ...prod, regalable: esRegalable(prod, categorias.find((c) => c.id === prod.categoriaId)), tab: ejesCat.length ? (ejesCat.some((x) => x.nombre === prod.tab) ? prod.tab : ejesCat[0].nombre) : '', ...Object.fromEntries(ejesCon.map((x, i) => ['eje_' + i, prod.ejes?.[x.nombre] || ''])), vendidoPor: prod.vendidoPor || 'pieza' } : { vendidoPor: 'pieza', activo: true, impuesto: true, categoriaId: catPorDefecto, tab: tabPorDefecto || ejesCat[0]?.nombre || '' });
       const ev = editorVariantes(prod?.variantes);
       const ei = editorImagen(prod || {});
       const fe = extras.length ? formulario(extras, prod?.extra || {}) : null;

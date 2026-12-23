@@ -21,7 +21,7 @@ try {
   paso('el catálogo tiene la casilla "Se puede dar de regalo"');
 
   await page.goto(base + '#venta'); await page.click('.cat-fila:has-text("Accesorios")'); await page.click('.prod:has-text("Estuche")');
-  await page.waitForSelector('.modal:has-text("¿Estuche de regalo?")'); await foto('pregunta'); await page.click('.modal .btn:text-is("Sí, de regalo")');
+  await page.waitForSelector('.modal:has-text("¿Estuche de regalo?")'); await page.click('.modal .tab-eje:text-is("Sí")');
   await page.click('.prod:has-text("Paño")'); assert.equal(await page.locator('.modal').count(), 0);
   assert.match(await page.locator('.barra-ticket').innerText(), /\$580\.00/);
   paso('pregunta solo en el artículo marcado y el total no cobra el regalo');
@@ -37,6 +37,21 @@ try {
   assert.deepEqual([v.total, v.regalos, v.descuento, v.lineas[0].regalo, v.lineas[0].neto], [58000, 80000, 80000, true, 0]);
   if (process.env.FOTOS) writeFileSync(process.env.FOTOS + '/regalo-imagen.png', Buffer.from(await page.evaluate(async () => { const b = await (await import('/js/ticket.js')).ticketImagen(document.querySelector('.ticket')); return await new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result.split(',')[1]); f.readAsDataURL(b); }); }), 'base64'));
   paso('el ticket muestra el precio, la frase de regalo restándolo y el total correcto');
+  // Armazones → Línea: pregunta con dos botones, sin haber marcado nada en el catálogo (celular del vendedor)
+  await page.evaluate(async () => {
+    const d = await import('/js/db.js'), c = { id: 'arm', nombre: 'Armazones', orden: 2, ejes: [{ nombre: 'Línea', valores: [] }, { nombre: 'Marca', valores: [] }] };
+    await d.guardar('categorias', c);
+    await d.guardar('productos', { id: 'l1', nombre: 'Armazón', precio: 50000, costo: 0, activo: true, categoriaId: c.id, tab: 'Línea' });
+    await d.guardar('productos', { id: 'm1', nombre: 'Armazón de marca', precio: 90000, costo: 0, activo: true, categoriaId: c.id, tab: 'Marca' });
+  });
+  await page.goto(base + '#venta'); await page.reload(); await page.click('.cat-fila:has-text("Armazones")'); await page.click('.tab-eje:text-is("Línea")');
+  await page.waitForSelector('.modal:has-text("¿Armazón de regalo?")'); assert.deepEqual(await page.locator('.modal .tab-eje').allInnerTexts(), ['Sí', 'No']); await foto('pregunta');
+  await page.click('.modal .tab-eje:text-is("Sí")'); await page.click('.prod:has-text("$500.00")'); assert.equal(await page.locator('.modal').count(), 0);
+  assert.match(await page.locator('.barra-ticket').innerText(), /\$0\.00/);
+  await page.click('button:has-text("← Mostrador")'); await page.click('.cat-fila:has-text("Armazones")'); await page.click('.tab-eje:text-is("Línea")'); await page.click('.modal .tab-eje:text-is("No")');
+  await page.click('.prod:has-text("$500.00")'); assert.match(await page.locator('.barra-ticket').innerText(), /\$500\.00/);
+  await page.click('button:has-text("← Mostrador")'); await page.click('.cat-fila:has-text("Armazones")'); await page.click('.tab-eje:text-is("Marca")'); assert.equal(await page.locator('.modal').count(), 0);
+  paso('Línea pregunta antes de elegir (Sí / No); Marca no pregunta');
   assert.deepEqual(errores, []); console.log('\nTODO BIEN (regalo)');
 } catch (e) { console.error('\n✗ FALLÓ:', e.message, errores); await foto('falla'); process.exitCode = 1; }
 finally { await browser.close(); srv.close(); }

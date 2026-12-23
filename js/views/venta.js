@@ -9,7 +9,7 @@ import { elegirClienteRecibo, abrirGraduacion } from './clientes.js';
 import { enlaceWhatsApp } from '../recordatorios.js';
 import { esJefe, puedeVerRegistro } from '../acceso.js';
 import { conexion, veRecibos, abrirRecibos, porEnviar, pedirEnvio } from '../servidor.js';
-import { h, money, num, uid, norm, icono, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias, enBoton } from '../util.js';
+import { h, money, num, uid, norm, icono, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias, enBoton, esRegalable } from '../util.js';
 
 const vacio = () => ({ lineas: [], descuento: null, clienteId: null, clienteNombre: '', tipoPedido: null, nota: '', cuentaId: null, cuentaNombre: '', iva: false, plazo: null, sucursalId: null, mostrador: 1 });
 let carrito = null; // el ticket en curso se conserva aunque cambies de pantalla
@@ -128,7 +128,7 @@ export default {
         cabMost.hidden = false;
         if (inicio) cabMost.replaceChildren(h('h1', {}, 'Mostrador'), h('span', { class: 'fecha' }, new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })));
         else cabMost.replaceChildren(h('button', { class: 'btn chico', type: 'button', onclick: () => { catSel = null; filtro = null; buscar.value = ''; q = ''; pintarProductos(); } }, '← Mostrador'),
-          h('strong', {}, q ? 'Resultados' : [cats.find((c) => c.id === catSel)?.nombre || '', filtro?.eje, filtro?.valor].filter(Boolean).join(' · ')));
+          h('strong', {}, q ? 'Resultados' : [cats.find((c) => c.id === catSel)?.nombre || '', filtro?.eje, filtro?.valor, filtro?.regalo ? '🎁 de regalo' : ''].filter(Boolean).join(' · ')));
       }
       if (inicio) {
         grid.className = 'categorias ' + (vista === 'cuadros' ? 'cuadros' : 'filas');
@@ -166,7 +166,12 @@ export default {
     function abrirCategoria(c) {
       const ejes = c.ejes || [];
       if (!ejes.length) { catSel = c.id; filtro = null; pintarProductos(); return; }
-      const ver = (valor, eje) => { catSel = c.id; filtro = { eje: eje.nombre, valor, ejes }; m.cerrar(); pintarProductos(); };
+      const ver = (valor, eje) => {
+        const abrir = (regalo) => { catSel = c.id; filtro = { eje: eje.nombre, valor, ejes, regalo }; m.cerrar(); pintarProductos(); };
+        const conRegalo = productos.find((p) => p.categoriaId === c.id && p.activo !== false && enBoton(p, ejes, eje.nombre) && (!valor || p.ejes?.[eje.nombre] === valor) && esRegalable(p, c));
+        if (!conRegalo) return abrir(undefined);
+        cuerpo.replaceChildren(preguntaRegalo(conRegalo.nombre, abrir));
+      };
       const cuerpo = h('div', { class: 'opciones-cat' });
       const paso1 = () => cuerpo.replaceChildren(h('div', { class: 'tabs-eje' }, ejes.map((e) => h('button', { type: 'button', class: 'tab-eje', onclick: () => (e.valores.length ? paso2(e) : ver('', e)) }, e.nombre))));
       const paso2 = (e) => cuerpo.replaceChildren(
@@ -177,10 +182,26 @@ export default {
       paso1();
     }
 
+    // Misma pinta que los botones Línea / Marca: la pregunta y dos botones
+    function preguntaRegalo(nombre, responder) {
+      return h('div', {}, h('p', { class: 'pregunta-regalo' }, `¿${nombre} de regalo?`), h('div', { class: 'tabs-eje' },
+        h('button', { type: 'button', class: 'tab-eje', onclick: () => responder(true) }, 'Sí'),
+        h('button', { type: 'button', class: 'tab-eje', onclick: () => responder(false) }, 'No')));
+    }
+    const preguntarRegalo = (nombre) => new Promise((ok) => {
+      const m = abrirModal({ titulo: 'Regalo', cuerpo: preguntaRegalo(nombre, (si) => { m.cerrar(); ok(si); }) });
+      m.el.addEventListener('click', (e) => { if (e.target === m.el || e.target.closest('[aria-label="Cerrar"]')) ok(null); });
+    });
+    const regalable = (p) => esRegalable(p, categorias.find((c) => c.id === p.categoriaId));
+    /** Lo que ya se contestó al entrar por Línea (undefined = todavía no se pregunta). */
+    const respuestaRegalo = (p) => (!q && p.categoriaId === catSel ? filtro?.regalo : undefined);
+
     // Un toque agrega el artículo; otro toque sobre uno ya elegido lo quita del ticket.
     // Cuando vienes de "Recibo actual" (modo edición) elegir otro cambia el anterior en lugar de sumarlo
     // (armazón, tipo de mica y material; los tratamientos sí se pueden combinar).
     function alternar(p) {
+      const puesta = carrito.lineas.find((l) => l.productoId === p.id), r = respuestaRegalo(p);
+      if (puesta && r !== undefined && regalable(p) && !!puesta.regalo !== r) { if (r) puesta.regalo = true; else delete puesta.regalo; cambio(); return; }
       if (enCarrito(p.id)) { carrito.lineas = carrito.lineas.filter((l) => l.productoId !== p.id); cambio(); return; }
       if (edicion && !/tratamiento/i.test(p.grupo || '')) {
         carrito.lineas = carrito.lineas.filter((l) => { const o = porId.get(l.productoId); return !(o && o.id !== p.id && o.categoriaId === p.categoriaId && (o.grupo || '') === (p.grupo || '')); });
@@ -220,7 +241,11 @@ export default {
         if (!(cantidad > 0)) return toast('Escribe una cantidad mayor a cero', 'error');
       }
       if (!revisarExistencia(p, cantidad)) return;
-      const regalo = p.regalable ? await confirmar(`¿${p.nombre} de regalo?`, { si: 'Sí, de regalo', no: 'No' }) : false;
+      let regalo = false;
+      if (regalable(p)) {
+        regalo = respuestaRegalo(p) ?? await preguntarRegalo(p.nombre);
+        if (regalo === null) return; // cerró la ventana: no se agrega
+      }
       const ya = !p.precioAbierto && p.vendidoPor !== 'peso' && carrito.lineas.find((l) => l.productoId === p.id && !l.nota && l.precio === precio && !!l.regalo === regalo && l.nombre === p.nombre + sufijo);
       if (ya) ya.cantidad += cantidad;
       else carrito.lineas.push({ id: uid(), productoId: p.id, nombre: p.nombre + sufijo, cantidad, precio, costo: p.costo || 0, vendidoPor: p.vendidoPor || 'pieza', gravable: !!p.impuesto, conCantidad: !!p.conCantidad, nota: '', ...(regalo ? { regalo: true } : {}) });
