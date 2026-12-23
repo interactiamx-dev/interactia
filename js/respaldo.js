@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { descargar, sello, aCSV, uid } from './util.js';
 
-export const VERSION_APP = '0.9.54';
+export const VERSION_APP = '0.9.55';
 
 export async function armarRespaldo() {
   const datos = {};
@@ -44,7 +44,7 @@ export async function exportarCSV(que) {
   if (que === 'ventas') {
     const v = (await db.todos('ventas')).sort((a, b) => a.folio - b.folio);
     filas = [['Recibo', 'Fecha', 'Estado', 'Cliente', 'Artículos', 'Subtotal', 'Descuento', 'Total', 'Pagos'],
-      ...v.map((x) => [x.folio, x.fecha, x.estado, x.clienteNombre, x.lineas.map((l) => `${l.cantidad} ${l.nombre}`).join('; '), pesos(x.subtotal), pesos(x.descuento), pesos(x.total), x.pagos.map((p) => `${p.nombre}: ${pesos(p.monto)}`).join('; ')])];
+      ...v.map((x) => [x.folio, x.fecha, x.estado, x.clienteNombre, x.lineas.map((l) => `${l.cantidad} ${l.nombre}${l.regalo ? ' (regalo)' : ''}`).join('; '), pesos(x.subtotal), pesos(x.descuento), pesos(x.total), x.pagos.map((p) => `${p.nombre}: ${pesos(p.monto)}`).join('; ')])];
   } else if (que === 'productos') {
     const [p, c] = await Promise.all([db.todos('productos'), db.todos('categorias')]);
     filas = [['Nombre', 'Categoría', 'Precio', 'Costo', 'Se vende por', 'REF', 'Código de barras', 'Control de existencias', 'Existencia', 'Mínimo', 'Visible'],

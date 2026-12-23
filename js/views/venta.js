@@ -220,9 +220,10 @@ export default {
         if (!(cantidad > 0)) return toast('Escribe una cantidad mayor a cero', 'error');
       }
       if (!revisarExistencia(p, cantidad)) return;
-      const ya = !p.precioAbierto && p.vendidoPor !== 'peso' && carrito.lineas.find((l) => l.productoId === p.id && !l.nota && l.precio === precio && l.nombre === p.nombre + sufijo);
+      const regalo = p.regalable ? await confirmar(`¿${p.nombre} de regalo?`, { si: 'Sí, de regalo', no: 'No' }) : false;
+      const ya = !p.precioAbierto && p.vendidoPor !== 'peso' && carrito.lineas.find((l) => l.productoId === p.id && !l.nota && l.precio === precio && !!l.regalo === regalo && l.nombre === p.nombre + sufijo);
       if (ya) ya.cantidad += cantidad;
-      else carrito.lineas.push({ id: uid(), productoId: p.id, nombre: p.nombre + sufijo, cantidad, precio, costo: p.costo || 0, vendidoPor: p.vendidoPor || 'pieza', gravable: !!p.impuesto, conCantidad: !!p.conCantidad, nota: '' });
+      else carrito.lineas.push({ id: uid(), productoId: p.id, nombre: p.nombre + sufijo, cantidad, precio, costo: p.costo || 0, vendidoPor: p.vendidoPor || 'pieza', gravable: !!p.impuesto, conCantidad: !!p.conCantidad, nota: '', ...(regalo ? { regalo: true } : {}) });
       cambio();
     }
     function revisarExistencia(p, extra) {
@@ -268,7 +269,7 @@ export default {
 
     // Cotización abierta en el ticket: se avisa y se ofrece Guardar o Cerrar
     let cotBase = null;
-    const llaveCot = () => JSON.stringify([carrito.lineas.map((l) => [l.productoId, l.nombre, l.cantidad, l.precio]), carrito.descuento, carrito.iva, carrito.clienteId, carrito.plazo]);
+    const llaveCot = () => JSON.stringify([carrito.lineas.map((l) => [l.productoId, l.nombre, l.cantidad, l.precio, !!l.regalo]), carrito.descuento, carrito.iva, carrito.clienteId, carrito.plazo]);
     const marcarCotAbierta = () => { cotBase = { id: carrito.cuentaId, llave: llaveCot() }; };
     async function cerrarCotizacion() {
       const sinCambios = cotBase && cotBase.id === carrito.cuentaId && cotBase.llave === llaveCot();
@@ -292,6 +293,7 @@ export default {
         const fila = h('div', { class: 'tk-l' },
           h('div', { class: 'tk-l-info', onclick: () => editarLinea(l) },
             h('strong', {}, l.nombre), h('div', { class: 'sub' }, `${num(l.cantidad)}${l.vendidoPor === 'peso' ? ' kg/l' : ''} × ${money(l.precio)}`),
+            l.regalo ? h('div', { class: 'sub regalo' }, `${l.nombre} de regalo −${money(s)}`) : null,
             l.nota ? h('div', { class: 'sub nota' }, '↳ ' + l.nota) : null),
           l.vendidoPor === 'peso' || !l.conCantidad ? null : h('div', { class: 'cant' },
             h('button', { type: 'button', 'aria-label': 'Quitar uno', onclick: () => cantidad(l, -1) }, '−'),
@@ -301,8 +303,8 @@ export default {
         return deslizable(fila, () => { carrito.lineas = carrito.lineas.filter((x) => x !== l); cambio(); });
       }) : [h('p', { class: 'vacio' }, 'Toca un producto para agregarlo.')]);
 
-      const filas = [h('div', { class: 'tot' }, h('span', {}, 'Subtotal'), h('span', {}, money(tot.subtotal)))];
-      if (tot.descuento) filas.push(h('div', { class: 'tot' }, h('span', {}, 'Descuento' + (carrito.descuento?.nombre ? ` (${carrito.descuento.nombre})` : '')), h('span', {}, '−' + money(tot.descuento))));
+      const filas = [h('div', { class: 'tot' }, h('span', {}, 'Subtotal'), h('span', {}, money(tot.subtotal - tot.regalos)))];
+      if (tot.descuento - tot.regalos) filas.push(h('div', { class: 'tot' }, h('span', {}, 'Descuento' + (carrito.descuento?.nombre ? ` (${carrito.descuento.nombre})` : '')), h('span', {}, '−' + money(tot.descuento - tot.regalos))));
       const iva = (cfg.app.impuestos || []).find((i) => i.activo !== false);
       if (iva) filas.push(h('label', { class: 'tot sub tot-iva' },
         h('span', {}, h('input', { type: 'checkbox', checked: !!carrito.iva, onchange: (e) => { carrito.iva = e.target.checked; cambio(); } }), ` ${iva.nombre} ${iva.tasa}%`),
@@ -366,7 +368,7 @@ export default {
 
     // ---------- Descuento ----------
     function elegirDescuento() {
-      const subtotal = totales().subtotal;
+      const subtotal = totales().subtotal - totales().regalos; // los regalos no entran en el descuento
       const aplicar = (d, cerrar) => { carrito.descuento = d; cambio(); cerrar(); };
       const otro = h('input', { type: 'number', step: 'any', min: '0', placeholder: 'Cantidad' });
       const tipo = h('select', {}, h('option', { value: 'porcentaje' }, '% porcentaje'), h('option', { value: 'monto' }, '$ pesos'));
@@ -529,7 +531,7 @@ export default {
         clienteId: v.clienteId || null, clienteNombre: v.clienteNombre || '', sucursalId: carrito.sucursalId || null,
         iva: (v.impuestos || []).some((i) => i.monto > 0), anticipoRecargo: v.recargo || 0,
         descuento: v.descuentoInfo ? { ...v.descuentoInfo } : null, tipoPedido: v.tipoPedido || null, nota: v.nota || '',
-        lineas: v.lineas.map((l) => ({ id: uid(), productoId: l.productoId, nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, costo: l.costo || 0, vendidoPor: l.vendidoPor || 'pieza', gravable: true, conCantidad: false, nota: l.nota || '' })) };
+        lineas: v.lineas.map((l) => ({ id: uid(), productoId: l.productoId, nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, costo: l.costo || 0, vendidoPor: l.vendidoPor || 'pieza', gravable: true, conCantidad: false, nota: l.nota || '', ...(l.regalo ? { regalo: true } : {}) })) };
       await refrescarCuentas(); cambio(); pintarPend();
       reciboActual(api);
     }

@@ -74,7 +74,7 @@ export async function reciboActual(api) {
 
     const visibles = car().lineas.map((l, i) => ({ l, s: tot.lineas[i].subtotal })).filter((x) => x.l.precio > 0);
     const lineas = h('div', { class: 'ra-lineas' }, visibles.map(({ l, s }) => h('div', { class: 'ra-linea ra-tocable', role: 'button', tabindex: 0, 'aria-label': 'Editar ' + l.nombre, onclick: () => api.editarArticulo(l, () => m.cerrar(), pintar) },
-      h('span', { class: 'ra-nombre' }, (l.cantidad !== 1 ? `${l.cantidad} × ` : '') + l.nombre), h('span', {}, money(s)))));
+      h('span', { class: 'ra-nombre' }, (l.cantidad !== 1 ? `${l.cantidad} × ` : '') + l.nombre, l.regalo ? h('div', { class: 'regalo' }, `${l.nombre} de regalo −${money(s)}`) : null), h('span', {}, money(s)))));
 
     const g = cliente?.graduacion;
     const gradBloque = tablaGraduacion(g, { class: 'ra-grad-tabla ra-tocable', role: 'button', tabindex: 0, 'aria-label': 'Editar graduación', onclick: editarGrad })
@@ -87,7 +87,7 @@ export async function reciboActual(api) {
         h('label', { class: 'campo campo-check' },
           h('input', { type: 'checkbox', checked: !!car().iva, onchange: (e) => { car().iva = e.target.checked; api.persistir(); api.cambio(); pintar(); } }),
           h('span', {}, `Agregar IVA (${tasa}%)`)),
-        tot.descuento ? h('div', { class: 'ra-sub' }, h('span', {}, 'Descuento'), h('span', {}, '−' + money(tot.descuento))) : null,
+        tot.descuento - tot.regalos ? h('div', { class: 'ra-sub' }, h('span', {}, 'Descuento'), h('span', {}, '−' + money(tot.descuento - tot.regalos))) : null,
         recargo() ? h('div', { class: 'ra-sub' }, h('span', {}, car().plazo ? `Pago a ${car().plazo.meses} meses (${cfg.flujos.pagos_diferidos?.proveedor || 'tarjeta'})` : 'Comisión por pago a meses'), h('span', {}, '+' + money(recargo()))) : null,
         h('div', { class: 'ra-total' }, h('span', {}, 'Total'), h('strong', {}, money(total()))),
         car().anticipoId ? h('div', { class: 'ra-sub' }, h('span', {}, `Ya pagado (anticipo #${car().anticipoFolio})`), h('span', {}, '−' + money(car().anticipoPagado || 0))) : null,

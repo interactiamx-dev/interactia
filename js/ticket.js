@@ -28,10 +28,12 @@ export function ticketNodo(v, cfg) {
     // Los artículos en $0 son referencias internas (ej. CR-W): no salen en el recibo
     [...v.lineas].sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99)).filter((l) => l.precio > 0).map((l) => h('div', { class: 'tk-linea' },
       fila(`${num(l.cantidad)}${l.vendidoPor === 'peso' ? ' kg/l' : ''} × ${l.nombre}`, money(l.subtotal)),
+      l.regalo ? fila(`${l.nombre} de regalo`, '−' + money(l.subtotal), 'tk-nota') : null,
       l.nota ? h('div', { class: 'tk-nota' }, '↳ ' + l.nota) : null)),
     h('hr'),
-    fila('Subtotal', money(v.subtotal)),
-    v.descuento ? fila('Descuento' + (v.descuentoInfo?.nombre ? ` (${v.descuentoInfo.nombre})` : ''), '−' + money(v.descuento)) : null,
+    // Los regalos ya salen restados junto a su artículo
+    fila('Subtotal', money(v.subtotal - (v.regalos || 0))),
+    v.descuento - (v.regalos || 0) ? fila('Descuento' + (v.descuentoInfo?.nombre ? ` (${v.descuentoInfo.nombre})` : ''), '−' + money(v.descuento - (v.regalos || 0))) : null,
     v.impuestos.map((i) => fila(`${i.nombre} ${i.tasa}%${i.modo === 'incluido' ? ' (incl.)' : ''}`, money(i.monto))),
     v.recargo ? fila(etiquetaRecargo(v), money(v.recargo)) : null,
     fila('TOTAL', money(v.total), 'tk-total'),
@@ -67,7 +69,7 @@ export function textoRecibo(v, cfg) {
   if (v.clienteNombre) l.push(`Cliente: ${v.clienteNombre}`);
   if (v.estado === 'pendiente') l.push('*ANTICIPO*');
   l.push('');
-  for (const x of [...v.lineas].sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99)).filter((x) => x.precio > 0)) l.push(`${num(x.cantidad)} × ${x.nombre}  ${money(x.subtotal)}`);
+  for (const x of [...v.lineas].sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99)).filter((x) => x.precio > 0)) l.push(`${num(x.cantidad)} × ${x.nombre}  ${money(x.subtotal)}`, ...(x.regalo ? [`   ${x.nombre} de regalo  −${money(x.subtotal)}`] : []));
   l.push('');
   if (v.recargo) l.push(`${etiquetaRecargo(v)}: ${money(v.recargo)}`);
   l.push(`*TOTAL ${money(v.total)}*`);
@@ -121,12 +123,12 @@ export async function ticketImagen(nodo) {
     for (const r of renglones(medir, texto, UTIL - sangria)) { escribir(r, centro ? ANCHO / 2 : MARGEN + sangria, centro ? 'center' : 'left', e, y); y += e.tam * 1.35; }
   };
   const fila = (nodoFila, e) => {
-    const [a, b] = nodoFila.children, eb = b.tagName === 'STRONG' ? { ...e, peso: 800 } : e;
+    const [a, b] = nodoFila.children, eb = b.tagName === 'STRONG' ? { ...e, peso: 800 } : e, sangria = nodoFila.classList.contains('tk-nota') ? 14 : 0;
     medir.font = fuente(eb);
     const der = renglones(medir, b.textContent, UTIL * 0.6), anchoDer = Math.max(0, ...der.map((r) => medir.measureText(r).width));
     medir.font = fuente(e);
-    const izq = renglones(medir, a.textContent, UTIL - anchoDer - 8);
-    izq.forEach((r, i) => escribir(r, MARGEN, 'left', e, y + i * e.tam * 1.35));
+    const izq = renglones(medir, a.textContent, UTIL - anchoDer - 8 - sangria);
+    izq.forEach((r, i) => escribir(r, MARGEN + sangria, 'left', e, y + i * e.tam * 1.35));
     der.forEach((r, i) => escribir(r, ANCHO - MARGEN, 'right', eb, y + i * eb.tam * 1.35));
     y += Math.max(izq.length * e.tam, der.length * eb.tam) * 1.35;
   };

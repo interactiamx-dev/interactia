@@ -216,6 +216,7 @@ export default {
         { id: 'seguirInventario', etiqueta: 'Llevar control de existencias', tipo: 'si_no' },
         { id: 'existencia', etiqueta: nuevo ? 'Existencia inicial' : 'Existencia actual (para cambiarla usa Inventario)', tipo: 'numero' },
         { id: 'minimo', etiqueta: 'Avisar cuando queden menos de', tipo: 'numero' },
+        { id: 'regalable', etiqueta: 'Se puede dar de regalo (pregunta al vender)', tipo: 'si_no' },
         { id: 'activo', etiqueta: 'Visible en la pantalla de venta', tipo: 'si_no' },
       ];
       const f = formulario(campos, prod ? { ...prod, tab: ejesCat.length ? (ejesCat.some((x) => x.nombre === prod.tab) ? prod.tab : ejesCat[0].nombre) : '', ...Object.fromEntries(ejesCon.map((x, i) => ['eje_' + i, prod.ejes?.[x.nombre] || ''])), vendidoPor: prod.vendidoPor || 'pieza' } : { vendidoPor: 'pieza', activo: true, impuesto: true, categoriaId: catPorDefecto, tab: tabPorDefecto || ejesCat[0]?.nombre || '' });
