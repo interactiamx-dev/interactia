@@ -196,6 +196,8 @@ async function iniciar() {
   async function bloquear() {
     const lista = await cargarPersonal();
     if (!lista.length) return;
+    // Las ventanas abiertas se cierran: si no, quedan encima del PIN y se ven sin permiso
+    document.querySelectorAll('.modal-fondo').forEach((m) => m.remove());
     usuario = null; avisoDrive.hidden = true; avisoPagos.hidden = true; clearTimeout(temporizador);
     await entrar(lista);
   }
