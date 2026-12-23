@@ -434,6 +434,8 @@ export default {
     async function paginaServidor() {
       const c = srv.conexion(), puesto = (r) => ({ dueno: 'Dueño', administrador: 'Administrador', vendedor: 'Vendedor' })[r] || r;
       const con = (fn) => async () => { try { return await fn(); } catch (e) { toast(e.message, 'error'); return false; } };
+      let ocupado = false; // dos toques seguidos no deben conectar dos veces
+      const unaVez = (fn) => async () => { if (ocupado) return false; ocupado = true; try { return await fn(); } finally { ocupado = false; } };
       const listo = async (t) => { toast(t, 'ok'); await srv.ponerAlDia(cfg, ctx.usuario); ctx.recargar(); };
       if (!c) {
         const url = h('input', { type: 'url', value: cfg.app.servidor?.url || '', placeholder: 'https://…workers.dev', autocomplete: 'off', autocapitalize: 'none' });
@@ -441,11 +443,11 @@ export default {
           const u = srv.limpiarUrl(url.value), e = await srv.revisarServidor(u);
           const f = formulario([e.reclamado ? { id: 'codigo', etiqueta: 'Código que te dio el dueño', tipo: 'texto', requerido: true } : { id: 'nombre', etiqueta: 'Nombre de este aparato', tipo: 'texto', requerido: true, ayuda: 'Ej. Celular de Gus' }]);
           abrirModal({ titulo: e.reclamado ? 'Unir este aparato' : 'Conectar como dueño', cuerpo: h('div', {}, e.reclamado ? null : h('p', { class: 'sub' }, 'Es la primera conexión: este aparato queda como el del dueño y podrá autorizar a los demás.'), f.el),
-            acciones: [{ texto: 'Cancelar' }, { texto: 'Conectar', clase: 'primario', onClick: con(async () => {
+            acciones: [{ texto: 'Cancelar' }, { texto: 'Conectar', clase: 'primario', onClick: unaVez(con(async () => {
               const err = f.validar(); if (err) { toast(err, 'error'); return false; } const v = f.leer();
               if (e.reclamado) await srv.unirse(u, v.codigo); else await srv.reclamar(u, cfg.app.negocio.nombre, v.nombre);
               await listo('Aparato conectado');
-            }) }] });
+            })) }] });
         });
         return [seccion('🔗 Conectar este aparato', 'Sirve para pedirle al administrador que mande los recibos por WhatsApp y para que los avisos lleguen con la app cerrada.',
           h('label', { class: 'campo' }, h('span', {}, 'Dirección del servidor'), url), h('div', { class: 'botones-grid' }, h('button', { class: 'btn primario', type: 'button', onclick: seguir }, 'Continuar')))];
@@ -464,6 +466,10 @@ export default {
         h('div', { class: 'botones-grid' }, h('button', { class: 'btn', type: 'button', onclick: con(async () => { if (await confirmar('¿Desconectar este aparato? Para volver a unirlo hará falta un código nuevo.', { si: 'Desconectar', peligro: true })) { await srv.salir(); ctx.recargar(); } }) }, 'Desconectar'))),
       c.rol === 'dueno' ? seccion('📱 Aparatos autorizados', 'Si se pierde un celular o alguien deja de trabajar contigo, quita su aparato aquí.', falla ? h('p', {}, falla) : h('div', { class: 'lista' }, lista.map((a) => h('div', { class: 'fila-lista estatica' },
         h('div', { class: 'crece' }, h('strong', {}, a.nombre), h('div', { class: 'sub' }, [puesto(a.rol), a.avisos ? 'recibe avisos' : 'sin avisos', a.este ? 'este aparato' : 'visto ' + fmtFecha(a.visto)].join(' · '))),
+        a.avisos ? h('button', { class: 'btn chico', type: 'button', onclick: con(async () => {
+          const r = await srv.probarAparato(a.id);
+          toast(r.enviado ? `Aviso enviado a ${a.nombre}. Debe llegarle en unos segundos.` : 'El servicio de avisos no lo aceptó. Mándame captura.', r.enviado ? 'ok' : 'error');
+        }) }, 'Probar') : null,
         a.este ? null : h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': 'Quitar ' + a.nombre, onclick: con(async () => { if (await confirmar(`¿Quitar “${a.nombre}”?`, { si: 'Quitar', peligro: true })) { await srv.quitarAparato(a.id); ctx.recargar(); } }) }, icono('borrar'))))),
         h('div', { class: 'botones-grid' }, h('button', { class: 'btn primario', type: 'button', onclick: agregar }, '+ Agregar aparato'))) : null].filter(Boolean);
     }

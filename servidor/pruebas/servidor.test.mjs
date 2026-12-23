@@ -76,6 +76,13 @@ test('aparato que ya no recibe: se limpia y el aviso pasa al dueño', async () =
   recibidos.length = 0; responde = 410; assert.equal((await pedir('POST', '/recibos', T.vend, recibo('v2'))).b.avisados, 0); responde = 201;
   assert.equal((await pedir('POST', '/recibos', T.vend, recibo('v3'))).b.avisados, 1); assert.deepEqual(recibidos.map((x) => x.a), ['admin', 'dueno']);
 });
+test('aviso de prueba: solo el dueño, y llega al aparato elegido', async () => {
+  const id = (await pedir('GET', '/aparatos', T.dueno)).b.find((x) => x.rol === 'administrador').id;
+  await pedir('PUT', '/avisos', T.admin, A.admin.sus); recibidos.length = 0;
+  assert.equal((await pedir('POST', `/aparatos/${id}/probar`, T.vend)).s, 403);
+  assert.equal((await pedir('POST', `/aparatos/${id}/probar`, T.dueno)).b.enviado, true);
+  assert.deepEqual(abrir(A.admin, recibidos[0]), { tipo: 'prueba' });
+});
 test('quitar un aparato le cierra el paso; no se puede quedar sin dueño', async () => {
   const l = (await pedir('GET', '/aparatos', T.dueno)).b; assert.equal(l.length, 3); assert.ok(!JSON.stringify(l).includes('huella'));
   assert.equal((await pedir('DELETE', '/aparatos/' + l.find((x) => x.rol === 'vendedor').id, T.dueno)).s, 200); assert.equal((await pedir('GET', '/yo', T.vend)).s, 401);

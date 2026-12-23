@@ -51,6 +51,8 @@ try {
   assert.ok(await hasta(async () => (await Promise.all([gus, adi, ana].map(conf))).every((c) => c.sus)), 'faltan avisos');
   await gus.reload(); await gus.entrar(); await gus.pagina(); await gus.waitForSelector('.fila-lista:has-text("Celular de Ana"):has-text("recibe avisos")'); await gus.foto('aparatos');
   paso('dueño conecta el servidor, da códigos y ve los tres aparatos con avisos');
+  await gus.click('.fila-lista:has-text("Celular de Adi") .btn:text-is("Probar")'); await gus.waitForSelector('text=Aviso enviado a Celular de Adi'); assert.deepEqual(llegaron, ['Adi']); llegaron.length = 0;
+  paso('el dueño puede mandar un aviso de prueba a cada aparato');
 
   await ana.vender(); await ana.foto('vendedor'); assert.equal(await ana.locator('.modal .btn:text-is("WhatsApp"), .modal .btn:text-is("Compartir")').count(), 0);
   await ana.click('.modal .btn:text-is("Pedir WhatsApp")'); await ana.waitForSelector('text=el administrador lo enviará por WhatsApp');

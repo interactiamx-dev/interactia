@@ -1,5 +1,5 @@
 // Permite usar Interactia sin internet: guarda una copia de la aplicación en el equipo.
-const VERSION = 'interactia-v0.9.52';
+const VERSION = 'interactia-v0.9.53';
 const BASE = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/db.js', 'js/config.js', 'js/calc.js', 'js/util.js', 'js/servicios.js', 'js/ticket.js', 'js/acceso.js', 'js/respaldo.js', 'js/perfil.js', 'js/imagen.js', 'js/drive.js', 'js/drive_api.js', 'js/cobro.js', 'js/transferencia.js', 'js/qr.js', 'js/recordatorios.js', 'js/aviso_pagos.js', 'js/servidor.js', 'js/variantes.js',
@@ -45,7 +45,8 @@ self.addEventListener('push', (e) => {
     if (d.tipo === 'recibo') {
       await self.AvisoPagos.mostrarRecibo(self.registration, d);
       for (const v of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) v.postMessage('recibo-nuevo');
-    } else if (d.tipo === 'pagos') await self.AvisoPagos.avisar(self.registration, true);
+    } else if (d.tipo === 'prueba') await self.registration.showNotification('Aviso de prueba', { body: `Llegó a este celular a las ${new Date().toLocaleTimeString('es-MX', { timeStyle: 'short' })}`, icon: 'icons/campana.png', badge: 'icons/campana.png', tag: 'prueba', renotify: true, vibrate: [200, 80, 200] });
+    else if (d.tipo === 'pagos') await self.AvisoPagos.avisar(self.registration, true);
   })());
 });
 self.addEventListener('notificationclick', (e) => {
