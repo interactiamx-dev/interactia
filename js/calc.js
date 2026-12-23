@@ -18,13 +18,19 @@ export function calcularTotales({ lineas, descuento = null, impuestos = [] }) {
   const activos = impuestos.filter((i) => i.activo !== false);
   const subs = lineas.map(subtotalLinea);
   const subtotal = subs.reduce((a, b) => a + b, 0);
-  const desc = montoDescuento(descuento, subtotal);
+  // Los artículos de regalo se descuentan completos; el descuento del ticket se calcula sobre lo demás
+  const cobrables = subs.map((s, i) => (lineas[i].regalo ? 0 : s));
+  const base = cobrables.reduce((a, b) => a + b, 0);
+  const regalos = subtotal - base;
+  const desc = montoDescuento(descuento, base);
 
   // Reparte el descuento entre las líneas en proporción a su importe
   let restante = desc;
+  const ultima = cobrables.reduce((u, s, i) => (s > 0 ? i : u), -1);
   const descLinea = subs.map((s, i) => {
-    if (i === subs.length - 1) return restante;
-    const d = subtotal ? Math.round((desc * s) / subtotal) : 0;
+    if (lineas[i].regalo) return s;
+    if (i === ultima) return restante;
+    const d = base ? Math.round((desc * s) / base) : 0;
     restante -= d;
     return d;
   });
@@ -48,10 +54,11 @@ export function calcularTotales({ lineas, descuento = null, impuestos = [] }) {
 
   return {
     subtotal,
-    descuento: desc,
+    descuento: desc + regalos,
+    regalos,
     impuestos: [...porImpuesto.values()].filter((i) => i.monto !== 0),
     impuestoAgregado: agregado,
-    total: subtotal - desc + agregado,
+    total: subtotal - desc - regalos + agregado,
     lineas: detalle,
   };
 }
@@ -105,7 +112,7 @@ export function sugerenciasEfectivo(total) {
  * ventas netas = ventas brutas − descuentos − reembolsos; utilidad = netas − costo.
  */
 export function resumirVentas(ventas) {
-  const r = { brutas: 0, descuentos: 0, reembolsos: 0, netas: 0, costo: 0, utilidad: 0, impuestos: 0, cobrado: 0, numVentas: 0, ticketPromedio: 0, porMetodo: {}, porArticulo: [] };
+  const r = { brutas: 0, regalos: 0, descuentos: 0, reembolsos: 0, netas: 0, costo: 0, utilidad: 0, impuestos: 0, cobrado: 0, numVentas: 0, ticketPromedio: 0, porMetodo: {}, porArticulo: [] };
   const art = new Map();
   for (const v of ventas) {
     if (v.estado === 'cancelada') continue;
@@ -116,6 +123,7 @@ export function resumirVentas(ventas) {
     }
     r.numVentas++;
     r.descuentos += v.descuento || 0;
+    r.regalos += v.regalos || 0;
     r.cobrado += v.total - (v.saldo || 0);
     r.impuestos += (v.impuestos || []).reduce((a, i) => a + i.monto, 0);
     r.costo += (v.lineas || []).reduce((a, l) => a + Math.round((l.cantidad || 0) * (l.costo || 0)), 0);

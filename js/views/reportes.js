@@ -34,7 +34,7 @@ export default {
       cont.replaceChildren(
         h('div', { class: 'tarjetas' },
           tar('Ventas netas', money(r.netas), 'destacada'),
-          tar('Ventas brutas', money(r.brutas)), tar('Descuentos', money(r.descuentos)), tar('Reembolsos', money(r.reembolsos)),
+          tar('Ventas brutas', money(r.brutas)), tar('Descuentos', money(r.descuentos)), r.regalos ? tar('De ellos, regalos', money(r.regalos)) : null, tar('Reembolsos', money(r.reembolsos)),
           jefe ? tar('Utilidad bruta', money(r.utilidad)) : null, tar('Ventas', r.numVentas), tar('Ticket promedio', money(r.ticketPromedio)), tar('Impuestos incluidos/cobrados', money(r.impuestos))),
         h('div', { class: 'dos-col' },
           h('section', { class: 'caja' }, h('h3', {}, 'Por método de pago'),

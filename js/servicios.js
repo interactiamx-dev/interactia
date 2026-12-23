@@ -50,10 +50,10 @@ export async function registrarVenta(cfg, carrito, pagos, usuario = null, extra 
       recargo, plazos: null,
       lineas: carrito.lineas.map((l, i) => ({
         productoId: l.productoId, nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, costo: l.costo || 0,
-        vendidoPor: l.vendidoPor, nota: l.nota || '', orden: l.orden ?? 99, subtotal: tot.lineas[i].subtotal, descuento: tot.lineas[i].descuento, neto: tot.lineas[i].neto, impuesto: tot.lineas[i].impuesto,
+        vendidoPor: l.vendidoPor, ...(l.regalo ? { regalo: true } : {}), nota: l.nota || '', orden: l.orden ?? 99, subtotal: tot.lineas[i].subtotal, descuento: tot.lineas[i].descuento, neto: tot.lineas[i].neto, impuesto: tot.lineas[i].impuesto,
       })),
       descuentoInfo: carrito.descuento ? { nombre: carrito.descuento.nombre, tipo: carrito.descuento.tipo, valor: carrito.descuento.valor } : null,
-      subtotal: tot.subtotal, descuento: tot.descuento, impuestos: tot.impuestos, total: totalCobrar + recargo,
+      subtotal: tot.subtotal, descuento: tot.descuento, regalos: tot.regalos, impuestos: tot.impuestos, total: totalCobrar + recargo,
       pagos: pagosFinal, cambio: ev.cambio,
       clienteId: carrito.clienteId || null, clienteNombre: carrito.clienteNombre || '',
       empleadoId: usuario?.id || null, empleado: usuario?.nombre || '', sucursal: sucElegida ? sucElegida.nombre : usuario ? etiquetaSucursal(cfg, usuario) || '' : '',
@@ -119,12 +119,12 @@ export async function cobrarSaldo(cfg, id, pagos, carrito = null) {
       const tot = totalesTicket(carrito, cfg.app.impuestos);
       const nuevas = carrito.lineas.map((l, i) => ({
         productoId: l.productoId, nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, costo: l.costo || 0,
-        vendidoPor: l.vendidoPor, nota: l.nota || '', orden: l.orden ?? 99, subtotal: tot.lineas[i].subtotal, descuento: tot.lineas[i].descuento, neto: tot.lineas[i].neto, impuesto: tot.lineas[i].impuesto,
+        vendidoPor: l.vendidoPor, ...(l.regalo ? { regalo: true } : {}), nota: l.nota || '', orden: l.orden ?? 99, subtotal: tot.lineas[i].subtotal, descuento: tot.lineas[i].descuento, neto: tot.lineas[i].neto, impuesto: tot.lineas[i].impuesto,
       }));
       await moverInventario(tx, v.lineas, +1, 'ajuste', `Recibo #${v.folio} actualizado`, fecha, v.id);
       await moverInventario(tx, nuevas, -1, 'venta', `Recibo #${v.folio} actualizado`, fecha, v.id);
       const pagado = v.pagos.reduce((a, p) => a + p.monto, 0);
-      v.lineas = nuevas; v.subtotal = tot.subtotal; v.descuento = tot.descuento; v.impuestos = tot.impuestos;
+      v.lineas = nuevas; v.subtotal = tot.subtotal; v.descuento = tot.descuento; v.regalos = tot.regalos; v.impuestos = tot.impuestos;
       v.total = tot.total + (v.recargo || 0); // las comisiones ya acordadas se conservan
       v.descuentoInfo = carrito.descuento ? { nombre: carrito.descuento.nombre, tipo: carrito.descuento.tipo, valor: carrito.descuento.valor } : null;
       v.saldo = v.total - pagado;
@@ -181,8 +181,8 @@ export function cotizacionComoRecibo(cfg, c) {
     ? dif.plazos.map((p) => { const t = totalConPlazo(tot.total, p.comision); return { meses: p.meses, total: t, mensual: Math.ceil(t / p.meses) }; }) : [];
   return {
     id: c.id, folio: 'C' + c.folioCot, fecha: c.fecha, estado: 'cotizacion', cotizacion: { vigenciaDias: c.vigenciaDias, hasta: c.venceVigencia },
-    lineas: c.lineas.map((l, i) => ({ nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, vendidoPor: l.vendidoPor, nota: l.nota || '', orden: l.orden ?? 99, subtotal: tot.lineas[i].subtotal })),
-    descuentoInfo: c.descuento ? { nombre: c.descuento.nombre } : null, subtotal: tot.subtotal, descuento: tot.descuento, impuestos: tot.impuestos, total: tot.total,
+    lineas: c.lineas.map((l, i) => ({ nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, vendidoPor: l.vendidoPor, ...(l.regalo ? { regalo: true } : {}), nota: l.nota || '', orden: l.orden ?? 99, subtotal: tot.lineas[i].subtotal })),
+    descuentoInfo: c.descuento ? { nombre: c.descuento.nombre } : null, subtotal: tot.subtotal, descuento: tot.descuento, regalos: tot.regalos, impuestos: tot.impuestos, total: tot.total,
     pagos: [], cambio: 0, clienteNombre: c.clienteNombre || '', sucursal: '', nota: c.nota || '', saldo: 0, opcionesMeses,
   };
 }

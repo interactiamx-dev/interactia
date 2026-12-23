@@ -59,3 +59,13 @@ test('rangos de periodo', () => {
   assert.equal(rangoPeriodo('mes', ahora)[1].getMonth(), 0);
   assert.equal(rangoPeriodo('ayer', ahora)[0].getDate(), 17);
 });
+
+test('artículo de regalo: se ve su precio, se descuenta completo y el resto se cobra', () => {
+  const t = calcularTotales({ lineas: [{ cantidad: 1, precio: 80000, regalo: true }, { cantidad: 1, precio: 58000 }] });
+  assert.deepEqual([t.subtotal, t.regalos, t.descuento, t.total], [138000, 80000, 80000, 58000]);
+  assert.deepEqual(t.lineas.map((l) => l.neto), [0, 58000]);
+  // El descuento del ticket solo aplica a lo que sí se cobra, también si el regalo va al final
+  const d = calcularTotales({ lineas: [{ cantidad: 1, precio: 58000 }, { cantidad: 1, precio: 80000, regalo: true }], descuento: { tipo: 'porcentaje', valor: 10 } });
+  assert.deepEqual([d.descuento, d.regalos, d.total], [85800, 80000, 52200]);
+  assert.deepEqual(d.lineas.map((l) => l.neto), [52200, 0]);
+});
