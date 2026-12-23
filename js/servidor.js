@@ -89,6 +89,7 @@ export async function abrirRecibos(cfg) {
   const pintar = () => cuerpo.replaceChildren(...(porEnviar.length ? porEnviar.map((r) => h('div', { class: 'fila-lista estatica por-enviar' },
     h('div', { class: 'crece' }, h('strong', {}, r.cliente), h('div', { class: 'sub' }, `Recibo #${r.folio} · ${money(r.total)}`), h('div', { class: 'sub' }, [r.sucursal, r.empleado, fmtFecha(r.creado)].filter(Boolean).join(' · '))),
     h('div', { class: 'aviso-btns' },
+      h('button', { class: 'btn chico', type: 'button', onclick: () => window.open(r.enlace, '_blank', 'noopener') }, 'Ver ticket'),
       h('button', { class: 'btn chico' + (abiertos.has(r.id) ? '' : ' primario'), type: 'button', onclick: () => { window.open(A.enlaceRecibo({ ...r, negocio: cfg.app.negocio.nombre }), '_blank', 'noopener'); abiertos.add(r.id); pintar(); } }, 'Enviar WhatsApp'),
       h('button', { class: 'btn chico' + (abiertos.has(r.id) ? ' primario' : ''), type: 'button', onclick: async (e) => {
         e.target.disabled = true;

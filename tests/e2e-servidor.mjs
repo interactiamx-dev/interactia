@@ -71,6 +71,10 @@ try {
   if (process.env.FOTOS) { const t = await adi.context().newPage(); await t.goto(r.enlace); await t.screenshot({ path: process.env.FOTOS + '/srv-ticket.png' }); await t.close(); await adi.bringToFront(); }
 
   await adi.evaluate(() => { location.hash = '#venta'; }); await adi.click('.pend-btn.enviar'); await adi.waitForSelector('.por-enviar:has-text("Ale Prueba")'); await adi.foto('lista');
+  await adi.click('.por-enviar .btn:text-is("Ver ticket")'); assert.equal(await adi.evaluate(() => window.abierto), r.enlace);
+  await adi.evaluate(() => document.querySelector('.menu-accion').click()); await adi.waitForSelector('.pin'); assert.equal(await adi.locator('.modal-fondo').count(), 0);
+  for (const n of '2222') await adi.click(`.pin-teclado button[aria-label="${n}"]`); await adi.waitForSelector('.pin', { state: 'detached' }); await adi.click('.pend-btn.enviar');
+  paso('al bloquearse no queda ninguna ventana encima del PIN; Ver ticket abre el recibo');
   await adi.click('.por-enviar .btn:text-is("Enviar WhatsApp")'); assert.match(await adi.evaluate(() => window.abierto), /^https:\/\/wa\.me\/522290000000/);
   await adi.click('.por-enviar .btn:text-is("Ya lo envié")'); await adi.waitForSelector('text=No hay recibos por enviar'); assert.equal((await avisos()).length, 0); await adi.click('.modal .btn:text-is("Cerrar")');
   assert.equal(await adi.locator('.pend-btn.enviar').count(), 0);
