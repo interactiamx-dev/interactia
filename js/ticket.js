@@ -87,29 +87,78 @@ export function textoRecibo(v, cfg) {
   return l.join('\n');
 }
 
-/** Convierte el ticket que se ve en pantalla en una imagen PNG (tal cual se ve). Regresa un Blob. */
-export async function ticketImagen(nodo) {
-  const w = nodo.offsetWidth, hh = nodo.offsetHeight, esc = 2, pad = 16;
-  const copia = nodo.cloneNode(true);
-  const orig = [nodo, ...nodo.querySelectorAll('*')], cop = [copia, ...copia.querySelectorAll('*')];
-  orig.forEach((o, i) => { const cs = getComputedStyle(o); let t = ''; for (const k of cs) t += `${k}:${cs.getPropertyValue(k)};`; cop[i].setAttribute('style', t); });
-  copia.style.margin = '0'; copia.style.border = '0'; copia.style.maxWidth = 'none';
-  // El logotipo se incrusta como dato para que viaje dentro de la imagen
-  for (const [i, o] of orig.entries()) {
-    if (o.tagName !== 'IMG') continue;
-    try {
-      if (!o.complete) await o.decode();
-      const c = document.createElement('canvas'); c.width = o.naturalWidth || 200; c.height = o.naturalHeight || 80;
-      c.getContext('2d').drawImage(o, 0, 0); cop[i].setAttribute('src', c.toDataURL('image/png')); cop[i].style.filter = 'none';
-    } catch { cop[i].remove(); }
+/** Parte un texto en renglones que sí caben (las palabras muy largas se cortan). */
+function renglones(cx, texto, ancho) {
+  const out = []; let linea = '';
+  for (let palabra of String(texto).split(/\s+/).filter(Boolean)) {
+    const junto = linea ? linea + ' ' + palabra : palabra;
+    if (cx.measureText(junto).width <= ancho) { linea = junto; continue; }
+    if (linea) out.push(linea);
+    while (palabra.length > 1 && cx.measureText(palabra).width > ancho) {
+      let n = palabra.length - 1; while (n > 1 && cx.measureText(palabra.slice(0, n)).width > ancho) n--;
+      out.push(palabra.slice(0, n)); palabra = palabra.slice(n);
+    }
+    linea = palabra;
   }
-  copia.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${hh}"><foreignObject x="0" y="0" width="100%" height="100%">${new XMLSerializer().serializeToString(copia)}</foreignObject></svg>`;
-  const img = new Image();
-  await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('No se pudo armar la imagen')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
-  const cv = document.createElement('canvas'); cv.width = (w + pad * 2) * esc; cv.height = (hh + pad * 2) * esc;
-  const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
-  cx.drawImage(img, pad * esc, pad * esc, w * esc, hh * esc);
+  if (linea) out.push(linea);
+  return out;
+}
+
+/**
+ * Convierte el ticket en una imagen PNG. Regresa un Blob.
+ * Se dibuja renglón por renglón midiendo el texto, así no se enciman las letras en ningún celular.
+ */
+export async function ticketImagen(nodo) {
+  const ANCHO = 340, MARGEN = 18, UTIL = ANCHO - MARGEN * 2, BASE = 13, ESC = 2;
+  const pasos = [], medir = document.createElement('canvas').getContext('2d');
+  let y = MARGEN;
+  const fuente = (e) => `${e.peso} ${e.tam}px ui-monospace,Menlo,Consolas,monospace`;
+  const escribir = (texto, x, alin, e, arriba) => {
+    pasos.push((cx) => { cx.font = fuente(e); cx.fillStyle = e.color; cx.textAlign = alin; cx.fillText(texto, x, arriba + e.tam); });
+  };
+  const bloque = (texto, e, centro, sangria = 0) => {
+    medir.font = fuente(e);
+    for (const r of renglones(medir, texto, UTIL - sangria)) { escribir(r, centro ? ANCHO / 2 : MARGEN + sangria, centro ? 'center' : 'left', e, y); y += e.tam * 1.35; }
+  };
+  const fila = (nodoFila, e) => {
+    const [a, b] = nodoFila.children, eb = b.tagName === 'STRONG' ? { ...e, peso: 800 } : e;
+    medir.font = fuente(eb);
+    const der = renglones(medir, b.textContent, UTIL * 0.6), anchoDer = Math.max(0, ...der.map((r) => medir.measureText(r).width));
+    medir.font = fuente(e);
+    const izq = renglones(medir, a.textContent, UTIL - anchoDer - 8);
+    izq.forEach((r, i) => escribir(r, MARGEN, 'left', e, y + i * e.tam * 1.35));
+    der.forEach((r, i) => escribir(r, ANCHO - MARGEN, 'right', eb, y + i * eb.tam * 1.35));
+    y += Math.max(izq.length * e.tam, der.length * eb.tam) * 1.35;
+  };
+  const recorrer = async (el, estilo, centro) => {
+    const c = el.classList, e = { ...estilo };
+    if (c.contains('tk-total')) Object.assign(e, { peso: 800, tam: BASE * 1.1 });
+    if (c.contains('tk-pago-total')) { Object.assign(e, { peso: 900, tam: BASE * 1.6 }); y += 5; }
+    if (c.contains('tk-estado')) { Object.assign(e, { peso: 800 }); y += 7; }
+    if (c.contains('tk-nota')) e.color = '#444';
+    if (el.tagName === 'STRONG') e.peso = 800;
+    centro = centro || c.contains('tk-centro') || c.contains('tk-estado');
+    if (el.tagName === 'HR') {
+      y += 6; const yy = y; y += 7;
+      pasos.push((cx) => { cx.strokeStyle = '#888'; cx.lineWidth = 1; cx.setLineDash([4, 3]); cx.beginPath(); cx.moveTo(MARGEN, yy); cx.lineTo(ANCHO - MARGEN, yy); cx.stroke(); cx.setLineDash([]); });
+    } else if (el.tagName === 'IMG') {
+      try {
+        if (!el.complete || !el.naturalWidth) await el.decode();
+        const r = Math.min(UTIL * 0.7 / el.naturalWidth, 70 / el.naturalHeight) || 1, w = el.naturalWidth * r, h2 = el.naturalHeight * r, yy = y;
+        pasos.push((cx) => cx.drawImage(el, (ANCHO - w) / 2, yy, w, h2)); y += h2 + 6;
+      } catch { bloque(el.alt, { ...e, peso: 800 }, true); }
+    } else if (c.contains('tk-fila') && el.children.length === 2) fila(el, e);
+    else if (!el.children.length) {
+      const arriba = y;
+      bloque(el.textContent, e, centro, c.contains('tk-nota') ? 14 : 0);
+      if (c.contains('tk-estado')) { const alto = y - arriba; pasos.push((cx) => { cx.strokeStyle = '#000'; cx.lineWidth = 2; cx.strokeRect(MARGEN, arriba - 2, UTIL, alto + 4); }); y += 6; }
+    } else for (const hijo of el.children) await recorrer(hijo, e, centro);
+  };
+  await recorrer(nodo, { peso: 400, tam: BASE, color: '#000' }, false);
+
+  const cv = document.createElement('canvas'); cv.width = ANCHO * ESC; cv.height = Math.ceil((y + MARGEN) * ESC);
+  const cx = cv.getContext('2d'); cx.scale(ESC, ESC); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+  for (const p of pasos) p(cx);
   return new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('No se pudo crear la imagen'))), 'image/png'));
 }
 

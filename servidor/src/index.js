@@ -121,6 +121,12 @@ export class Negocio extends DurableObject {
     }
     const env = r.match(/^POST \/recibos\/([\w-]{12})\/enviado$/);
     if (env) { await this.quien(req, 'dueno', 'administrador'); this.sql.exec("UPDATE recibos SET enviado=?, cliente='', telefono='' WHERE id=? AND enviado IS NULL", Date.now(), env[1]); return; }
+    const prueba = r.match(/^POST \/aparatos\/([\w-]{12})\/probar$/);
+    if (prueba) {
+      await this.quien(req, 'dueno'); const a = this.uno('SELECT id, sus FROM aparatos WHERE id=?', prueba[1]);
+      exige(a?.sus, 'Ese aparato no tiene los avisos activados', 409);
+      return { enviado: (await this.avisar([a], { tipo: 'prueba' })) === 1 };
+    }
     const del = r.match(/^DELETE \/aparatos\/([\w-]{12})$/);
     if (del) { const yo = await this.quien(req, 'dueno'); exige(del[1] !== yo.id, 'No puedes quitar el aparato que estás usando'); this.sql.exec('DELETE FROM aparatos WHERE id=?', del[1]); return; }
     throw new Falla(404, 'No existe');

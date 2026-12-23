@@ -33,6 +33,7 @@ export async function reclamar(url, negocio, nombre) { guardarConexion({ url, ..
 export async function unirse(url, codigo) { guardarConexion({ url, ...(await pedir('POST', '/unirse', { codigo }, url, null)) }); }
 export const invitar = (rol, nombre) => pedir('POST', '/invitar', { rol, nombre });
 export const aparatos = () => pedir('GET', '/aparatos');
+export const probarAparato = (id) => pedir('POST', `/aparatos/${id}/probar`);
 export const quitarAparato = (id) => pedir('DELETE', '/aparatos/' + id);
 export async function salir() { await pedir('DELETE', '/yo'); guardarConexion(null); }
 
