@@ -189,6 +189,9 @@ export function icono(nombre, tam = 22) {
 /** ¿El artículo pertenece a este botón (ej. Línea / Marca) de su categoría? Sin botón asignado cuenta para el primero. */
 export const enBoton = (p, ejes, nombre) => (p.tab && ejes.some((e) => e.nombre === p.tab) ? p.tab === nombre : ejes[0]?.nombre === nombre);
 
+/** Si no se ha decidido en el catálogo, los armazones de Línea preguntan solos (así funciona en todos los celulares). */
+export const esRegalable = (p, cat) => p.regalable ?? (!!cat && /armaz/i.test(cat.nombre) && /l[ií]nea/i.test(cat.ejes?.[0]?.nombre || '') && enBoton(p, cat.ejes, cat.ejes[0].nombre));
+
 // Nunca mostrar la palabra "null" (o "undefined"/"false") si un hijo viene vacío al armar pantallas.
 for (const nombre of ['replaceChildren', 'append', 'prepend']) {
   const orig = Element.prototype[nombre];
