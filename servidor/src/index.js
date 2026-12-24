@@ -1,7 +1,9 @@
 // Servidor de Interactia: pasa los recibos por enviar al administrador y despierta los avisos de anticipo.
-// Guarda lo mínimo: aparatos autorizados, recibos pendientes (se borran nombre y teléfono al enviarse) y fechas de aviso.
+// Guarda aparatos autorizados, recibos pendientes (se borran nombre y teléfono al enviarse), fechas de aviso
+// y los datos compartidos entre aparatos (datos.js).
 import { DurableObject } from 'cloudflare:workers';
 import { crearClaves, enviar, suscripcionValida, b64u } from './push.js';
+import { Datos } from './datos.js';
 
 const MIN = 60e3, DIA = 24 * 3600e3;
 const DIAS_TICKET = 7, DIAS_PENDIENTE = 7, MAX_IMAGEN = 1_000_000, ROLES = ['dueno', 'administrador', 'vendedor'];
@@ -37,6 +39,7 @@ export class Negocio extends DurableObject {
       CREATE TABLE IF NOT EXISTS codigos (huella TEXT PRIMARY KEY, rol TEXT, nombre TEXT, vence INTEGER);
       CREATE TABLE IF NOT EXISTS intentos (cuando INTEGER);
       CREATE TABLE IF NOT EXISTS recibos (id TEXT PRIMARY KEY, clave TEXT UNIQUE, ticket TEXT UNIQUE, folio TEXT, total INTEGER, cliente TEXT, telefono TEXT, sucursal TEXT, empleado TEXT, creado INTEGER, enviado INTEGER, imagen BLOB)`);
+    this.datos = new Datos(this.sql, (id, valor) => this.conf(id, valor));
   }
   uno(q, ...a) { return this.sql.exec(q, ...a).toArray()[0]; }
   conf(id, valor) {
@@ -74,7 +77,7 @@ export class Negocio extends DurableObject {
   async ruta(req, r, u) {
     const leer = async () => { try { const b = await req.json(); exige(b && typeof b === 'object', 'Datos no válidos'); return b; } catch (e) { throw e instanceof Falla ? e : new Falla(400, 'Datos no válidos'); } };
     switch (r) {
-      case 'GET /estado': return { servidor: 'interactia', version: 1, reclamado: !!this.conf('negocio') };
+      case 'GET /estado': return { servidor: 'interactia', version: 2, reclamado: !!this.conf('negocio') };
       // El primer aparato que se conecta es el del dueño; después ya nadie puede hacerlo así
       case 'POST /reclamar': {
         const b = await leer(), negocio = texto(b.negocio, 80, 'negocio'), a = await this.alta('dueno', texto(b.nombre, 60, 'nombre'));
@@ -100,7 +103,7 @@ export class Negocio extends DurableObject {
       case 'DELETE /yo': {
         const a = await this.quien(req);
         exige(a.rol !== 'dueno' || this.uno("SELECT COUNT(*) n FROM aparatos WHERE rol='dueno'").n > 1, 'Es el único aparato de dueño: conecta otro antes de quitar este', 409);
-        this.sql.exec('DELETE FROM aparatos WHERE id=?', a.id); return;
+        this.sql.exec('DELETE FROM aparatos WHERE id=?', a.id); if (this.conf('semilla') === a.id) this.conf('semilla', null); return;
       }
       case 'GET /aparatos': { const yo = await this.quien(req, 'dueno'); return this.sql.exec('SELECT id, rol, nombre, visto, sus IS NOT NULL AS avisos FROM aparatos ORDER BY creado').toArray().map((a) => ({ ...a, avisos: !!a.avisos, este: a.id === yo.id })); }
       case 'PUT /avisos': {
@@ -113,6 +116,7 @@ export class Negocio extends DurableObject {
         const a = await this.quien(req), b = await leer(); exige(Array.isArray(b.fechas) && b.fechas.length <= 400 && b.fechas.every((f) => /^\d{4}-\d\d-\d\d$/.test(f)), 'Fechas no válidas');
         this.sql.exec('UPDATE aparatos SET fechas=? WHERE id=?', JSON.stringify([...new Set(b.fechas)]), a.id); return;
       }
+      case 'POST /sinc': { const a = await this.quien(req), b = await leer(); return this.ctx.storage.transactionSync(() => this.datos.sincronizar(a, b, Falla)); }
       case 'POST /recibos': return this.recibir(await this.quien(req), await leer(), u);
       case 'GET /recibos': {
         await this.quien(req, 'dueno', 'administrador');
@@ -128,7 +132,7 @@ export class Negocio extends DurableObject {
       return { enviado: (await this.avisar([a], { tipo: 'prueba' })) === 1 };
     }
     const del = r.match(/^DELETE \/aparatos\/([\w-]{12})$/);
-    if (del) { const yo = await this.quien(req, 'dueno'); exige(del[1] !== yo.id, 'No puedes quitar el aparato que estás usando'); this.sql.exec('DELETE FROM aparatos WHERE id=?', del[1]); return; }
+    if (del) { const yo = await this.quien(req, 'dueno'); exige(del[1] !== yo.id, 'No puedes quitar el aparato que estás usando'); this.sql.exec('DELETE FROM aparatos WHERE id=?', del[1]); if (this.conf('semilla') === del[1]) this.conf('semilla', null); return; }
     throw new Falla(404, 'No existe');
   }
 

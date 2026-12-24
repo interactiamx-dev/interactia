@@ -83,6 +83,27 @@ test('aviso de prueba: solo el dueño, y llega al aparato elegido', async () => 
   assert.equal((await pedir('POST', `/aparatos/${id}/probar`, T.dueno)).b.enviado, true);
   assert.deepEqual(abrir(A.admin, recibidos[0]), { tipo: 'prueba' });
 });
+test('datos compartidos: el dueño es el punto de partida y cada puesto recibe y cambia lo suyo', async () => {
+  const sinc = (tk, desde, cambios = [], fin = false) => pedir('POST', '/sinc', tk, { desde, cambios, fin });
+  const prod = (id, precio) => ({ t: 'productos', id, d: { id, nombre: 'Art ' + id, precio, costo: 777 } }), per = (l) => ({ t: 'ajustes', id: 'personal', d: { id: 'personal', valor: l } });
+  const gus = { id: 'g', rol: 'dueno', pin: 'x' }, ana = { id: 'a', rol: 'vendedor', pin: 'y' };
+  assert.equal((await sinc(null, 0)).s, 401);
+  assert.deepEqual((await sinc(T.admin, 0, [prod('intruso', 1)])).b, { listo: false, v: 0, cambios: [], rechazados: [] });
+  assert.equal((await sinc(T.dueno, 0, [prod('p1', 100), { t: 'proveedores', id: 'pv', d: { id: 'pv', nombre: 'Prov' } }])).b.listo, false);
+  assert.equal((await sinc(T.vend, 0)).b.listo, false); // a medias todavía no se reparte
+  const s = (await sinc(T.dueno, 0, [prod('p2', 200), per([gus, ana])], true)).b; assert.equal(s.listo, true); assert.equal(s.v, 4);
+  const v = await sinc(T.vend, 0); assert.deepEqual(v.b.cambios.map((c) => c.id), ['p1', 'p2', 'personal']); assert.ok(!JSON.stringify(v.b).includes('777') && !JSON.stringify(v.b).includes('Prov'));
+  // vendedor: no cambia nada y recibe la versión buena, sin costo
+  const rv = (await sinc(T.vend, 4, [prod('p1', 1), { t: 'productos', id: 'p2', d: null }])).b; assert.deepEqual(rv.rechazados.map((c) => [c.id, c.d.precio, c.d.costo]), [['p1', 100, undefined], ['p2', 200, undefined]]); assert.equal(rv.v, 4);
+  // administrador: precios y personal sí; tocar al dueño, nombrar otro, puestos o negocio no
+  const ra = (await sinc(T.admin, 4, [prod('p1', 150), { t: 'productos', id: 'p2', d: null }, per([gus, ana, { id: 'n', rol: 'vendedor' }])])).b; assert.deepEqual(ra.rechazados, []); assert.equal(ra.v, 7);
+  for (const c of [per([{ ...gus, pin: 'robado' }]), per([gus, { ...ana, rol: 'dueno' }]), { t: 'ajustes', id: 'personal', d: null }, { t: 'ajustes', id: 'roles', d: { id: 'roles', valor: {} } }, { t: 'ajustes', id: 'negocio', d: { id: 'negocio', valor: {} } }]) assert.equal((await sinc(T.admin, 7, [c])).b.rechazados.length, 1);
+  const d = (await sinc(T.dueno, 4)).b; assert.deepEqual(d.cambios.map((c) => [c.id, c.d?.precio ?? null]), [['p1', 150], ['p2', null], ['personal', null]]);
+  for (const c of [{ t: 'recibos', id: 'x', d: null }, { t: 'ajustes', id: 'recuperacion', d: { id: 'recuperacion' } }, { t: 'productos', id: 'a', d: { id: 'b' } }]) assert.equal((await sinc(T.dueno, 0, [c])).s, 400);
+  // muchos datos: llegan por partes, sin perder ninguno
+  await sinc(T.dueno, 7, Array.from({ length: 5 }, (_, i) => ({ t: 'productos', id: 'g' + i, d: { id: 'g' + i, imagen: 'x'.repeat(280000) } })));
+  const ids = new Set(); let v0 = 0, vueltas = 0; for (;;) { const r = (await sinc(T.admin, v0)).b; r.cambios.forEach((c) => ids.add(c.id)); v0 = r.v; vueltas++; if (!r.mas) break; } assert.ok(vueltas > 1); assert.equal(ids.size, 9);
+});
 test('quitar un aparato le cierra el paso; no se puede quedar sin dueño', async () => {
   const l = (await pedir('GET', '/aparatos', T.dueno)).b; assert.equal(l.length, 3); assert.ok(!JSON.stringify(l).includes('huella'));
   assert.equal((await pedir('DELETE', '/aparatos/' + l.find((x) => x.rol === 'vendedor').id, T.dueno)).s, 200); assert.equal((await pedir('GET', '/yo', T.vend)).s, 401);

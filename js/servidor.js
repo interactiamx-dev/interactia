@@ -11,7 +11,7 @@ const guardarConexion = (c) => (c ? localStorage.setItem(CLAVE, JSON.stringify(c
 export const veRecibos = (cfg, usuario) => esJefe(cfg, usuario) && ['dueno', 'administrador'].includes(conexion()?.rol);
 
 class SinRed extends Error {}
-async function pedir(metodo, ruta, cuerpo, url = conexion()?.url, token = conexion()?.token) {
+export async function pedir(metodo, ruta, cuerpo, url = conexion()?.url, token = conexion()?.token) {
   let r;
   try { r = await fetch(url + ruta, { method: metodo, cache: 'no-store', signal: AbortSignal.timeout(20000), headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(cuerpo ? { 'Content-Type': 'application/json' } : {}) }, body: cuerpo && JSON.stringify(cuerpo) }); }
   catch { throw new SinRed('No hay conexión con el servidor'); }

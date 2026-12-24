@@ -2,11 +2,12 @@
 import * as db from './db.js';
 import { descargar, sello, aCSV, uid } from './util.js';
 
-export const VERSION_APP = '0.9.57';
+export const VERSION_APP = '0.9.58';
 
 export async function armarRespaldo() {
   const datos = {};
   for (const t of db.TABLAS) datos[t] = await db.todos(t);
+  datos.ajustes = datos.ajustes.filter((a) => a.id !== 'sinc'); // es de este aparato, no del negocio
   return { app: 'interactia', formato: 1, version_app: VERSION_APP, fecha: new Date().toISOString(), datos };
 }
 
@@ -26,10 +27,15 @@ export function validarRespaldo(r) {
 
 export async function restaurarRespaldo(r) {
   validarRespaldo(r);
-  for (const t of db.TABLAS) {
-    await db.vaciar(t);
-    for (const v of r.datos[t]) await db.guardar(t, v);
-  }
+  // De un jalón: si algo falla a la mitad no queda nada borrado (y nada a medias se comparte con los demás aparatos)
+  await db.transaccion(db.TABLAS, async (tx) => {
+    const sinc = await tx.obtener('ajustes', 'sinc');
+    for (const t of db.TABLAS) {
+      for (const v of await tx.todos(t)) await tx.borrar(t, v.id);
+      for (const v of r.datos[t]) if (t !== 'ajustes' || v.id !== 'sinc') await tx.guardar(t, v);
+    }
+    if (sinc) await tx.guardar('ajustes', sinc);
+  });
   await db.guardarAjuste('ultimo_respaldo', new Date().toISOString());
 }
 

@@ -1,4 +1,5 @@
 import * as db from '../db.js';
+import { estadoSinc, sincronizar } from '../sinc.js';
 import { exportarRespaldo, restaurarRespaldo, validarRespaldo, exportarCSV, contarPruebas, limpiarPruebas, cargarEjemplos, cargarCatalogoInicial, diasDesdeRespaldo, VERSION_APP } from '../respaldo.js';
 import { h, abrirModal, confirmar, formulario, toast, fmtFecha, norm, pedirValor } from '../util.js';
 import { cargarPersonal, guardarPersonal, crearEmpleado, etiquetaSucursal, nuevoCodigoRecuperacion, guardarPregunta, leerPregunta, hashPin, nuevaSal } from '../acceso.js';
@@ -436,7 +437,7 @@ export default {
       const con = (fn) => async () => { try { return await fn(); } catch (e) { toast(e.message, 'error'); return false; } };
       let ocupado = false; // dos toques seguidos no deben conectar dos veces
       const unaVez = (fn) => async () => { if (ocupado) return false; ocupado = true; try { return await fn(); } finally { ocupado = false; } };
-      const listo = async (t) => { toast(t, 'ok'); await srv.ponerAlDia(cfg, ctx.usuario); ctx.recargar(); };
+      const listo = async (t) => { toast(t, 'ok'); await srv.ponerAlDia(cfg, ctx.usuario); await sincronizar(); ctx.recargar(); };
       if (!c) {
         const url = h('input', { type: 'url', value: cfg.app.servidor?.url || '', placeholder: 'https://…workers.dev', autocomplete: 'off', autocapitalize: 'none' });
         const seguir = con(async () => {
@@ -459,11 +460,15 @@ export default {
           abrirModal({ titulo: 'Código para ' + v.nombre, cuerpo: h('div', {}, h('p', { class: 'codigo-aparato' }, r.codigo.replace(/(.{4})/, '$1 ')), h('p', {}, 'En el otro aparato entra con tu PIN de dueño a Configuración → Equipos conectados, escribe la misma dirección del servidor y este código. Al terminar, cierra tu sesión ahí. Sirve una sola vez y vence en 15 minutos.')), acciones: [{ texto: 'Listo', clase: 'primario', onClick: () => ctx.recargar() }] });
         }) }] });
       };
-      let lista = null, falla = '';
+      let lista = null, falla = ''; const ds = await estadoSinc();
       if (c.rol === 'dueno') try { lista = await srv.aparatos(); } catch (e) { falla = e.message; }
       return [seccion('🔗 Este aparato', null, h('p', {}, `✅ Conectado como ${puesto(c.rol)} · ${c.nombre}`),
         (await estadoAvisos()) === 'si' ? null : h('p', { class: 'sub' }, '⚠️ Faltan las notificaciones: actívalas en Configuración → Notificaciones.'),
         h('div', { class: 'botones-grid' }, h('button', { class: 'btn', type: 'button', onclick: con(async () => { if (await confirmar('¿Desconectar este aparato? Para volver a unirlo hará falta un código nuevo.', { si: 'Desconectar', peligro: true })) { await srv.salir(); ctx.recargar(); } }) }, 'Desconectar'))),
+      seccion('🔄 Datos compartidos', null,
+        h('p', {}, ds.listo ? `✅ Al día · ${fmtFecha(ds.ultima)}` : c.rol === 'dueno' ? '⏳ Compartiendo tus datos por primera vez…' : '⏳ Esperando los datos del celular del dueño…'),
+        h('p', { class: 'sub' }, 'Artículos, precios, sucursales, empleados, formas de pago y datos del negocio son los mismos en todos los aparatos. Las ventas y los clientes todavía se guardan solo en cada uno.'),
+        h('div', { class: 'botones-grid' }, h('button', { class: 'btn', type: 'button', onclick: unaVez(async () => { await sincronizar(); ctx.recargar(); }) }, 'Revisar ahora'))),
       c.rol === 'dueno' ? seccion('📱 Aparatos autorizados', 'Si se pierde un celular o alguien deja de trabajar contigo, quita su aparato aquí.', falla ? h('p', {}, falla) : h('div', { class: 'lista' }, lista.map((a) => h('div', { class: 'fila-lista estatica' },
         h('div', { class: 'crece' }, h('strong', {}, a.nombre), h('div', { class: 'sub' }, [puesto(a.rol), a.avisos ? 'recibe avisos' : 'sin avisos', a.este ? 'este aparato' : 'visto ' + fmtFecha(a.visto)].join(' · '))),
         a.avisos ? h('button', { class: 'btn chico', type: 'button', onclick: con(async () => {

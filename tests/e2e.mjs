@@ -105,6 +105,7 @@ try {
 
   // Respaldo
   await aj('respaldo');
+  await page.evaluate(() => { window.antesDeExportar = true; });
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('text=Exportar respaldo')]);
   const ruta = '/tmp/claude-0/s/206654790104/scratchpad/respaldo-prueba.json';
   await dl.saveAs(ruta);
@@ -112,6 +113,7 @@ try {
   assert.equal(resp.app, 'interactia');
   assert.equal(resp.datos.ventas.length, 1);
   assert.equal(resp.datos.ventas[0].estado, 'reembolsada');
+  await page.waitForFunction(() => !window.antesDeExportar); await page.waitForSelector('.btn-cab.usuario'); // la app se recarga sola al terminar
   paso('respaldo exportado con ' + resp.datos.productos.length + ' productos y 1 venta');
 
 
