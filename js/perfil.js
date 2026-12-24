@@ -3,6 +3,8 @@
 import * as db from './db.js';
 import { h } from './util.js';
 import { cargarCatalogoInicial } from './respaldo.js';
+import { conexion, servidorPropio, unirse } from './servidor.js';
+import { estadoSinc, sincronizar } from './sinc.js';
 
 export const TIPOS = [['optica', '👓', 'Óptica'], ['salon', '🎉', 'Salón de eventos'], ['cafeteria', '☕', 'Cafetería'], ['taqueria', '🌮', 'Taquería'], ['restaurante', '🍽️', 'Restaurante'], ['vacio', '➕', 'Otro (empiezo vacío)']];
 
@@ -41,7 +43,33 @@ export async function asegurarPerfil(contenedor) {
   }
   const hayDatos = (await db.todos('productos')).length || (await db.todos('ventas')).length || (await db.ajuste('personal', [])).length;
   if (hayDatos) { await aplicarPerfil('mxoptica', { conEjemplos: false, respetar: true }); return; }
+  const srv = await servidorPropio();
+  if (srv?.reclamado) return conectar(contenedor, srv);
   await bienvenida(contenedor);
+}
+
+/** Celular nuevo en la dirección del negocio: con el código del dueño baja todo y queda listo. */
+function conectar(contenedor, srv) {
+  return new Promise((resolver) => {
+    const codigo = h('input', { type: 'text', class: 'grande', placeholder: 'XXXX XXXX', maxlength: 12, autocomplete: 'off', autocapitalize: 'characters', 'aria-label': 'Código' }), msg = h('div', { class: 'pin-msg', role: 'alert' });
+    const ir = async () => {
+      if (codigo.value.replace(/[^a-z0-9]/gi, '').length !== 8) { msg.textContent = 'El código tiene 8 letras y números'; codigo.focus(); return; }
+      boton.disabled = true; msg.textContent = '';
+      try {
+        if (!conexion()) await unirse(srv.url, codigo.value);
+        boton.textContent = 'Bajando tus datos…';
+        for (let i = 0; i < 40 && !(await estadoSinc()).listo; i++) { if (i) await new Promise((r) => setTimeout(r, 1500)); await sincronizar(); }
+        if (!(await estadoSinc()).listo) throw new Error('Se conectó, pero faltan datos. Revisa el internet y vuelve a tocar Conectar.');
+        await aplicarPerfil(srv.perfil || 'vacio', { conEjemplos: false, respetar: true });
+        resolver();
+      } catch (e) { msg.textContent = e.message; boton.disabled = false; boton.textContent = 'Conectar'; }
+    };
+    const boton = h('button', { class: 'btn primario enorme', type: 'button', onclick: ir }, 'Conectar');
+    contenedor.replaceChildren(h('div', { class: 'bienvenida' },
+      h('img', { src: 'icons/icon-192.png', alt: '', class: 'bienv-marca' }), h('h1', {}, 'Conecta este aparato'),
+      h('p', { class: 'sub' }, 'Pide el código al dueño. Lo saca en su celular: Configuración → Equipos conectados → Agregar aparato.'),
+      h('label', { class: 'campo' }, h('span', {}, 'Código'), codigo), msg, boton));
+  });
 }
 
 function bienvenida(contenedor) {

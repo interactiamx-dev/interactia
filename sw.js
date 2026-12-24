@@ -1,5 +1,5 @@
 // Permite usar Interactia sin internet: guarda una copia de la aplicación en el equipo.
-const VERSION = 'interactia-v0.9.63';
+const VERSION = 'interactia-v0.9.64';
 const BASE = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/db.js', 'js/config.js', 'js/calc.js', 'js/util.js', 'js/servicios.js', 'js/ticket.js', 'js/acceso.js', 'js/respaldo.js', 'js/perfil.js', 'js/imagen.js', 'js/drive.js', 'js/sinc.js', 'js/existencias.js', 'js/turnos.js', 'js/comisiones.js', 'js/views/caja.js', 'js/drive_api.js', 'js/cobro.js', 'js/transferencia.js', 'js/qr.js', 'js/recordatorios.js', 'js/aviso_pagos.js', 'js/servidor.js', 'js/variantes.js',
@@ -10,7 +10,7 @@ const BASE = [
 
 self.addEventListener('install', (e) => {
   // Descarga todo fresco (sin usar copias viejas del navegador) y se activa de inmediato.
-  e.waitUntil(caches.open(VERSION).then((c) => Promise.all(BASE.map((u) => fetch(new Request(u, { cache: 'reload' })).then((r) => { if (!r.ok) throw new Error(u); return c.put(u, r); })))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => Promise.all(BASE.map((u) => fetch(new Request(u, { cache: 'reload' })).then((r) => { if (!r.ok) throw new Error(u); return c.put(u, r.redirected ? new Response(r.body, { headers: r.headers }) : r); })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -21,7 +21,10 @@ self.addEventListener('activate', (e) => {
 // Cuando la app pide algo "fresco" (cache: no-cache, p. ej. el catálogo inicial) se trae de internet.
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const u = new URL(req.url);
+  if (req.method !== 'GET' || u.origin !== location.origin) return;
+  // Cuando el servidor vive en la misma dirección que la app, sus respuestas y los tickets de clientes nunca se guardan
+  if (req.cache === 'no-store' || req.headers.has('Authorization') || u.pathname.startsWith('/t/')) return;
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     const fresco = req.cache === 'no-cache' || req.cache === 'reload';

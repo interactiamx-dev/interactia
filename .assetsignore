@@ -1,0 +1,13 @@
+# Lo que el servidor de Cloudflare NO publica junto con la app
+*
+!/index.html
+!/manifest.webmanifest
+!/sw.js
+!/js
+!/js/**
+!/css
+!/css/**
+!/config
+!/config/**
+!/icons
+!/icons/**

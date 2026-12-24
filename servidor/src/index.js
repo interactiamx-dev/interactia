@@ -81,7 +81,7 @@ export class Negocio extends DurableObject {
   async ruta(req, r, u) {
     const leer = async () => { try { const b = await req.json(); exige(b && typeof b === 'object', 'Datos no válidos'); return b; } catch (e) { throw e instanceof Falla ? e : new Falla(400, 'Datos no válidos'); } };
     switch (r) {
-      case 'GET /estado': return { servidor: 'interactia', version: 3, reclamado: !!this.conf('negocio') };
+      case 'GET /estado': return { servidor: 'interactia', version: 4, reclamado: !!this.conf('negocio'), perfil: this.env.PERFIL || '' };
       // El primer aparato que se conecta es el del dueño; después ya nadie puede hacerlo así
       case 'POST /reclamar': {
         const b = await leer(), negocio = texto(b.negocio, 80, 'negocio'), a = await this.alta('dueno', texto(b.nombre, 60, 'nombre'));
