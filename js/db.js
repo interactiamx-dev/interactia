@@ -37,8 +37,9 @@ async function una(tabla, modo, fn) {
 
 export const todos = (t) => una(t, 'readonly', (s) => s.getAll());
 export const obtener = (t, id) => una(t, 'readonly', (s) => s.get(id));
-export const guardar = (t, v) => una(t, 'readwrite', (s) => s.put(v));
-export const borrar = (t, id) => una(t, 'readwrite', (s) => s.delete(id));
+const avisar = (t, id) => (r) => { globalThis.dispatchEvent?.(new CustomEvent('datos-guardados', { detail: { t, id } })); return r; };
+export const guardar = (t, v) => una(t, 'readwrite', (s) => s.put(v)).then(avisar(t, v.id));
+export const borrar = (t, id) => una(t, 'readwrite', (s) => s.delete(id)).then(avisar(t, id));
 export const vaciar = (t) => una(t, 'readwrite', (s) => s.clear());
 
 export async function ajuste(id, defecto = null) { return (await obtener('ajustes', id))?.valor ?? defecto; }

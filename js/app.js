@@ -4,6 +4,7 @@ import { elegirClienteRecibo } from './views/clientes.js';
 import { ponerClienteEnRecibo, reciboConMonofocal, clienteDelRecibo, reciboRequiereCliente, nombreClienteRecibo } from './views/venta.js';
 import { cargarPersonal, guardarPersonal, pedirAcceso, puedeVer, codigoValido, hashPin, nuevaSal, leerPregunta, respuestaValida, etiquetaSucursal } from './acceso.js';
 import { diasDesdeRespaldo } from './respaldo.js';
+import { iniciarSinc } from './sinc.js';
 import * as db from './db.js';
 import { asegurarPerfil } from './perfil.js';
 import { copiaAutomatica, respaldarAhora } from './drive.js';
@@ -98,6 +99,15 @@ async function iniciar() {
     if (e.data === 'ver-pagos' || e.data === 'ver-recibos') { ver = e.data.slice(4); mostrarPagos(); }
   });
   addEventListener('online', servidorAlDia); document.addEventListener('visibilitychange', () => { if (!document.hidden) servidorAlDia(); });
+  // Datos compartidos: lo que llega de otro celular se muestra cuando no estorba
+  iniciarSinc(); let llego = null, tocado = 0;
+  ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, () => { tocado = Date.now(); }, { passive: true }));
+  addEventListener('datos-compartidos', (e) => { if (e.detail.includes('ajustes')) reinicio.pedir(); if (!document.querySelector('#contenido .cuadricula')) llego = true; mostrarLlegado(); }); // el Mostrador se refresca solo
+  const mostrarLlegado = () => {
+    if (!llego || document.querySelector('.modal-fondo, .pin') || document.activeElement?.matches?.('input, textarea, select') || Date.now() - tocado < 10000) return;
+    llego = null; if (!hayEmpleados || usuario) mostrar(actual);
+  };
+  setInterval(mostrarLlegado, 3000);
   setInterval(servidorAlDia, 5 * 60000); setTimeout(servidorAlDia, 2500);
   const pagosHoy = () => { if (hayEmpleados && !usuario) return; revisarRecordatorios(cfg, usuario, avisoPagos).catch((e) => console.warn('Recordatorios:', e)); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) pagosHoy(); });
@@ -209,12 +219,9 @@ async function iniciar() {
   if (personal.length) { await entrar(personal); } else { await mostrar(location.hash.slice(1)); mostrarPagos(); }
 }
 
-iniciar();
-
-if ('serviceWorker' in navigator) {
-  const teniaControl = !!navigator.serviceWorker.controller;
-  // Las versiones nuevas se ponen solas, en un momento en que no estorben: en la pantalla del PIN
-  // o tras un rato sin tocar nada, y nunca con una ventana abierta (un cobro a medias).
+// La app se vuelve a abrir sola (versión nueva o cambios del negocio) en un momento que no estorbe: en la pantalla
+// del PIN o tras un rato sin tocar nada, y nunca con una ventana abierta (un cobro a medias).
+const reinicio = (() => {
   let pendiente = false, ultimoToque = Date.now();
   ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, () => { ultimoToque = Date.now(); }, { passive: true }));
   const aplicar = () => {
@@ -223,8 +230,15 @@ if ('serviceWorker' in navigator) {
     const escribiendo = document.activeElement?.matches?.('input, textarea, select');
     if (enPin || (!escribiendo && Date.now() - ultimoToque > 2 * 60000)) { pendiente = false; location.reload(); }
   };
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (teniaControl) { pendiente = true; aplicar(); } });
   setInterval(aplicar, 5000);
+  return { pedir() { pendiente = true; aplicar(); } };
+})();
+
+iniciar();
+
+if ('serviceWorker' in navigator) {
+  const teniaControl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (teniaControl) reinicio.pedir(); });
   addEventListener('load', async () => {
     try {
       const reg = await navigator.serviceWorker.register('sw.js');

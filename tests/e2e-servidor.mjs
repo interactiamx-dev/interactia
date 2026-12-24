@@ -22,10 +22,10 @@ async function aparato(quien, rol) {
     await d.guardarAjuste('sucursales', [{ id: 's1', nombre: 'Plaza Bravo' }]); await d.guardarAjuste('avisos_conf', { activo: true, negocio: 'MX Óptica' });
     await d.guardar('clientes', { id: 'c1', nombre: 'Ale Prueba', telefono: '2290000000' });
     await d.guardar('categorias', { id: 'k', nombre: 'Accesorios', orden: 1 }); await d.guardar('productos', { id: 'p', nombre: 'Estuche QA', precio: 5000, costo: 0, activo: true, categoriaId: 'k' });
-    const l = []; for (const [n, r, pin, suc] of [['Gus', 'dueno', '1111', 'todas'], ...(rol === 'dueno' ? [] : [[nombre, rol, '2222', rol === 'vendedor' ? 's1' : 'todas']])]) l.push({ ...(await a.crearEmpleado(l, { nombre: n, rol: r, pin })), sucursal: suc });
+    const l = []; for (const [n, r, pin, suc] of [['Gus', 'dueno', '1111', 'todas'], ['Adi', 'administrador', '2222', 'todas'], ['Ana', 'vendedor', '3333', 's1']]) l.push({ ...(await a.crearEmpleado(l, { nombre: n, rol: r, pin })), sucursal: suc });
     await a.guardarPersonal(l);
   }, [quien, rol]);
-  p.entrar = async () => { await p.goto(base + '#venta'); await p.reload(); await p.waitForSelector('.pin'); for (const n of rol === 'dueno' ? '1111' : '2222') await p.click(`.pin-teclado button[aria-label="${n}"]`); await p.waitForSelector('.pin', { state: 'detached' }); };
+  p.entrar = async () => { await p.goto(base + '#venta'); await p.reload(); await p.waitForSelector('.pin'); for (const n of { dueno: '1111', administrador: '2222', vendedor: '3333' }[rol]) await p.click(`.pin-teclado button[aria-label="${n}"]`); await p.waitForSelector('.pin', { state: 'detached' }); };
   p.foto = (n) => (process.env.FOTOS ? p.screenshot({ path: `${process.env.FOTOS}/srv-${n}.png` }) : null);
   p.pagina = async () => { await p.evaluate(() => { location.hash = '#ajustes/servidor'; }); await p.waitForSelector('text=/Conectar este aparato|Este aparato/'); };
   p.unir = async (boton, campo) => { await p.pagina(); await p.fill('input[type=url]', U); await p.click('.btn:text-is("Continuar")'); await p.waitForSelector(`.modal:has-text("${boton}")`); await p.fill('.modal input[type=text]', campo); await p.click('.modal .btn:text-is("Conectar")'); };

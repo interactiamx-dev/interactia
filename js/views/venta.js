@@ -59,7 +59,8 @@ export default {
 
     const [prodsTodos, categoriasSin, cuentas0] = await Promise.all([db.todos('productos'), db.todos('categorias'), db.todos('cuentas')]);
     const categorias = ordenarCategorias(categoriasSin);
-    const productos = prodsTodos.filter((p) => p.activo !== false).sort((a, b) => (a.orden ?? 1e9) - (b.orden ?? 1e9) || (a.creado || '').localeCompare(b.creado || '') || a.nombre.localeCompare(b.nombre, 'es'));
+    const aLaVenta = (lista) => lista.filter((p) => p.activo !== false).sort((a, b) => (a.orden ?? 1e9) - (b.orden ?? 1e9) || (a.creado || '').localeCompare(b.creado || '') || a.nombre.localeCompare(b.nombre, 'es'));
+    const productos = aLaVenta(prodsTodos);
     const porId = new Map(productos.map((p) => [p.id, p]));
     const mio = (r) => puedeVerRegistro(cfg, ctx.usuario, r); // el vendedor solo ve lo de su sucursal
     const deQuien = (r) => (esJefe(cfg, ctx.usuario) ? [r.sucursal, r.empleado].filter(Boolean).map((x) => ' · ' + x).join('') : '');
@@ -519,6 +520,16 @@ export default {
         h('button', { class: 'btn pend-btn cot', type: 'button', onclick: abrirCotizaciones }, 'Cotizaciones', h('span', { class: 'pend-n' }, String(nc))),
         ...(veRecibos(cfg, ctx.usuario) && porEnviar.length ? [h('button', { class: 'btn pend-btn enviar', type: 'button', onclick: () => abrirRecibos(cfg) }, 'Recibos por enviar', h('span', { class: 'pend-n' }, String(porEnviar.length)))] : []));
     }
+    // Precio o artículo nuevo desde otro celular: se refresca aquí mismo, sin perder la categoría ni lo del recibo
+    const alLlegarDatos = async () => {
+      if (!grid.isConnected) { removeEventListener('datos-compartidos', alLlegarDatos); return; }
+      const [ps, cs] = await Promise.all([db.todos('productos'), db.todos('categorias')]);
+      productos.splice(0, productos.length, ...aLaVenta(ps)); categorias.splice(0, categorias.length, ...ordenarCategorias(cs));
+      porId.clear(); for (const p of productos) porId.set(p.id, p);
+      if (catSel && catSel !== '_sin' && !categorias.some((c) => c.id === catSel)) { catSel = null; filtro = null; }
+      pintarChips(); pintarProductos();
+    };
+    addEventListener('datos-compartidos', alLlegarDatos);
     const alCambiarRecibos = () => { if (pend.isConnected) pintarPend(); else removeEventListener('recibos-por-enviar', alCambiarRecibos); };
     setTimeout(() => addEventListener('recibos-por-enviar', alCambiarRecibos), 0);
     /** Anticipos en filas: primero el pago programado más próximo. */
