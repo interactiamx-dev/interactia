@@ -200,7 +200,11 @@ export default {
       const extras = cfg.flujos.campos_extra?.productos || [];
       const ejesCat = (categorias.find((c) => c.id === (prod ? prod.categoriaId : catPorDefecto)) || {}).ejes || [];
       const ejesCon = ejesCat.filter((x) => x.valores.length);
-      const sucs = cfg.app.sucursales || [];
+      // Existencias por sucursal, se escriben aquí mismo. `era` = lo que se mostró al abrir: se guarda solo la diferencia.
+      const sucs = (cfg.app.sucursales || []).map((x) => x.nombre), titulo = nuevo ? 'Existencia inicial' : 'Existencia actual';
+      const exist = sucs.length > 1
+        ? [...sucs, ...(prod?.stock?.[''] ? [''] : [])].map((s, i) => ({ id: 'exist_' + i, suc: s, era: prod?.stock?.[s] || 0, etiqueta: `${titulo} · ${s || 'Sin asignar'}` }))
+        : [{ id: 'exist_0', suc: sucs[0] || '', era: prod?.existencia || 0, etiqueta: titulo }];
       const campos = [
         { id: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true },
         { id: 'precio', etiqueta: 'Precio de venta (MXN)', tipo: 'dinero' },
@@ -216,16 +220,16 @@ export default {
         { id: 'sku', etiqueta: 'REF / SKU', tipo: 'texto' },
         { id: 'codigo', etiqueta: 'Código de barras', tipo: 'texto' },
         { id: 'seguirInventario', etiqueta: 'Llevar control de existencias', tipo: 'si_no' },
-        ...(nuevo && sucs.length > 1 ? sucs.map((x, i) => ({ id: 'exist_' + i, etiqueta: 'Existencia inicial · ' + x.nombre, tipo: 'numero' })) : [{ id: 'existencia', etiqueta: nuevo ? 'Existencia inicial' : 'Existencia actual (para cambiarla usa Inventario)', tipo: 'numero' }]),
+        ...exist.map((x) => ({ id: x.id, etiqueta: x.etiqueta, tipo: 'numero', ayuda: '0' })),
         { id: 'minimo', etiqueta: 'Avisar cuando queden menos de', tipo: 'numero' },
         { id: 'regalable', etiqueta: 'Se puede dar de regalo (pregunta al vender)', tipo: 'si_no' },
         { id: 'activo', etiqueta: 'Visible en la pantalla de venta', tipo: 'si_no' },
       ];
-      const f = formulario(campos, prod ? { ...prod, regalable: esRegalable(prod, categorias.find((c) => c.id === prod.categoriaId)), tab: ejesCat.length ? (ejesCat.some((x) => x.nombre === prod.tab) ? prod.tab : ejesCat[0].nombre) : '', ...Object.fromEntries(ejesCon.map((x, i) => ['eje_' + i, prod.ejes?.[x.nombre] || ''])), vendidoPor: prod.vendidoPor || 'pieza' } : { vendidoPor: 'pieza', activo: true, impuesto: true, categoriaId: catPorDefecto, tab: tabPorDefecto || ejesCat[0]?.nombre || '' });
+      const f = formulario(campos, prod ? { ...prod, ...Object.fromEntries(exist.map((x) => [x.id, x.era || null])), regalable: esRegalable(prod, categorias.find((c) => c.id === prod.categoriaId)), tab: ejesCat.length ? (ejesCat.some((x) => x.nombre === prod.tab) ? prod.tab : ejesCat[0].nombre) : '', ...Object.fromEntries(ejesCon.map((x, i) => ['eje_' + i, prod.ejes?.[x.nombre] || ''])), vendidoPor: prod.vendidoPor || 'pieza' } : { vendidoPor: 'pieza', activo: true, impuesto: true, categoriaId: catPorDefecto, tab: tabPorDefecto || ejesCat[0]?.nombre || '' });
       const ev = editorVariantes(prod?.variantes);
       const ei = editorImagen(prod || {});
       const fe = extras.length ? formulario(extras, prod?.extra || {}) : null;
-      if (!nuevo) f.campo('existencia').disabled = true; // la existencia solo se cambia con ajustes (queda historial)
+      for (const x of exist) f.campo(x.id).addEventListener('input', () => { f.campo('seguirInventario').checked = true; }); // si escribe cuántas hay, es que quiere llevar la cuenta
       abrirModal({
         titulo: nuevo ? 'Nuevo artículo' : 'Editar artículo',
         cuerpo: h('div', {}, f.el, h('h3', {}, 'Imagen o icono'), ei.el, h('h3', {}, 'Colores y tonos'), ev.el, fe?.el ? h('div', {}, h('h3', {}, 'Datos adicionales'), fe.el) : null),
@@ -240,17 +244,18 @@ export default {
             const v = f.leer();
             if (!v.precioAbierto && v.precio <= 0 && !(await confirmar('El precio es $0.00. ¿Guardar así?', { si: 'Guardar así' }))) return false;
             if (v.sku && productos.some((p) => p.id !== prod?.id && p.sku && p.sku === v.sku)) { toast('Ya existe otro producto con esa REF', 'error'); return false; }
+            if (exist.some((x) => v[x.id] < 0 && v[x.id] !== x.era)) { toast('La existencia no puede ser menor que cero', 'error'); return false; }
             const base = prod || { id: uid(), creado: new Date().toISOString(), existencia: 0 };
             const ejesV = { ...(base.ejes || {}) };
             ejesCon.forEach((x, i) => { if (v['eje_' + i]) ejesV[x.nombre] = v['eje_' + i]; else delete ejesV[x.nombre]; });
             for (let i = 0; i < ejesCon.length; i++) delete v['eje_' + i];
-            const inicial = !nuevo ? [] : sucs.length > 1 ? sucs.map((x, i) => [x.nombre, v['exist_' + i] || 0]) : [[sucs[0]?.nombre || '', v.existencia || 0]];
-            for (let i = 0; i < sucs.length; i++) delete v['exist_' + i];
+            const cambios = exist.map((x) => [x.suc, v[x.id] === null ? 0 : v[x.id] - x.era]); // vacío = no lo tocó
+            for (const x of exist) delete v[x.id];
             const p = { ...base, ...v, ejes: ejesV, categoriaId: v.categoriaId || null, existencia: 0, stock: {}, minimo: v.minimo ?? 0, extra: fe ? fe.leer() : base.extra || {}, variantes: ev.leer(), ...ei.leer() };
             await db.transaccion(['productos', 'movimientos'], async (tx) => {
               if (!nuevo) { const hoy = await tx.obtener('productos', p.id); p.existencia = hoy?.existencia || 0; p.stock = hoy?.stock || {}; } // pudo venderse algo mientras editabas
               await tx.guardar('productos', p);
-              for (const [sucursal, cantidad] of inicial) if (cantidad) await mover(tx, p, { cantidad, sucursal, tipo: 'inicial', motivo: 'Existencia inicial', empleado: ctx.usuario?.nombre || '' });
+              for (const [sucursal, cantidad] of cambios) if (cantidad) await mover(tx, p, { cantidad, sucursal, tipo: nuevo ? 'inicial' : 'ajuste', motivo: nuevo ? 'Existencia inicial' : 'Cambio desde Catálogo', empleado: ctx.usuario?.nombre || '' });
             });
             toast('Artículo guardado', 'ok'); await cargar();
           } },
