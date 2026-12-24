@@ -3,9 +3,9 @@
 import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import assert from 'node:assert/strict';
 const { chromium } = createRequire(import.meta.url)('playwright');
 import { servir } from '../tools/servir.mjs';
-const base = 'http://localhost:8098/', U = 'http://127.0.0.1:8797', dir = mkdtempSync(join(tmpdir(), 'interactia-')), paso = (t) => console.log('✓', t);
-const web = await servir(8098);
-const w = spawn('npx', ['wrangler', 'dev', '--local', '--port', '8797', '--inspector-port', '9297', '--ip', '127.0.0.1', '--persist-to', dir, '--var', 'LOCAL:1', '--var', 'ORIGENES:http://localhost:8098', '--show-interactive-dev-session=false'], { cwd: 'servidor', detached: true, stdio: 'ignore', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } });
+const base = 'http://localhost:8092/', U = 'http://127.0.0.1:8797', dir = mkdtempSync(join(tmpdir(), 'interactia-')), paso = (t) => console.log('✓', t);
+const web = await servir(8092);
+const w = spawn('npx', ['wrangler', 'dev', '--local', '--port', '8797', '--inspector-port', '9297', '--ip', '127.0.0.1', '--persist-to', dir, '--var', 'LOCAL:1', '--var', 'ORIGENES:http://localhost:8092', '--show-interactive-dev-session=false'], { cwd: 'servidor', detached: true, stdio: 'ignore', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } });
 const browser = await chromium.launch(); const errores = [];
 const hasta = async (f, que) => { for (let i = 0; i < 80; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 150)); } throw new Error('no llegó: ' + que); };
 async function aparato(quien, precio, extra) {
