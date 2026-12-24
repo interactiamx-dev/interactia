@@ -98,6 +98,14 @@ try {
   await gus.click('.chip:text-is("Centro")'); await gus.click('.chip:text-is("Historial")'); await gus.waitForSelector('.fila-lista:has-text("Llegó de Plaza Bravo")'); await foto(gus, 'historial'); await todos();
   paso('inventario por sucursal: vender y surtir a la vez cuadra, y cancelar dos veces regresa una sola pieza');
 
+  // Existencia escrita en el artículo: por sucursal, y si se vende mientras se edita la venta no se pierde
+  await gus.evaluate(() => { location.hash = '#catalogo'; }); await gus.fill('main input[type=search]', 'Estuche QA'); await gus.click('button[aria-label="Editar Estuche QA"]');
+  const ex = (s) => gus.locator('.modal label.campo', { hasText: 'Existencia actual · ' + s }).locator('input'); assert.deepEqual([await ex('Plaza Bravo').inputValue(), await ex('Centro').inputValue()], ['33', '21']);
+  await ex('Plaza Bravo').fill('40'); await ex('Centro').scrollIntoViewIfNeeded(); await foto(gus, 'existencia'); await serv(gus, 'ajustarExistencia', pid, 'restar', 1, 'Venta mientras edita', 'Plaza Bravo');
+  await gus.click('.modal-acciones .btn:text-is("Guardar")'); await gus.waitForSelector('.modal', { state: 'detached' }); assert.deepEqual([(await inv(gus))['Plaza Bravo'], (await inv(gus)).Centro], [39, 21]);
+  assert.ok((await gus.db('todos', 'movimientos')).some((m) => m.motivo === 'Cambio desde Catálogo' && m.cantidad === 7)); await serv(gus, 'ajustarExistencia', pid, 'fijar', 33, 'Regresa', 'Plaza Bravo'); await todos();
+  paso('la existencia se escribe en el artículo, por sucursal, y queda en el historial');
+
   // Orden de clientes: el de la venta más reciente primero, no alfabético
   await gus.db('guardar', 'clientes', { id: 'c2', nombre: 'Aaa', telefono: '2291111111', creado: '2026-01-01T00:00:00Z' }); await gus.db('guardar', 'clientes', { id: 'c3', nombre: 'Bbb', telefono: '2292222222', creado: '2026-02-01T00:00:00Z' });
   await gus.db('guardar', 'ventas', { ...(await gus.ventas())[0], id: 'vc3', clienteId: 'c3', clienteNombre: 'Bbb', fecha: '2026-03-01T00:00:00Z' });
