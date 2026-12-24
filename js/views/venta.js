@@ -1,3 +1,4 @@
+import { existenciaEn } from '../existencias.js';
 import * as db from '../db.js';
 import { elegirVariante } from '../variantes.js';
 import { visualArticulo } from '../imagen.js';
@@ -254,10 +255,11 @@ export default {
     }
     function revisarExistencia(p, extra) {
       if (!p.seguirInventario) return true;
+      const hay = existenciaEn(p, cfg.app.sucursales.find((s) => s.id === carrito.sucursalId)?.nombre);
       const total = enCarrito(p.id) + extra;
-      if (total <= (p.existencia || 0)) return true;
-      if (fl.vender_sin_existencia === false) { toast(`Solo hay ${num(p.existencia)} de ${p.nombre}`, 'error'); return false; }
-      toast(`Ojo: solo hay ${num(p.existencia)} de ${p.nombre} en inventario`, 'aviso');
+      if (total <= hay) return true;
+      if (fl.vender_sin_existencia === false) { toast(`Solo hay ${num(hay)} de ${p.nombre}`, 'error'); return false; }
+      toast(`Ojo: solo hay ${num(hay)} de ${p.nombre} en inventario`, 'aviso');
       return true;
     }
 

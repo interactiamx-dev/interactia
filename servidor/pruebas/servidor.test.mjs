@@ -123,6 +123,11 @@ test('ventas: cada sucursal lo suyo, costos solo para jefes y ningún pago se pi
   // Una versión vieja que solo movió las fechas no deshace el cobro; una cancelación no se deshace
   await sinc(T.vend, 0, [venta('va', 'Bravo', { programados: [{ fecha: '2027-02-02' }] })]); assert.equal((await de(T.dueno)).m.get('va').estado, 'completada');
   await sinc(T.admin, 0, [venta('vc', 'Bravo', { estado: 'cancelada' })]); await sinc(T.vend, 0, [{ ...cobro('tres'), id: 'vc', d: { ...cobro('tres').d, id: 'vc' } }]); const vc = (await de(T.dueno)).m.get('vc'); assert.equal(vc.estado, 'cancelada'); assert.equal(vc.pagos.length, 2);
+  // Inventario: movimientos por sucursal, sin repetir ni cambiar uno ya anotado
+  const mov = (id, sucursal, cantidad, tipo = 'venta') => ({ t: 'movimientos', id, d: { id, productoId: 'p1', cantidad, sucursal, tipo, fecha: '2026-12-24T10:00:00Z' } }), inv = async (tk) => { const m = {}; let d = 0; for (;;) { const r = await sinc(tk, d); r.cambios.forEach((c) => c.t === 'movimientos' && c.d && (m[c.id] = c.d.cantidad)); d = r.v; if (!r.mas) return m; } };
+  await sinc(T.dueno, 0, [mov('base-p1', '', 10, 'base'), mov('i1', 'Centro', 4)]); assert.deepEqual(await inv(T.vend), { 'base-p1': 10 });
+  assert.equal((await sinc(T.admin, 0, [mov('base-p1', '', 99, 'base')])).cambios.filter((c) => c.id === 'base-p1').at(-1).d.cantidad, 10); assert.equal((await sinc(T.admin, 0, [mov('base-p9', '', 5, 'base')])).rechazados[0].d, null);
+  await sinc(T.vend, 0, [mov('i2', 'Bravo', -1)]); await sinc(T.admin, 0, [mov('i2', 'Bravo', -7)]); assert.equal((await sinc(T.vend, 0, [{ t: 'movimientos', id: 'i2', d: null }])).rechazados[0].d.cantidad, -1); assert.deepEqual(await inv(T.dueno), { 'base-p1': 10, i1: 4, i2: -1 });
   // Clientes: cada sucursal los suyos; el que no tiene se queda con la de su compra; al moverlo, deja de verse
   const cli = (id, x) => ({ t: 'clientes', id, d: { id, nombre: id, creado: '2026-12-24', ...x } }), suyos = async (tk) => { const m = new Map(); let d = 0; for (;;) { const r = await sinc(tk, d); r.cambios.forEach((c) => c.t === 'clientes' && (c.d ? m.set(c.id, c.d.sucursal) : m.delete(c.id))); d = r.v; if (!r.mas) return Object.fromEntries(m); } };
   const rc = await sinc(T.vend, 0, [cli('kv')]); assert.equal(rc.cambios.find((c) => c.id === 'kv').d.sucursal, 'Bravo');

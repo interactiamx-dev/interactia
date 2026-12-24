@@ -1,6 +1,6 @@
 // Datos compartidos entre los aparatos: catálogo, configuración, clientes, ventas, anticipos y cotizaciones.
 // Cada cosa lleva un número de cambio; un aparato pide "lo que cambió desde el número tal".
-const TABLAS = ['productos', 'categorias', 'proveedores', 'ajustes', 'clientes', 'ventas', 'cuentas'], CON_SUCURSAL = ['clientes', 'ventas', 'cuentas'];
+const TABLAS = ['productos', 'categorias', 'proveedores', 'ajustes', 'clientes', 'ventas', 'cuentas', 'movimientos'], CON_SUCURSAL = ['clientes', 'ventas', 'cuentas', 'movimientos'];
 const AJUSTES = ['negocio', 'formas_pago', 'descuentos', 'roles', 'sucursales', 'personal', 'arranque'];
 const SOLO_DUENO = ['negocio', 'roles', 'arranque'];
 const MAX_DOC = 900_000, MAX_DOCS = 300_000, MAX_CAMBIOS = 500, PAGINA = 700_000;
@@ -47,6 +47,7 @@ export class Datos {
   toca(a, alcance, f) {
     if (alcance === '*' || !CON_SUCURSAL.includes(f.tabla) || !f.datos) return true;
     if (alcance && f.suc === alcance) return true;
+    if (f.tabla === 'movimientos' && !f.suc) return true; // existencia sin asignar: cuenta para todas las sucursales
     return f.aparato === a.id && (f.tabla !== 'clientes' || !f.suc || !alcance); // un cliente que pasó a otra sucursal deja de verse
   }
   guardar(t, id, d, v, aparato) {
@@ -58,7 +59,7 @@ export class Datos {
     if (rol !== 'vendedor') return d;
     if (CON_SUCURSAL.includes(t) && d) return sinCosto(d);
     if (t === 'proveedores') return undefined;
-    if (t === 'productos' && d) { const { costo, ...sin } = d; return sin; }
+    if (t === 'productos' && d) { const { costo, existencia, stock, ...sin } = d; return sin; }
     return d;
   }
   /** El celular del vendedor no conoce los costos: se ponen aquí para que tu utilidad salga bien. */
@@ -69,8 +70,9 @@ export class Datos {
   /** Motivo por el que no se acepta un cambio, o null si está bien. */
   rechazo(rol, t, id, d) {
     if (t === 'ventas' && !d) return rol === 'dueno' ? null : 'Las ventas no se borran: cancélalas';
+    if (t === 'movimientos' && rol !== 'dueno' && (!d || d.tipo === 'base')) return ' ';
     if (t === 'clientes' && !d && rol === 'vendedor') return 'Solo el dueño o el administrador puede eliminar clientes';
-    if (['clientes', 'ventas', 'cuentas'].includes(t)) return null;
+    if (CON_SUCURSAL.includes(t)) return null;
     if (rol === 'vendedor') return 'Eso se cambia en el celular del dueño o del administrador';
     if (rol !== 'dueno' && t === 'ajustes') {
       if (!d || SOLO_DUENO.includes(id)) return 'Eso solo se cambia en el celular del dueño';
@@ -83,6 +85,7 @@ export class Datos {
     if (!c || !TABLAS.includes(c.t) || typeof c.id !== 'string' || !c.id || c.id.length > 80) return false;
     if (c.t === 'ajustes' && !AJUSTES.includes(c.id)) return false;
     if (c.t === 'ajustes' && c.id === 'personal' && c.d && !Array.isArray(c.d.valor)) return false;
+    if (c.t === 'movimientos' && c.d && !(Number.isFinite(c.d.cantidad) && typeof c.d.productoId === 'string')) return false;
     if (c.t === 'cuentas' && c.d && c.d.tipo !== 'cotizacion') return false;
     if (c.t === 'ventas' && c.d && !(Array.isArray(c.d.lineas) && Array.isArray(c.d.pagos) && Number.isSafeInteger(c.d.total))) return false;
     return c.d === null || (typeof c.d === 'object' && !Array.isArray(c.d) && c.d.id === c.id);
@@ -103,8 +106,9 @@ export class Datos {
       const fila = this.sql.exec('SELECT tabla, datos, aparato, suc FROM docs WHERE tabla=? AND id=?', c.t, c.id).toArray()[0], actual = fila?.datos ? JSON.parse(fila.datos) : null;
       // Un recibo que ya no le toca se acepta igual: si trae su clave (imposible de adivinar) es que lo tuvo, y rechazarlo perdería un cobro
       // Pruebas de antes de "empezar en tiempo real" que venían atrasadas en otro aparato
-      if (!actual && c.d && a.rol !== 'dueno' && ['clientes', 'ventas', 'cuentas'].includes(c.t) && ((c.d.fecha || c.d.creado || '9') < arranque || (fila && c.t === 'ventas'))) { rechazados.push({ t: c.t, id: c.id, d: null, motivo: '' }); continue; }
+      if (!actual && c.d && a.rol !== 'dueno' && CON_SUCURSAL.includes(c.t) && ((c.d.fecha || c.d.creado || '9') < arranque || (fila && ['ventas', 'movimientos'].includes(c.t)))) { rechazados.push({ t: c.t, id: c.id, d: null, motivo: '' }); continue; }
       let d = c.d;
+      if (d && actual && c.t === 'movimientos') { corregidos.push({ t: c.t, id: c.id, d: actual }); continue; } // un movimiento ya anotado no se cambia ni se cuenta dos veces
       if (d && CON_SUCURSAL.includes(c.t) && a.rol === 'vendedor') d = this.conCostos(d, actual);
       if (d && c.t === 'clientes') {
         // El vendedor no cambia de sucursal a un cliente; el que da de alta es de la suya
@@ -115,7 +119,7 @@ export class Datos {
       const datos = d && JSON.stringify(d), motivo = this.rechazo(a.rol, c.t, c.id, c.d);
       // Demasiado grande: no se comparte, pero el aparato lo conserva
       if (!motivo && datos?.length > MAX_DOC) { rechazados.push({ t: c.t, id: c.id, conservar: true, motivo: 'Una imagen es demasiado grande para compartirla' }); continue; }
-      if (motivo) { rechazados.push({ t: c.t, id: c.id, d: this.visible(a.rol, c.t, actual) ?? null, motivo }); continue; }
+      if (motivo) { rechazados.push({ t: c.t, id: c.id, d: this.visible(a.rol, c.t, actual) ?? null, motivo: motivo.trim() }); continue; }
       if (datos === (actual && JSON.stringify(actual))) continue;
       if (!fila) { const n = (this.conf('docs') ?? this.sql.exec('SELECT COUNT(*) n FROM docs').one().n) + 1; if (n > MAX_DOCS) throw new Falla(429, 'Hay demasiados datos guardados'); this.conf('docs', n); }
       this.guardar(c.t, c.id, d, ++v, a.id);

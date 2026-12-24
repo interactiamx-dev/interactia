@@ -16,6 +16,7 @@ async function aparato(quien, precio, extra) {
     await d.guardar('categorias', { id: 'k', nombre: 'Accesorios', orden: 1 }); await d.guardar('productos', { id: 'p', nombre: 'Estuche QA', precio, costo: 1234, existencia: precio / 100, activo: true, categoriaId: 'k' });
     if (extra) await d.guardar('productos', { id: 'viejo', nombre: extra, precio: 100, costo: 0, activo: true, categoriaId: 'k' });
     await d.guardar('ventas', { id: 'v' + precio, folio: 1, fecha: new Date().toISOString(), estado: 'completada', lineas: [], pagos: [], total: 1, subtotal: 1 });
+    await d.borrar('ajustes', 'inv_base'); // como un celular que viene de antes: existencias contadas sin movimientos
     const l = []; for (const [n, r, pin] of [['Gus', 'dueno', '1111'], ['Ana', 'vendedor', '2222']]) l.push({ ...(await a.crearEmpleado(l, { nombre: n, rol: r, pin })), id: n, sucursal: 'todas' }); await a.guardarPersonal(l);
   }, [precio, extra]);
   p.entrar = async (pin) => { await p.waitForSelector('.pin'); for (const n of pin) await p.click(`.pin-teclado button[aria-label="${n}"]`); await p.waitForSelector('.pin', { state: 'detached' }); };
@@ -35,7 +36,7 @@ try {
   for (const p of [adi, ana]) { const x = await p.prods(); assert.deepEqual(Object.keys(x), ['Estuche QA']); assert.equal(x['Estuche QA'].precio, 5000); }
   await adi.sinc();
   assert.deepEqual((await adi.db('todos', 'ventas')).map((v) => v.id).sort(), ['v100', 'v200', 'v5000']);
-  assert.equal((await adi.prods())['Estuche QA'].costo, 1234); assert.equal('costo' in (await ana.prods())['Estuche QA'], false); assert.equal((await ana.prods())['Estuche QA'].existencia, 2);
+  assert.equal((await adi.prods())['Estuche QA'].costo, 1234); assert.equal('costo' in (await ana.prods())['Estuche QA'], false); assert.equal((await ana.prods())['Estuche QA'].existencia, 50);
   paso('el catálogo del dueño llega a los tres; al vendedor sin costos, y las ventas de todos se juntan');
 
   // Como quedó un celular con la versión 0.9.58: conectado, pero sin ventas compartidas y con las suyas sin mandar

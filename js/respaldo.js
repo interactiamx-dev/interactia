@@ -1,8 +1,9 @@
 // Respaldo: guarda todos los datos en un archivo que tú conservas (y puedes subir a tu Drive).
 import * as db from './db.js';
 import { descargar, sello, aCSV, uid } from './util.js';
+import { mover, recalcular } from './existencias.js';
 
-export const VERSION_APP = '0.9.60';
+export const VERSION_APP = '0.9.61';
 
 export async function armarRespaldo() {
   const datos = {};
@@ -30,10 +31,10 @@ export async function restaurarRespaldo(r) {
   // De un jalón: si algo falla a la mitad no queda nada borrado (y nada a medias se comparte con los demás aparatos)
   await db.transaccion(db.TABLAS, async (tx) => {
     const sinc = await tx.obtener('ajustes', 'sinc'), arranque = (await tx.obtener('ajustes', 'arranque'))?.valor || '', propios = [];
-    if (sinc) for (const id of ['sinc', 'letra', 'folio', 'folio_cot', 'arranque']) { const a = await tx.obtener('ajustes', id); if (a) propios.push(a); }
+    if (sinc) for (const id of ['sinc', 'letra', 'folio', 'folio_cot', 'arranque', 'inv_base']) { const a = await tx.obtener('ajustes', id); if (a) propios.push(a); }
     for (const t of db.TABLAS) {
       // Con los aparatos conectados, un respaldo viejo no borra ni regresa ventas, clientes o cotizaciones: solo repone las que falten
-      if (sinc && ['ventas', 'clientes', 'cuentas'].includes(t)) {
+      if (sinc && ['ventas', 'clientes', 'cuentas', 'movimientos'].includes(t)) {
         const hay = new Set((await tx.todos(t)).map((x) => x.id));
         for (const v of r.datos[t]) if (!hay.has(v.id) && (v.fecha || v.creado || '9') >= arranque) await tx.guardar(t, v);
         continue;
@@ -42,6 +43,7 @@ export async function restaurarRespaldo(r) {
       for (const v of r.datos[t]) if (t !== 'ajustes' || !['sinc', 'letra'].includes(v.id)) await tx.guardar(t, v);
     }
     for (const a of propios) await tx.guardar('ajustes', a);
+    if (sinc) { await recalcular(tx); await tx.guardar('ajustes', { id: 'inv_base', valor: true }); }
   });
   await db.guardarAjuste('ultimo_respaldo', new Date().toISOString());
 }
@@ -95,11 +97,13 @@ async function cargarArchivo(ruta, { omitirExistentes }) {
       continue;
     }
     cuenta.productos++;
-    await db.guardar('productos', {
+    const nuevo = {
       id: uid(), nombre: p.nombre, categoriaId: ids[p.categoria] || null, precio: Math.round((p.precio || 0) * 100), costo: Math.round((p.costo || 0) * 100),
       vendidoPor: p.vendidoPor || 'pieza', precioAbierto: !!p.precioAbierto, impuesto: p.impuesto !== false, sku: p.sku || '', codigo: p.codigo || '',
       seguirInventario: !!p.seguir, existencia: p.existencia || 0, minimo: p.minimo || 0, activo: p.activo !== false, extra: p.extra || {}, variantes: p.variantes || null, grupo: p.grupo || '', icono: p.icono || '', orden: p.orden ?? null, creado: ahora,
-    });
+    };
+    const n = nuevo.existencia; nuevo.existencia = 0; nuevo.stock = {};
+    await db.transaccion(['productos', 'movimientos'], async (tx) => { await tx.guardar('productos', nuevo); if (n) await mover(tx, nuevo, { id: 'base-' + nuevo.id, cantidad: n, tipo: 'base', motivo: 'Existencia inicial' }); });
   }
   for (const c of ej.clientes || []) { cuenta.clientes++; await db.guardar('clientes', { id: uid(), ...c, extra: c.extra || {}, creado: ahora }); }
   return cuenta;
@@ -125,13 +129,7 @@ export async function limpiarPruebas() {
   const ventas = await db.todos('ventas');
   const ids = new Set(ventas.map((v) => v.id));
   const deVenta = (await db.todos('movimientos')).filter((m) => m.ref && ids.has(m.ref));
-  const porProducto = new Map();
-  for (const m of deVenta) porProducto.set(m.productoId, (porProducto.get(m.productoId) || 0) + (Number(m.cantidad) || 0));
-  for (const [id, suma] of porProducto) {
-    const p = await db.obtener('productos', id);
-    if (p) await db.guardar('productos', { ...p, existencia: Math.round(((p.existencia || 0) - suma) * 1000) / 1000 });
-  }
-  for (const m of deVenta) await db.borrar('movimientos', m.id);
+  await db.transaccion(['productos', 'movimientos'], async (tx) => { for (const m of deVenta) await tx.borrar('movimientos', m.id); await recalcular(tx); });
   for (const t of ['ventas', 'cuentas', 'clientes']) await db.vaciar(t);
   await db.guardarAjuste('folio', 0); await db.guardarAjuste('folio_cot', 0);
   await db.guardarAjuste('carrito', null);

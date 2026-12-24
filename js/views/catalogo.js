@@ -1,4 +1,5 @@
 import * as db from '../db.js';
+import { mover } from '../existencias.js';
 import { editorVariantes } from '../variantes.js';
 import { editorImagen, visualArticulo } from '../imagen.js';
 import { h, money, num, abrirModal, confirmar, pedirValor, formulario, toast, uid, norm, icono, ordenarCategorias, enBoton, esRegalable } from '../util.js';
@@ -91,7 +92,7 @@ export default {
       if (!(await confirmar(`¿Copiar “${c.nombre}” con sus ${n} artículo(s)? La copia no repite REF ni código de barras.`, { si: 'Copiar' }))) return;
       const nuevaId = uid();
       await db.guardar('categorias', { ...c, id: nuevaId, nombre: c.nombre + ' (copia)', orden: categorias.length });
-      for (const p of productos.filter((x) => x.categoriaId === c.id)) await db.guardar('productos', { ...p, id: uid(), categoriaId: nuevaId, sku: '', codigo: '', creado: new Date().toISOString() });
+      for (const p of productos.filter((x) => x.categoriaId === c.id)) await db.guardar('productos', { ...p, existencia: 0, stock: {}, id: uid(), categoriaId: nuevaId, sku: '', codigo: '', creado: new Date().toISOString() });
       toast('Categoría copiada', 'ok'); await cargar();
     }
     async function retirarCat(c) {
@@ -114,7 +115,7 @@ export default {
           h('strong', {}, p.nombre), h('div', { class: 'sub' }, [textoPrecio(p), extra].filter(Boolean).join(' · '))),
         accion(p.activo === false ? 'ocultar' : 'ver', p.activo === false ? 'Mostrar en Ventas' : 'Ocultar de Ventas', async () => { await db.guardar('productos', { ...p, activo: p.activo === false, archivado: false }); await cargar(); }),
         accion('editar', `Editar ${p.nombre}`, () => editar(p)),
-        p.precioAbierto ? null : accion('copiar', `Copiar ${p.nombre}`, async () => { await db.guardar('productos', { ...p, id: uid(), nombre: p.nombre + ' (copia)', sku: '', codigo: '', creado: new Date().toISOString() }); toast('Artículo copiado', 'ok'); await cargar(); }),
+        p.precioAbierto ? null : accion('copiar', `Copiar ${p.nombre}`, async () => { await db.guardar('productos', { ...p, existencia: 0, stock: {}, id: uid(), nombre: p.nombre + ' (copia)', sku: '', codigo: '', creado: new Date().toISOString() }); toast('Artículo copiado', 'ok'); await cargar(); }),
         yaVendido
           ? accion('archivar', `Archivar ${p.nombre}`, async () => { await db.guardar('productos', { ...p, activo: false, archivado: true }); toast('Archivado: ya no sale en Ventas, los recibos se conservan', 'ok'); await cargar(); })
           : accion('borrar', `Eliminar ${p.nombre}`, async () => { if (!(await confirmar(`¿Eliminar “${p.nombre}”?`, { si: 'Eliminar', peligro: true }))) return; await db.borrar('productos', p.id); toast('Artículo eliminado'); await cargar(); }));
@@ -199,6 +200,7 @@ export default {
       const extras = cfg.flujos.campos_extra?.productos || [];
       const ejesCat = (categorias.find((c) => c.id === (prod ? prod.categoriaId : catPorDefecto)) || {}).ejes || [];
       const ejesCon = ejesCat.filter((x) => x.valores.length);
+      const sucs = cfg.app.sucursales || [];
       const campos = [
         { id: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true },
         { id: 'precio', etiqueta: 'Precio de venta (MXN)', tipo: 'dinero' },
@@ -214,7 +216,7 @@ export default {
         { id: 'sku', etiqueta: 'REF / SKU', tipo: 'texto' },
         { id: 'codigo', etiqueta: 'Código de barras', tipo: 'texto' },
         { id: 'seguirInventario', etiqueta: 'Llevar control de existencias', tipo: 'si_no' },
-        { id: 'existencia', etiqueta: nuevo ? 'Existencia inicial' : 'Existencia actual (para cambiarla usa Inventario)', tipo: 'numero' },
+        ...(nuevo && sucs.length > 1 ? sucs.map((x, i) => ({ id: 'exist_' + i, etiqueta: 'Existencia inicial · ' + x.nombre, tipo: 'numero' })) : [{ id: 'existencia', etiqueta: nuevo ? 'Existencia inicial' : 'Existencia actual (para cambiarla usa Inventario)', tipo: 'numero' }]),
         { id: 'minimo', etiqueta: 'Avisar cuando queden menos de', tipo: 'numero' },
         { id: 'regalable', etiqueta: 'Se puede dar de regalo (pregunta al vender)', tipo: 'si_no' },
         { id: 'activo', etiqueta: 'Visible en la pantalla de venta', tipo: 'si_no' },
@@ -242,8 +244,14 @@ export default {
             const ejesV = { ...(base.ejes || {}) };
             ejesCon.forEach((x, i) => { if (v['eje_' + i]) ejesV[x.nombre] = v['eje_' + i]; else delete ejesV[x.nombre]; });
             for (let i = 0; i < ejesCon.length; i++) delete v['eje_' + i];
-            const p = { ...base, ...v, ejes: ejesV, categoriaId: v.categoriaId || null, existencia: nuevo ? v.existencia ?? 0 : base.existencia, minimo: v.minimo ?? 0, extra: fe ? fe.leer() : base.extra || {}, variantes: ev.leer(), ...ei.leer() };
-            await db.guardar('productos', p);
+            const inicial = !nuevo ? [] : sucs.length > 1 ? sucs.map((x, i) => [x.nombre, v['exist_' + i] || 0]) : [[sucs[0]?.nombre || '', v.existencia || 0]];
+            for (let i = 0; i < sucs.length; i++) delete v['exist_' + i];
+            const p = { ...base, ...v, ejes: ejesV, categoriaId: v.categoriaId || null, existencia: 0, stock: {}, minimo: v.minimo ?? 0, extra: fe ? fe.leer() : base.extra || {}, variantes: ev.leer(), ...ei.leer() };
+            await db.transaccion(['productos', 'movimientos'], async (tx) => {
+              if (!nuevo) { const hoy = await tx.obtener('productos', p.id); p.existencia = hoy?.existencia || 0; p.stock = hoy?.stock || {}; } // pudo venderse algo mientras editabas
+              await tx.guardar('productos', p);
+              for (const [sucursal, cantidad] of inicial) if (cantidad) await mover(tx, p, { cantidad, sucursal, tipo: 'inicial', motivo: 'Existencia inicial', empleado: ctx.usuario?.nombre || '' });
+            });
             toast('Artículo guardado', 'ok'); await cargar();
           } },
         ],

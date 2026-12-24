@@ -123,6 +123,15 @@ export function abrirGraduacion(cfg, nombre, grad, alGuardar, { sinAdicion = fal
   });
 }
 
+/** Última compra de cada cliente (también anticipos; no cuentan las canceladas). */
+function ultimaVenta(ventas) {
+  const u = new Map();
+  for (const v of ventas) if (v.clienteId && v.estado !== 'cancelada' && v.fecha > (u.get(v.clienteId) || '')) u.set(v.clienteId, v.fecha);
+  return u;
+}
+/** Primero el de la venta más reciente (día y hora). El que no ha comprado se acomoda por cuándo se registró. */
+const recientes = (ventas) => { const u = ultimaVenta(ventas), f = (c) => u.get(c.id) || c.creado || ''; return (a, b) => f(b).localeCompare(f(a)) || a.nombre.localeCompare(b.nombre, 'es'); };
+
 /** Dueño y administrador eligen de qué sucursal es el cliente; el del vendedor es de la suya. */
 const selectorSucursal = (c) => h('select', {}, h('option', { value: '' }, 'La de su primera compra'), sesion.cfg.app.sucursales.map((x) => h('option', { value: x.nombre, selected: x.nombre === c.sucursal }, x.nombre)));
 const sucursalDe = (sel, c) => { const s = sel ? sel.value : c.sucursal || sucursalNueva(); return s || c.sucursal ? { sucursal: s || '' } : {}; };
@@ -239,7 +248,7 @@ export async function elegirClienteRecibo(cfg, o = {}) {
   const optica = perfil === 'optica' || perfil === 'mxoptica';
   const opts = { texto: 'Añadir al recibo', secundario: { texto: 'Añadir cliente', alGuardar: () => toast('Cliente agregado', 'ok') }, sinAdicion: !!o.sinAdicion, quitar: o.actualId ? o.alQuitar : null };
   if (!optica) return abrirFormCliente(cfg, o.actualId ? await db.obtener('clientes', o.actualId) : null, o.alPoner, opts);
-  const todos = (await misClientes()).sort((a, b) => (b.creado || '').localeCompare(a.creado || ''));
+  const todos = (await misClientes()).sort(recientes(await db.todos('ventas')));
   let f = '';
   const lista = h('div', { class: 'lista cli-lista' });
   const poner = (c) => { m.cerrar(); o.alPoner?.(c); };
@@ -307,12 +316,12 @@ export default {
       return { n: vs.length, total: vs.reduce((a, v) => a + v.total, 0), ult: vs.map((v) => v.fecha).sort().pop() };
     }
     function pintar() {
-      const vis = clientes.filter((c) => !q || norm(c.nombre + ' ' + (c.telefono || '')).includes(q)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+      const vis = clientes.filter((c) => !q || norm(c.nombre + ' ' + (c.telefono || '')).includes(q)).sort(recientes(ventas)), ults = ultimaVenta(ventas);
       lista.replaceChildren(...(vis.length ? vis.map((c) => {
-        const r = resumenDe(c);
+        const r = resumenDe(c), ultima = ults.get(c.id);
         return h('button', { class: 'fila-lista', type: 'button', onclick: () => detalle(c) },
-          h('div', {}, h('strong', {}, c.nombre), h('div', { class: 'sub' }, [c.telefono, c.email].filter(Boolean).join(' · ') || 'Sin datos de contacto'), eligeSucursal() ? h('div', { class: 'sub' }, deSucursal(c)) : null),
-          h('div', { class: 'der' }, h('strong', {}, money(r.total)), h('div', { class: 'sub' }, `${r.n} compra${r.n === 1 ? '' : 's'}`)));
+          h('div', { class: 'crece' }, h('strong', {}, c.nombre), h('div', { class: 'sub' }, [c.telefono, c.email].filter(Boolean).join(' · ') || 'Sin datos de contacto'), eligeSucursal() ? h('div', { class: 'sub' }, deSucursal(c)) : null),
+          h('div', { class: 'der' }, h('strong', {}, money(r.total)), h('div', { class: 'sub' }, `${r.n} compra${r.n === 1 ? '' : 's'}`), ultima ? h('div', { class: 'sub' }, fmtFecha(ultima)) : null));
       }) : [h('p', { class: 'vacio' }, clientes.length ? 'No hay resultados.' : 'Todavía no hay clientes. Toca “Nuevo cliente”.')]));
     }
     function detalle(c) {

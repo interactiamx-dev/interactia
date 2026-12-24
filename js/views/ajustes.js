@@ -468,7 +468,7 @@ export default {
         h('div', { class: 'botones-grid' }, h('button', { class: 'btn', type: 'button', onclick: con(async () => { if (await confirmar('¿Desconectar este aparato? Para volver a unirlo hará falta un código nuevo.', { si: 'Desconectar', peligro: true })) { await srv.salir(); ctx.recargar(); } }) }, 'Desconectar'))),
       seccion('🔄 Datos compartidos', null,
         h('p', {}, ds.listo ? `✅ Al día · ${fmtFecha(ds.ultima)}` : c.rol === 'dueno' ? '⏳ Compartiendo tus datos por primera vez…' : '⏳ Esperando los datos del celular del dueño…'),
-        h('p', { class: 'sub' }, 'Ventas, anticipos, cotizaciones, clientes, artículos, precios, empleados y configuración se comparten solos. Las existencias del inventario todavía son de cada aparato.'),
+        h('p', { class: 'sub' }, 'Ventas, anticipos, cotizaciones, clientes, artículos, precios, empleados, inventario y configuración se comparten solos.'),
         h('div', { class: 'botones-grid' }, h('button', { class: 'btn', type: 'button', onclick: unaVez(async () => { await sincronizar(); ctx.recargar(); }) }, 'Revisar ahora'))),
       c.rol === 'dueno' ? seccion('📱 Aparatos autorizados', 'Si se pierde un celular o alguien deja de trabajar contigo, quita su aparato aquí.', falla ? h('p', {}, falla) : h('div', { class: 'lista' }, lista.map((a) => h('div', { class: 'fila-lista estatica' },
         h('div', { class: 'crece' }, h('strong', {}, a.nombre), h('div', { class: 'sub' }, [puesto(a.rol), a.letra && `recibos ${a.letra}-1, ${a.letra}-2…`, a.avisos ? 'recibe avisos' : 'sin avisos', a.este ? 'este aparato' : 'visto ' + fmtFecha(a.visto)].filter(Boolean).join(' · ')),

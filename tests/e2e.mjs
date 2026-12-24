@@ -72,7 +72,7 @@ try {
   assert.match(await page.locator('.cobro2 .cambio').innerText(), /88\.50/);
   await page.click('.modal-acciones .btn.primario:has-text("Registrar pago total")');
   await page.waitForSelector('text=Venta registrada');
-  assert.match(await page.locator('.modal').innerText(), /Recibo #1/);
+  assert.match(await page.locator('.modal').last().innerText(), /Recibo #1/);
   await page.click('.modal .btn.primario:is(:text-is("Compartir"), :text-is("Listo"))');
   paso('cobro en efectivo con cambio $88.50, recibo #1');
 
@@ -177,7 +177,7 @@ try {
   paso('cambio de usuario: el dueño vuelve a ver Ajustes');
   await ir('reportes');
   await page.click('.fila-lista:has-text("Recibo #2")');
-  assert.match(await page.locator('.modal').innerText(), /Recibo #2/);
+  assert.match(await page.locator('.modal').last().innerText(), /Recibo #2/);
   await page.click('.modal-acciones >> text=Cerrar');
   await ir('ajustes'); await page.click('[aria-label="Cambiar entre modo claro y oscuro"]');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.tema), 'oscuro');
@@ -232,7 +232,7 @@ try {
   await page.click('.modal-acciones .btn.primario:has-text("Cobrar")');
   await page.click('.modal-acciones .btn.primario:has-text("Registrar pago total")');
   await page.waitForSelector('text=Venta registrada');
-  assert.match(await page.locator('.modal').innerText(), /Recibo #3/);
+  assert.match(await page.locator('.modal').last().innerText(), /Recibo #3/);
   paso('modo sin internet: la app recarga, pide PIN y vende (recibo #3)');
   await page.click('.modal .btn.primario:is(:text-is("Compartir"), :text-is("Listo"))');
   await ctx.setOffline(false);
