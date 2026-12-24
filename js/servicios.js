@@ -2,7 +2,8 @@
 import * as db from './db.js';
 import { totalesTicket, evaluarPagos, recargoPlazo, totalConPlazo } from './calc.js';
 import { uid, hoyISO } from './util.js';
-import { etiquetaSucursal } from './acceso.js';
+import { etiquetaSucursal, sesion } from './acceso.js';
+import { mover } from './existencias.js';
 
 /**
  * Deja los pagos listos para guardar. El cambio se resta del efectivo (los reportes muestran lo que realmente entró) y,
@@ -59,24 +60,25 @@ export async function registrarVenta(cfg, carrito, pagos, usuario = null, extra 
       pagos: pagosFinal, cambio: ev.cambio,
       clienteId: carrito.clienteId || null, clienteNombre: carrito.clienteNombre || '',
       empleadoId: usuario?.id || null, empleado: usuario?.nombre || '', sucursal: sucElegida ? sucElegida.nombre : usuario ? etiquetaSucursal(cfg, usuario) || '' : '',
+      // Un negocio con sucursales puede vender sin elegirla: sale de lo que no está asignado
+      sucursalInv: (app.sucursales || []).some((x) => x.nombre === (sucElegida?.nombre || (usuario && etiquetaSucursal(cfg, usuario)))) ? sucElegida?.nombre || etiquetaSucursal(cfg, usuario) : '',
       tipoPedido: carrito.tipoPedido || null, nota: carrito.nota || '', cuentaNombre: carrito.cuentaNombre || '',
     };
-    await moverInventario(tx, venta.lineas, -1, 'venta', `Venta #${folio}`, fecha, venta.id);
+    await moverInventario(tx, venta, venta.lineas, -1, 'venta', `Venta #${folio}`, fecha, 'v');
     await tx.guardar('ventas', venta);
     if (carrito.cuentaId) await tx.borrar('cuentas', carrito.cuentaId);
     return venta;
   });
 }
 
-async function moverInventario(tx, lineas, signo, tipo, motivo, fecha, ref) {
-  const porProducto = new Map();
-  for (const l of lineas) if (l.productoId) porProducto.set(l.productoId, (porProducto.get(l.productoId) || 0) + l.cantidad);
-  for (const [id, cant] of porProducto) {
-    const p = await tx.obtener('productos', id);
+/** Inventario de un recibo. Los regalos van aparte para que se vean en el historial. `clave` fija el movimiento: si dos aparatos cancelan lo mismo, regresa una sola vez. */
+async function moverInventario(tx, venta, lineas, signo, tipo, motivo, fecha, clave = null) {
+  const grupos = new Map();
+  for (const l of lineas) if (l.productoId) { const k = l.productoId + (l.regalo ? '/r' : ''), g = grupos.get(k) || { id: l.productoId, regalo: !!l.regalo, n: 0 }; g.n += l.cantidad; grupos.set(k, g); }
+  for (const [k, g] of grupos) {
+    const p = await tx.obtener('productos', g.id);
     if (!p || !p.seguirInventario) continue;
-    p.existencia = Math.round(((p.existencia || 0) + signo * cant) * 1000) / 1000;
-    await tx.guardar('productos', p);
-    await tx.guardar('movimientos', { id: uid(), fecha, productoId: id, producto: p.nombre, tipo, cantidad: signo * cant, saldo: p.existencia, motivo, ref });
+    await mover(tx, p, { id: clave ? `${venta.id}-${clave}-${k}` : undefined, cantidad: signo * g.n, sucursal: venta.sucursalInv ?? venta.sucursal ?? '', tipo: g.regalo && signo < 0 ? 'regalo' : tipo, motivo: (g.regalo ? '🎁 Regalo · ' : '') + motivo, fecha, ref: venta.id, empleado: venta.empleado || '' });
   }
 }
 
@@ -88,23 +90,32 @@ export async function anularVenta(id, tipo) {
     const fecha = hoyISO();
     v.estado = tipo;
     v.fechaAnulacion = fecha;
-    await moverInventario(tx, v.lineas, +1, tipo === 'reembolsada' ? 'reembolso' : 'cancelacion', `${tipo === 'reembolsada' ? 'Reembolso' : 'Cancelación'} del recibo #${v.folio}`, fecha, v.id);
+    await moverInventario(tx, v, v.lineas, +1, tipo === 'reembolsada' ? 'reembolso' : 'cancelacion', `${tipo === 'reembolsada' ? 'Reembolso' : 'Cancelación'} del recibo #${v.folio}`, fecha, 'x');
     await tx.guardar('ventas', v);
     return v;
   });
 }
 
-/** Ajuste manual de existencias. modo: 'sumar' | 'restar' | 'fijar' */
-export async function ajustarExistencia(productoId, modo, cantidad, motivo) {
+/** Ajuste manual de existencias en una sucursal. modo: 'sumar' | 'restar' | 'fijar' */
+export async function ajustarExistencia(productoId, modo, cantidad, motivo, sucursal = '') {
   return db.transaccion(['productos', 'movimientos'], async (tx) => {
     const p = await tx.obtener('productos', productoId);
     if (!p) throw new Error('Producto no encontrado');
-    const antes = p.existencia || 0;
-    const despues = modo === 'sumar' ? antes + cantidad : modo === 'restar' ? antes - cantidad : cantidad;
-    p.existencia = Math.round(despues * 1000) / 1000;
     p.seguirInventario = true;
-    await tx.guardar('productos', p);
-    await tx.guardar('movimientos', { id: uid(), fecha: hoyISO(), productoId, producto: p.nombre, tipo: 'ajuste', cantidad: Math.round((p.existencia - antes) * 1000) / 1000, saldo: p.existencia, motivo });
+    const antes = p.stock ? p.stock[sucursal] || 0 : p.existencia || 0;
+    const cambio = modo === 'sumar' ? cantidad : modo === 'restar' ? -cantidad : cantidad - antes;
+    await mover(tx, p, { cantidad: cambio, sucursal, tipo: 'ajuste', motivo, empleado: sesion.usuario?.nombre || '' });
+    return p;
+  });
+}
+/** Pasa piezas de una sucursal a otra (sale de una y entra a la otra, juntas). */
+export async function pasarExistencia(productoId, de, a, cantidad) {
+  if (de === a) throw new Error('Elige dos lugares distintos');
+  return db.transaccion(['productos', 'movimientos'], async (tx) => {
+    const p = await tx.obtener('productos', productoId), quien = sesion.usuario?.nombre || '', n = (s) => s || 'Sin asignar';
+    if (!(cantidad > 0) || cantidad > (p.stock?.[de] || 0)) throw new Error(`En ${n(de)} solo hay ${p.stock?.[de] || 0}`);
+    await mover(tx, p, { cantidad: -cantidad, sucursal: de, tipo: 'traspaso', motivo: `Pasó a ${n(a)}`, empleado: quien });
+    await mover(tx, p, { cantidad, sucursal: a, tipo: 'traspaso', motivo: `Llegó de ${n(de)}`, empleado: quien });
     return p;
   });
 }
@@ -123,8 +134,8 @@ export async function cobrarSaldo(cfg, id, pagos, carrito = null) {
         productoId: l.productoId, nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, costo: l.costo || 0,
         vendidoPor: l.vendidoPor, ...(l.regalo ? { regalo: true } : {}), nota: l.nota || '', orden: l.orden ?? 99, subtotal: tot.lineas[i].subtotal, descuento: tot.lineas[i].descuento, neto: tot.lineas[i].neto, impuesto: tot.lineas[i].impuesto,
       }));
-      await moverInventario(tx, v.lineas, +1, 'ajuste', `Recibo #${v.folio} actualizado`, fecha, v.id);
-      await moverInventario(tx, nuevas, -1, 'venta', `Recibo #${v.folio} actualizado`, fecha, v.id);
+      await moverInventario(tx, v, v.lineas, +1, 'ajuste', `Recibo #${v.folio} actualizado`, fecha);
+      await moverInventario(tx, v, nuevas, -1, 'venta', `Recibo #${v.folio} actualizado`, fecha);
       const pagado = v.pagos.reduce((a, p) => a + p.monto, 0);
       v.lineas = nuevas; v.subtotal = tot.subtotal; v.descuento = tot.descuento; v.regalos = tot.regalos; v.impuestos = tot.impuestos;
       v.total = tot.total + (v.recargo || 0); // las comisiones ya acordadas se conservan

@@ -16,6 +16,7 @@ async function aparato(quien, precio, extra) {
     await d.guardar('categorias', { id: 'k', nombre: 'Accesorios', orden: 1 }); await d.guardar('productos', { id: 'p', nombre: 'Estuche QA', precio, costo: 1234, existencia: precio / 100, activo: true, categoriaId: 'k' });
     if (extra) await d.guardar('productos', { id: 'viejo', nombre: extra, precio: 100, costo: 0, activo: true, categoriaId: 'k' });
     await d.guardarAjuste('sucursales', [{ id: 's1', nombre: 'Plaza Bravo' }, { id: 's2', nombre: 'Centro' }]);
+    await d.borrar('ajustes', 'inv_base'); // como un celular que viene de antes: existencias contadas sin movimientos
     const l = []; for (const [n, r, pin, suc] of [['Gus', 'dueno', '1111', 'todas'], ['Ana', 'vendedor', '2222', 's1'], ['Bet', 'vendedor', '3333', 's2']]) l.push({ ...(await a.crearEmpleado(l, { nombre: n, rol: r, pin })), id: n, sucursal: suc }); await a.guardarPersonal(l);
   }, [precio, extra]);
   p.entrar = async (pin) => { await p.waitForSelector('.pin'); for (const n of pin) await p.click(`.pin-teclado button[aria-label="${n}"]`); await p.waitForSelector('.pin', { state: 'detached' }); };
@@ -78,13 +79,40 @@ try {
   await ana.unir(await cod('Celular nuevo de Ana')); await todos(); await gus.sinc(); const f = await gus.ventas(); assert.equal(f.find((v) => v.id === an2.id).estado, 'completada'); assert.ok(f.some((v) => v.id === suelta.id));
   paso('lo vendido y cobrado mientras un aparato estuvo desconectado también llega');
 
+  await gus.evaluate(async () => { const s = await import('/js/servidor.js'); const l = await s.aparatos(); await s.sucursalAparato(l.find((x) => x.nombre === 'Celular nuevo de Ana').id, 's1'); await s.sucursalAparato(l.find((x) => x.nombre === 'Celular de Bet').id, 's2'); });
+  // Inventario: cada sucursal el suyo, vendiendo a la vez sin internet
+  const inv = (p) => p.evaluate(async () => { const x = (await (await import('/js/db.js')).todos('productos'))[0]; return { t: x.existencia, ...x.stock }; });
+  const serv = (p, f, ...a) => p.evaluate(async ([f, a]) => { await (await import('/js/servicios.js'))[f](...a); }, [f, a]);
+  const arrancar = await gus.db('todos', 'movimientos'); assert.equal(arrancar.filter((m) => m.tipo === 'base').length, 1);
+  await gus.evaluate(async () => { const d = await import('/js/db.js'), p = (await d.todos('productos'))[0]; await d.guardar('productos', { ...p, seguirInventario: true }); });
+  const pid = (await gus.db('todos', 'productos'))[0].id; assert.equal((await inv(gus))[''], 50);
+  await serv(gus, 'pasarExistencia', pid, '', 'Plaza Bravo', 30); await serv(gus, 'pasarExistencia', pid, '', 'Centro', 20); await todos();
+  assert.deepEqual(await inv(gus), { t: 50, '': 0, 'Plaza Bravo': 30, Centro: 20 }); assert.deepEqual([(await inv(ana)).t, (await inv(ana)).Centro], [30, undefined]);
+  await Promise.all([gus, ana, bet].map((p) => p.context().setOffline(true))); const vi = await ana.vender('Ana', 5000); await bet.vender('Bet', 5000); await serv(gus, 'ajustarExistencia', pid, 'sumar', 5, 'Compra', 'Plaza Bravo');
+  await Promise.all([gus, ana, bet].map((p) => p.context().setOffline(false))); await todos(); assert.deepEqual(await inv(gus), { t: 53, '': 0, 'Plaza Bravo': 34, Centro: 19 }); assert.equal((await inv(ana))['Plaza Bravo'], 34);
+  // Los dos cancelan el mismo recibo sin internet: la pieza regresa una sola vez
+  await Promise.all([gus, ana].map((p) => p.context().setOffline(true))); await Promise.all([gus, ana].map((p) => serv(p, 'anularVenta', vi.id, 'cancelada'))); await Promise.all([gus, ana].map((p) => p.context().setOffline(false))); await todos();
+  for (const p of [gus, ana]) assert.equal((await inv(p))['Plaza Bravo'], 35);
+  await gus.evaluate(() => { location.hash = '#inventario'; }); await gus.waitForSelector('.fila-lista:has-text("Plaza Bravo: 35 · Centro: 19")'); await foto(gus, 'inventario');
+  await gus.click('.fila-lista .btn:text-is("Pasar")'); await gus.fill('.modal input[type=number]', '2'); await foto(gus, 'pasar'); await gus.click('.modal-acciones .btn:text-is("Pasar")'); await gus.waitForSelector('.fila-lista:has-text("Plaza Bravo: 33 · Centro: 21")');
+  await gus.click('.chip:text-is("Centro")'); await gus.click('.chip:text-is("Historial")'); await gus.waitForSelector('.fila-lista:has-text("Llegó de Plaza Bravo")'); await foto(gus, 'historial'); await todos();
+  paso('inventario por sucursal: vender y surtir a la vez cuadra, y cancelar dos veces regresa una sola pieza');
+
+  // Orden de clientes: el de la venta más reciente primero, no alfabético
+  await gus.db('guardar', 'clientes', { id: 'c2', nombre: 'Aaa', telefono: '2291111111', creado: '2026-01-01T00:00:00Z' }); await gus.db('guardar', 'clientes', { id: 'c3', nombre: 'Bbb', telefono: '2292222222', creado: '2026-02-01T00:00:00Z' });
+  await gus.db('guardar', 'ventas', { ...(await gus.ventas())[0], id: 'vc3', clienteId: 'c3', clienteNombre: 'Bbb', fecha: '2026-03-01T00:00:00Z' });
+  await gus.evaluate(() => { location.hash = '#clientes'; }); await gus.waitForSelector('.fila-lista:has-text("Bbb")'); assert.deepEqual(await gus.locator('main .fila-lista .crece > strong').allInnerTexts(), ['Cli', 'Bbb', 'Aaa']); await foto(gus, 'orden');
+  paso('clientes ordenados por su venta más reciente');
+  for (const id of ['c2', 'c3']) await gus.db('borrar', 'clientes', id); await todos(); const cuantas = (await gus.ventas()).length;
+
   // Respaldo viejo en el celular del dueño: no borra ventas
-  await gus.evaluate(async () => { const b = await import('/js/respaldo.js'), r = await b.armarRespaldo(); r.datos.ventas = []; r.datos.clientes = []; await b.restaurarRespaldo(r); }); await todos(); assert.equal((await gus.ventas()).length, f.length); assert.equal((await gus.db('todos', 'clientes')).length, 1);
+  await gus.evaluate(async () => { const b = await import('/js/respaldo.js'), r = await b.armarRespaldo(); r.datos.ventas = []; r.datos.clientes = []; await b.restaurarRespaldo(r); }); await todos(); assert.equal((await gus.ventas()).length, cuantas); assert.equal((await gus.db('todos', 'clientes')).length, 1);
   paso('restaurar un respaldo no borra ventas ni clientes');
 
   // Empezar en tiempo real limpia los tres y reinicia la numeración
   await bet.context().setOffline(true); await bet.vender('Bet', 5000); await gus.evaluate(async () => (await import('/js/respaldo.js')).limpiarPruebas()); await todos(); await bet.context().setOffline(false); await todos();
   for (const p of [gus, ana, bet]) { assert.equal((await p.ventas()).length, 0); assert.equal((await p.db('todos', 'clientes')).length, 0); }
+  assert.deepEqual([(await inv(gus))['Plaza Bravo'], (await inv(gus)).Centro, (await inv(bet)).Centro], [33, 22, 22]);
   assert.deepEqual([(await gus.vender('Gus', 5000)).folio, (await bet.vender('Bet', 5000)).folio], ['A-1', 'C-1']); await todos(); assert.equal((await gus.ventas()).length, 2);
   paso('empezar en tiempo real limpia todos los celulares, aun el que estaba sin internet');
   assert.deepEqual(errores, []); console.log('\nTODO BIEN (ventas)');

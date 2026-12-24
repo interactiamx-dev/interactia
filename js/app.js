@@ -4,6 +4,7 @@ import { elegirClienteRecibo } from './views/clientes.js';
 import { ponerClienteEnRecibo, reciboConMonofocal, clienteDelRecibo, reciboRequiereCliente, nombreClienteRecibo } from './views/venta.js';
 import { sesion, cargarPersonal, guardarPersonal, pedirAcceso, puedeVer, codigoValido, hashPin, nuevaSal, leerPregunta, respuestaValida, etiquetaSucursal } from './acceso.js';
 import { diasDesdeRespaldo } from './respaldo.js';
+import { prepararExistencias } from './existencias.js';
 import { iniciarSinc, sincronizar } from './sinc.js';
 import * as db from './db.js';
 import { asegurarPerfil } from './perfil.js';
@@ -34,7 +35,7 @@ async function iniciar() {
   navigator.storage?.persist?.().catch(() => {});
 
   const menuTodo = cfg.ui.menu.filter((m) => m.activo !== false && VISTAS[m.id]);
-  sesion.cfg = cfg;
+  sesion.cfg = cfg; await prepararExistencias();
   let menu = menuTodo;
   let usuario = null, hayEmpleados = false; // con empleados dados de alta, sin usuario = pantalla de PIN
   const contenido = h('main', { id: 'contenido' });
