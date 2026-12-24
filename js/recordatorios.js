@@ -54,7 +54,7 @@ export function abrirRecordatorios(cfg, lista, usuario) {
     titulo: 'Pagos por cobrar hoy',
     cuerpo: h('div', { class: 'lista' }, lista.map(({ venta: v, pago }) => h('div', { class: 'fila-lista' },
       h('div', { class: 'fila-btn' }, h('strong', {}, v.clienteNombre || `Recibo #${v.folio}`),
-        h('div', { class: 'sub' }, `${pago.fecha.split('-').reverse().join('/')} · ${money(A.aPagar(v, pago))} · debe ${money(v.saldo)}`)),
+        h('div', { class: 'sub' }, `${pago.fecha.split('-').reverse().join('/')} · ${money(A.aPagar(v, pago))} · debe ${money(v.saldo)}`), esJefe(cfg, usuario) && v.sucursal ? h('div', { class: 'sub' }, '📍 ' + v.sucursal) : null),
       !esJefe(cfg, usuario) ? null : h('button', { class: 'btn chico primario', type: 'button', onclick: async () => {
         const url = await enlaceWhatsApp(cfg, v, pago);
         window.open(url, '_blank', 'noopener');

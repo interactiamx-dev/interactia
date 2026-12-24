@@ -7,6 +7,6 @@
   "scripts": {
     "servir": "node tools/servir.mjs",
     "test": "node --test tests/calc.test.mjs tests/drive.test.mjs",
-    "test:e2e": "node tests/e2e.mjs && node tests/e2e-cobro.mjs && node tests/e2e-drive.mjs && node tests/e2e-avisos.mjs && node tests/e2e-servidor.mjs && node tests/e2e-regalo.mjs && node tests/e2e-actualiza.mjs && node tests/e2e-compartir.mjs"
+    "test:e2e": "node tests/e2e.mjs && node tests/e2e-cobro.mjs && node tests/e2e-drive.mjs && node tests/e2e-avisos.mjs && node tests/e2e-servidor.mjs && node tests/e2e-regalo.mjs && node tests/e2e-actualiza.mjs && node tests/e2e-compartir.mjs && node tests/e2e-ventas.mjs"
   }
 }

@@ -2,9 +2,9 @@ import { cargarConfig, aplicarTema } from './config.js';
 import { configurarMoneda, h, toast, abrirModal, icono } from './util.js';
 import { elegirClienteRecibo } from './views/clientes.js';
 import { ponerClienteEnRecibo, reciboConMonofocal, clienteDelRecibo, reciboRequiereCliente, nombreClienteRecibo } from './views/venta.js';
-import { cargarPersonal, guardarPersonal, pedirAcceso, puedeVer, codigoValido, hashPin, nuevaSal, leerPregunta, respuestaValida, etiquetaSucursal } from './acceso.js';
+import { sesion, cargarPersonal, guardarPersonal, pedirAcceso, puedeVer, codigoValido, hashPin, nuevaSal, leerPregunta, respuestaValida, etiquetaSucursal } from './acceso.js';
 import { diasDesdeRespaldo } from './respaldo.js';
-import { iniciarSinc } from './sinc.js';
+import { iniciarSinc, sincronizar } from './sinc.js';
 import * as db from './db.js';
 import { asegurarPerfil } from './perfil.js';
 import { copiaAutomatica, respaldarAhora } from './drive.js';
@@ -34,6 +34,7 @@ async function iniciar() {
   navigator.storage?.persist?.().catch(() => {});
 
   const menuTodo = cfg.ui.menu.filter((m) => m.activo !== false && VISTAS[m.id]);
+  sesion.cfg = cfg;
   let menu = menuTodo;
   let usuario = null, hayEmpleados = false; // con empleados dados de alta, sin usuario = pantalla de PIN
   const contenido = h('main', { id: 'contenido' });
@@ -85,10 +86,11 @@ async function iniciar() {
   };
   const copiaDrive = () => copiaAutomatica(cfg, { alNecesitarToque: botonCopia }).catch(() => {});
   // Tocar la notificación abre la lista de pagos (después del PIN, si hace falta)
-  const pide = new URLSearchParams(location.search); let ver = pide.has('recibos') ? 'recibos' : pide.has('pagos') ? 'pagos' : null;
+  const pide = new URLSearchParams(location.search); let ver = pide.has('recibos') ? 'recibos' : pide.has('ventas') ? 'ventas' : pide.has('pagos') ? 'pagos' : null;
   const mostrarPagos = async () => {
     if (!ver || (hayEmpleados && !usuario)) return;
     const que = ver; ver = null;
+    if (que === 'ventas') { if (menu.some((m) => m.id === 'reportes')) location.hash = '#reportes'; return; }
     if (que === 'recibos') { if (veRecibos(cfg, usuario)) abrirRecibos(cfg); return; }
     const lista = await pagosVencidos(cfg, usuario); if (lista.length) abrirRecordatorios(cfg, lista, usuario);
   };
@@ -96,7 +98,8 @@ async function iniciar() {
   const servidorAlDia = () => { if (!hayEmpleados || usuario) ponerAlDia(cfg, usuario); };
   navigator.serviceWorker?.addEventListener('message', (e) => {
     if (e.data === 'recibo-nuevo') return servidorAlDia();
-    if (e.data === 'ver-pagos' || e.data === 'ver-recibos') { ver = e.data.slice(4); mostrarPagos(); }
+    if (e.data === 'venta-nueva') return sincronizar();
+    if (e.data === 'ver-ventas' || e.data === 'ver-pagos' || e.data === 'ver-recibos') { ver = e.data.slice(4); mostrarPagos(); }
   });
   addEventListener('online', servidorAlDia); document.addEventListener('visibilitychange', () => { if (!document.hidden) servidorAlDia(); });
   // Datos compartidos: lo que llega de otro celular se muestra cuando no estorba
@@ -199,7 +202,7 @@ async function iniciar() {
 
   async function entrar(lista) {
     hayEmpleados = true;
-    usuario = await pedirAcceso(cfg, lista, { alRecuperar: recuperar });
+    usuario = await pedirAcceso(cfg, lista, { alRecuperar: recuperar }); sesion.usuario = usuario;
     menu = menuTodo.filter((m) => puedeVer(cfg, usuario, m.id)); setTimeout(pagosHoy, 1500); copiaDrive(); setTimeout(servidorAlDia, 800);
     pintarFranja();
     armarInactividad();
@@ -210,7 +213,7 @@ async function iniciar() {
     if (!lista.length) return;
     // Las ventanas abiertas se cierran: si no, quedan encima del PIN y se ven sin permiso
     document.querySelectorAll('.modal-fondo').forEach((m) => m.remove());
-    usuario = null; avisoDrive.hidden = true; avisoPagos.hidden = true; clearTimeout(temporizador);
+    usuario = sesion.usuario = null; avisoDrive.hidden = true; avisoPagos.hidden = true; clearTimeout(temporizador);
     await entrar(lista);
   }
   ctx.bloquear = bloquear;

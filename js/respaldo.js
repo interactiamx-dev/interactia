@@ -2,12 +2,12 @@
 import * as db from './db.js';
 import { descargar, sello, aCSV, uid } from './util.js';
 
-export const VERSION_APP = '0.9.58';
+export const VERSION_APP = '0.9.60';
 
 export async function armarRespaldo() {
   const datos = {};
   for (const t of db.TABLAS) datos[t] = await db.todos(t);
-  datos.ajustes = datos.ajustes.filter((a) => a.id !== 'sinc'); // es de este aparato, no del negocio
+  datos.ajustes = datos.ajustes.filter((a) => !['sinc', 'letra'].includes(a.id)); // son de este aparato, no del negocio
   return { app: 'interactia', formato: 1, version_app: VERSION_APP, fecha: new Date().toISOString(), datos };
 }
 
@@ -29,12 +29,19 @@ export async function restaurarRespaldo(r) {
   validarRespaldo(r);
   // De un jalón: si algo falla a la mitad no queda nada borrado (y nada a medias se comparte con los demás aparatos)
   await db.transaccion(db.TABLAS, async (tx) => {
-    const sinc = await tx.obtener('ajustes', 'sinc');
+    const sinc = await tx.obtener('ajustes', 'sinc'), arranque = (await tx.obtener('ajustes', 'arranque'))?.valor || '', propios = [];
+    if (sinc) for (const id of ['sinc', 'letra', 'folio', 'folio_cot', 'arranque']) { const a = await tx.obtener('ajustes', id); if (a) propios.push(a); }
     for (const t of db.TABLAS) {
+      // Con los aparatos conectados, un respaldo viejo no borra ni regresa ventas, clientes o cotizaciones: solo repone las que falten
+      if (sinc && ['ventas', 'clientes', 'cuentas'].includes(t)) {
+        const hay = new Set((await tx.todos(t)).map((x) => x.id));
+        for (const v of r.datos[t]) if (!hay.has(v.id) && (v.fecha || v.creado || '9') >= arranque) await tx.guardar(t, v);
+        continue;
+      }
       for (const v of await tx.todos(t)) await tx.borrar(t, v.id);
-      for (const v of r.datos[t]) if (t !== 'ajustes' || v.id !== 'sinc') await tx.guardar(t, v);
+      for (const v of r.datos[t]) if (t !== 'ajustes' || !['sinc', 'letra'].includes(v.id)) await tx.guardar(t, v);
     }
-    if (sinc) await tx.guardar('ajustes', sinc);
+    for (const a of propios) await tx.guardar('ajustes', a);
   });
   await db.guardarAjuste('ultimo_respaldo', new Date().toISOString());
 }
@@ -48,7 +55,7 @@ const pesos = (c) => ((c || 0) / 100).toFixed(2);
 export async function exportarCSV(que) {
   let filas;
   if (que === 'ventas') {
-    const v = (await db.todos('ventas')).sort((a, b) => a.folio - b.folio);
+    const v = (await db.todos('ventas')).sort((a, b) => a.fecha.localeCompare(b.fecha));
     filas = [['Recibo', 'Fecha', 'Estado', 'Cliente', 'Artículos', 'Subtotal', 'Descuento', 'Total', 'Pagos'],
       ...v.map((x) => [x.folio, x.fecha, x.estado, x.clienteNombre, x.lineas.map((l) => `${l.cantidad} ${l.nombre}${l.regalo ? ' (regalo)' : ''}`).join('; '), pesos(x.subtotal), pesos(x.descuento), pesos(x.total), x.pagos.map((p) => `${p.nombre}: ${pesos(p.monto)}`).join('; ')])];
   } else if (que === 'productos') {
@@ -126,7 +133,8 @@ export async function limpiarPruebas() {
   }
   for (const m of deVenta) await db.borrar('movimientos', m.id);
   for (const t of ['ventas', 'cuentas', 'clientes']) await db.vaciar(t);
-  await db.guardarAjuste('folio', 0);
+  await db.guardarAjuste('folio', 0); await db.guardarAjuste('folio_cot', 0);
   await db.guardarAjuste('carrito', null);
-  await db.guardarAjuste('en_produccion', new Date().toISOString());
+  const ahora = new Date().toISOString();
+  await db.guardarAjuste('en_produccion', ahora); await db.guardarAjuste('arranque', ahora); // "arranque" se comparte: los demás aparatos también se limpian
 }

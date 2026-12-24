@@ -16,9 +16,11 @@ function prepararPagos(pagos, cambio, metodos) {
     if (m?.da_cambio && cambioPorDar > 0) { const d = Math.min(cambioPorDar, aplicado); aplicado -= d; cambioPorDar -= d; }
     const plazo = p.plazo?.meses && !m?.da_cambio ? { meses: p.plazo.meses, comision: p.plazo.comision } : null;
     const recargo = plazo ? recargoPlazo(aplicado, plazo.comision) : 0;
-    return { metodo: p.metodo, nombre: m?.nombre || p.metodo, monto: aplicado + recargo, recibido: p.monto + recargo, ...(plazo ? { plazo, recargo } : {}) };
+    return { pid: uid(), metodo: p.metodo, nombre: m?.nombre || p.metodo, monto: aplicado + recargo, recibido: p.monto + recargo, ...(plazo ? { plazo, recargo } : {}) };
   });
 }
+/** Con aparatos conectados cada uno numera con su letra (A-15, B-7): así dos celulares nunca repiten un recibo. */
+const conLetra = async (tx, n) => { const l = (await tx.obtener('ajustes', 'letra'))?.valor; return l ? `${l}-${n}` : n; };
 const sumaRecargos = (pagos) => pagos.reduce((a, p) => a + (p.recargo || 0), 0);
 
 /** Registra una venta completa. Descuenta inventario y guarda todo junto. */
@@ -40,8 +42,8 @@ export async function registrarVenta(cfg, carrito, pagos, usuario = null, extra 
   const recargo = sumaRecargos(pagosFinal);
 
   return db.transaccion(['ventas', 'productos', 'movimientos', 'ajustes', 'cuentas'], async (tx) => {
-    const folio = ((await tx.obtener('ajustes', 'folio'))?.valor || 0) + 1;
-    await tx.guardar('ajustes', { id: 'folio', valor: folio });
+    const n = ((await tx.obtener('ajustes', 'folio'))?.valor || 0) + 1, folio = await conLetra(tx, n);
+    await tx.guardar('ajustes', { id: 'folio', valor: n });
     const fecha = hoyISO();
     const sucElegida = (app.sucursales || []).find((x) => x.id === carrito.sucursalId);
     const venta = {
@@ -155,7 +157,7 @@ export async function guardarCotizacion(cfg, carrito, usuario = null) {
     const fecha = hoyISO();
     const id = carrito.cuentaId && (await tx.obtener('cuentas', carrito.cuentaId))?.tipo === 'cotizacion' ? carrito.cuentaId : uid();
     const previa = await tx.obtener('cuentas', id);
-    const c = { ...carrito, id, cuentaId: id, tipo: 'cotizacion', folioCot: previa?.folioCot || n, cuentaNombre: carrito.clienteNombre || 'Cotización',
+    const c = { ...carrito, id, cuentaId: id, tipo: 'cotizacion', folioCot: previa?.folioCot || await conLetra(tx, n), cuentaNombre: carrito.clienteNombre || 'Cotización',
       // Se queda con la sucursal y la persona que la hicieron, aunque después la corrija otra
       sucursal: previa?.sucursal || (cfg.app.sucursales || []).find((x) => x.id === carrito.sucursalId)?.nombre || (usuario ? etiquetaSucursal(cfg, usuario) || '' : ''),
       empleado: previa?.empleado || usuario?.nombre || '',

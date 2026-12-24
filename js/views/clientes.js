@@ -1,4 +1,5 @@
-import { puedeVerRegistro } from '../acceso.js';
+import { conexion } from '../servidor.js';
+import { sesion, misClientes, sucursalNueva, eligeSucursal, deSucursal, puedeVerRegistro } from '../acceso.js';
 import * as db from '../db.js';
 import { h, abrirModal, confirmar, formulario, toast, uid, money, fmtFecha, norm } from '../util.js';
 
@@ -122,6 +123,10 @@ export function abrirGraduacion(cfg, nombre, grad, alGuardar, { sinAdicion = fal
   });
 }
 
+/** Dueño y administrador eligen de qué sucursal es el cliente; el del vendedor es de la suya. */
+const selectorSucursal = (c) => h('select', {}, h('option', { value: '' }, 'La de su primera compra'), sesion.cfg.app.sucursales.map((x) => h('option', { value: x.nombre, selected: x.nombre === c.sucursal }, x.nombre)));
+const sucursalDe = (sel, c) => { const s = sel ? sel.value : c.sucursal || sucursalNueva(); return s || c.sucursal ? { sucursal: s || '' } : {}; };
+
 /**
  * Ventana "Agregar cliente". En óptica lleva edad, diabetes, hipertensión, graduación y parentesco;
  * en los demás negocios, los datos de contacto básicos.
@@ -150,7 +155,7 @@ export async function abrirFormCliente(cfg, cliente, alGuardar, opciones = {}) {
         { texto, clase: 'primario', onClick: async () => {
           const err = f.validar() || fe?.validar();
           if (err) { toast(err, 'error'); return false; }
-          const c = { ...(cliente || { id: uid(), creado: new Date().toISOString() }), ...f.leer(), extra: fe ? fe.leer() : cliente?.extra || {} };
+          const c = { ...(cliente || { id: uid(), creado: new Date().toISOString() }), ...f.leer(), ...sucursalDe(null, cliente || {}), extra: fe ? fe.leer() : cliente?.extra || {} };
           await db.guardar('clientes', c);
           toast('Cliente guardado', 'ok');
           await alGuardar?.(c);
@@ -187,6 +192,7 @@ export async function abrirFormCliente(cfg, cliente, alGuardar, opciones = {}) {
     resumen.hidden = !t;
   };
   pintarGrad();
+  const suc = eligeSucursal() ? selectorSucursal(base) : null;
   const chk = (inp, txt) => h('label', { class: 'campo campo-check' }, inp, h('span', {}, txt));
 
   async function guardar(cb) {
@@ -196,7 +202,7 @@ export async function abrirFormCliente(cfg, cliente, alGuardar, opciones = {}) {
     if (conPar.checked && telAcomp.value && telAcomp.value.length !== 10) { telAcomp.focus(); toast('El teléfono del acompañante debe tener 10 dígitos', 'error'); return false; }
     const c = {
       ...base, nombre: n, edad: edad.value === '' ? null : Number(edad.value), telefono: tel.value,
-      diabetes: diab.checked, hipertension: hiper.checked, graduacion: grad,
+      diabetes: diab.checked, hipertension: hiper.checked, graduacion: grad, ...sucursalDe(suc, base),
       parentesco: conPar.checked ? { acompanante: acomp.value.trim(), telefono: telAcomp.value, relacion: relacion.value } : null,
     };
     await db.guardar('clientes', c);
@@ -210,6 +216,7 @@ export async function abrirFormCliente(cfg, cliente, alGuardar, opciones = {}) {
       h('label', { class: 'campo' }, h('span', {}, 'Nombre'), nombre),
       h('div', { class: 'fila-2' }, h('label', { class: 'campo', style: { maxWidth: '7rem' } }, h('span', {}, 'Edad'), edad), h('label', { class: 'campo' }, h('span', {}, 'Teléfono'), tel)),
       h('div', { class: 'fila-2' }, chk(diab, 'Diabetes'), chk(hiper, 'Hipertensión')),
+      suc ? h('label', { class: 'campo' }, h('span', {}, 'Sucursal'), suc) : null,
       btnGrad, resumen,
       chk(conPar, 'Parentesco'), bloquePar),
     acciones: [
@@ -232,14 +239,14 @@ export async function elegirClienteRecibo(cfg, o = {}) {
   const optica = perfil === 'optica' || perfil === 'mxoptica';
   const opts = { texto: 'Añadir al recibo', secundario: { texto: 'Añadir cliente', alGuardar: () => toast('Cliente agregado', 'ok') }, sinAdicion: !!o.sinAdicion, quitar: o.actualId ? o.alQuitar : null };
   if (!optica) return abrirFormCliente(cfg, o.actualId ? await db.obtener('clientes', o.actualId) : null, o.alPoner, opts);
-  const todos = (await db.todos('clientes')).sort((a, b) => (b.creado || '').localeCompare(a.creado || ''));
+  const todos = (await misClientes()).sort((a, b) => (b.creado || '').localeCompare(a.creado || ''));
   let f = '';
   const lista = h('div', { class: 'lista cli-lista' });
   const poner = (c) => { m.cerrar(); o.alPoner?.(c); };
   const editar = (c) => { m.cerrar(); abrirFormCliente(cfg, c, o.alPoner, { ...opts, quitar: c.id === o.actualId ? o.alQuitar : null }); };
   const fila = (c, actual) => h('div', { class: 'fila-lista cli-fila' + (actual ? ' actual' : '') },
     h('button', { class: 'fila-btn', type: 'button', onclick: () => poner(c) },
-      h('strong', {}, c.nombre), h('div', { class: 'sub' }, [c.telefono || 'Sin teléfono', c.edad ? `${c.edad} años` : ''].filter(Boolean).join(' · '))),
+      h('strong', {}, c.nombre), h('div', { class: 'sub' }, [c.telefono || 'Sin teléfono', c.edad ? `${c.edad} años` : '', deSucursal(c)].filter(Boolean).join(' · '))),
     h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Editar cliente', onclick: () => editar(c) }, '✎'));
   const pintar = () => {
     const vis = todos.filter((c) => !f || norm(c.nombre + ' ' + (c.telefono || '')).includes(f)).slice(0, 80);
@@ -267,14 +274,14 @@ export async function elegirClienteRecibo(cfg, o = {}) {
 
 /** Lista para buscar un cliente que ya existe. alElegir(cliente); alCerrar() si no elige ninguno. */
 export async function buscarCliente(alElegir, alCerrar) {
-  const todos = (await db.todos('clientes')).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const todos = (await misClientes()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   let f = '', elegido = false;
   const lista = h('div', { class: 'lista corta' });
   const pintar = () => {
     const vis = todos.filter((c) => !f || norm(c.nombre + ' ' + (c.telefono || '')).includes(f)).slice(0, 50);
     lista.replaceChildren(...(vis.length ? vis.map((c) =>
       h('button', { class: 'fila-lista', type: 'button', onclick: () => { elegido = true; m.cerrar(); alElegir(c); } },
-        h('div', {}, h('strong', {}, c.nombre), h('div', { class: 'sub' }, c.telefono || 'Sin teléfono'))))
+        h('div', {}, h('strong', {}, c.nombre), h('div', { class: 'sub' }, [c.telefono || 'Sin teléfono', deSucursal(c)].filter(Boolean).join(' · ')))))
       : [h('p', { class: 'vacio' }, todos.length ? 'No hay resultados.' : 'Todavía no hay clientes.')]));
   };
   const m = abrirModal({
@@ -294,7 +301,7 @@ export default {
     const buscar = h('input', { type: 'search', placeholder: 'Buscar por nombre o teléfono…', oninput: (e) => { q = norm(e.target.value); pintar(); } });
     let clientes = [], ventas = [];
 
-    async function cargar() { [clientes, ventas] = await Promise.all([db.todos('clientes'), db.todos('ventas')]); ventas = ventas.filter((v) => puedeVerRegistro(cfg, ctx.usuario, v)); pintar(); }
+    async function cargar() { [clientes, ventas] = await Promise.all([misClientes(), db.todos('ventas')]); ventas = ventas.filter((v) => puedeVerRegistro(cfg, ctx.usuario, v)); pintar(); }
     function resumenDe(c) {
       const vs = ventas.filter((v) => v.clienteId === c.id && v.estado === 'completada');
       return { n: vs.length, total: vs.reduce((a, v) => a + v.total, 0), ult: vs.map((v) => v.fecha).sort().pop() };
@@ -304,7 +311,7 @@ export default {
       lista.replaceChildren(...(vis.length ? vis.map((c) => {
         const r = resumenDe(c);
         return h('button', { class: 'fila-lista', type: 'button', onclick: () => detalle(c) },
-          h('div', {}, h('strong', {}, c.nombre), h('div', { class: 'sub' }, [c.telefono, c.email].filter(Boolean).join(' · ') || 'Sin datos de contacto')),
+          h('div', {}, h('strong', {}, c.nombre), h('div', { class: 'sub' }, [c.telefono, c.email].filter(Boolean).join(' · ') || 'Sin datos de contacto'), eligeSucursal() ? h('div', { class: 'sub' }, deSucursal(c)) : null),
           h('div', { class: 'der' }, h('strong', {}, money(r.total)), h('div', { class: 'sub' }, `${r.n} compra${r.n === 1 ? '' : 's'}`)));
       }) : [h('p', { class: 'vacio' }, clientes.length ? 'No hay resultados.' : 'Todavía no hay clientes. Toca “Nuevo cliente”.')]));
     }
@@ -314,21 +321,22 @@ export default {
         titulo: c.nombre,
         cuerpo: h('div', {},
           h('p', {}, [c.telefono && '📞 ' + c.telefono, c.email && '✉️ ' + c.email].filter(Boolean).join('   ') || 'Sin datos de contacto'),
+          eligeSucursal() ? h('p', { class: 'sub' }, deSucursal(c)) : null,
           c.edad ? h('p', {}, c.edad + ' años' + (c.diabetes ? ' · Diabetes' : '') + (c.hipertension ? ' · Hipertensión' : '')) : (c.diabetes || c.hipertension ? h('p', {}, [c.diabetes && 'Diabetes', c.hipertension && 'Hipertensión'].filter(Boolean).join(' · ')) : null),
           c.graduacion && resumenGraduacion(c.graduacion) ? h('p', {}, '👓 ', resumenGraduacion(c.graduacion)) : null,
           c.parentesco ? h('p', { class: 'sub' }, 'Acompañante: ' + [c.parentesco.acompanante, c.parentesco.relacion && '(' + c.parentesco.relacion + ')', c.parentesco.telefono].filter(Boolean).join(' ')) : null,
           c.notas ? h('p', { class: 'sub' }, c.notas) : null,
           h('h3', {}, 'Compras'),
           vs.length ? h('div', { class: 'lista' }, vs.slice(0, 30).map((v) => h('div', { class: 'fila-lista estatica' },
-            h('div', {}, `Recibo #${v.folio}`, h('div', { class: 'sub' }, fmtFecha(v.fecha) + (v.estado !== 'completada' ? ' · ' + v.estado : ''))),
+            h('div', {}, `Recibo #${v.folio}`, h('div', { class: 'sub' }, [fmtFecha(v.fecha), eligeSucursal() && v.sucursal].filter(Boolean).join(' · ') + (v.estado !== 'completada' ? ' · ' + v.estado : ''))),
             h('strong', {}, money(v.total))))) : h('p', { class: 'vacio' }, 'Aún no ha comprado.')),
         acciones: [
-          { texto: 'Eliminar', clase: 'peligro', onClick: async () => {
+          conexion()?.rol === 'vendedor' ? null : { texto: 'Eliminar', clase: 'peligro', onClick: async () => {
             if (!(await confirmar(`¿Eliminar a ${c.nombre}? Sus recibos se conservan.`, { si: 'Eliminar', peligro: true }))) return false;
             await db.borrar('clientes', c.id); toast('Cliente eliminado'); cargar();
           } },
           { texto: 'Editar', clase: 'primario', onClick: () => { setTimeout(() => abrirFormCliente(cfg, c, cargar)); } },
-        ],
+        ].filter(Boolean),
       });
     }
 

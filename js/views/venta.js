@@ -527,7 +527,7 @@ export default {
       productos.splice(0, productos.length, ...aLaVenta(ps)); categorias.splice(0, categorias.length, ...ordenarCategorias(cs));
       porId.clear(); for (const p of productos) porId.set(p.id, p);
       if (catSel && catSel !== '_sin' && !categorias.some((c) => c.id === catSel)) { catSel = null; filtro = null; }
-      pintarChips(); pintarProductos();
+      pintarChips(); pintarProductos(); await refrescarCuentas(); pintarPend();
     };
     addEventListener('datos-compartidos', alLlegarDatos);
     const alCambiarRecibos = () => { if (pend.isConnected) pintarPend(); else removeEventListener('recibos-por-enviar', alCambiarRecibos); };

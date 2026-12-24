@@ -7,7 +7,7 @@ import { servir } from '../tools/servir.mjs';
 const base = 'http://localhost:8095/', U = 'http://127.0.0.1:8792', dir = mkdtempSync(join(tmpdir(), 'interactia-')), paso = (t) => console.log('✓', t);
 const web = await servir(8095); const llegaron = [];
 const falso = http.createServer((q, r) => { q.resume(); llegaron.push(q.url.slice(1)); r.writeHead(201).end(); }).listen(8793, '127.0.0.1');
-const w = spawn('npx', ['wrangler', 'dev', '--local', '--port', '8792', '--ip', '127.0.0.1', '--persist-to', dir, '--var', 'LOCAL:1', '--var', 'ORIGENES:http://localhost:8095', '--show-interactive-dev-session=false'], { cwd: 'servidor', detached: true, stdio: 'ignore', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } });
+const w = spawn('npx', ['wrangler', 'dev', '--local', '--port', '8792', '--inspector-port', '9295', '--ip', '127.0.0.1', '--persist-to', dir, '--var', 'LOCAL:1', '--var', 'ORIGENES:http://localhost:8095', '--show-interactive-dev-session=false'], { cwd: 'servidor', detached: true, stdio: 'ignore', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } });
 const browser = await chromium.launch({ channel: 'chromium' }); const errores = [];
 const conf = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('interactia_servidor')));
 async function aparato(quien, rol) {
@@ -56,7 +56,8 @@ try {
 
   await ana.vender(); await ana.foto('vendedor'); assert.equal(await ana.locator('.modal .btn:text-is("WhatsApp"), .modal .btn:text-is("Compartir")').count(), 0);
   await ana.click('.modal .btn:text-is("Pedir WhatsApp")'); await ana.waitForSelector('text=el administrador lo enviará por WhatsApp');
-  assert.deepEqual(llegaron, ['Adi']); assert.equal(await ana.locator('.pend-btn.enviar').count(), 0);
+  await hasta(async () => llegaron.length >= 3); assert.deepEqual([...llegaron].sort(), ['Adi', 'Adi', 'Gus']); // la venta a los dos; el envío solo al administrador
+  assert.equal(await ana.locator('.pend-btn.enviar').count(), 0);
   paso('el vendedor pide el envío y el aviso le llega solo al administrador');
 
   // Llega el aviso al celular del administrador (como lo entrega Android)
@@ -65,7 +66,10 @@ try {
   await cdp.send('ServiceWorker.deliverPushMessage', { origin: base, registrationId: reg, data: JSON.stringify({ tipo: 'recibo', negocio: 'MX Óptica', ...r }) });
   const avisos = () => adi.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => ({ t: n.title, b: n.body, a: n.actions.map((x) => x.title), wa: n.data.wa })));
   assert.ok(await hasta(async () => (await avisos()).length === 1)); const [n] = await avisos();
-  assert.equal(n.t, 'Enviar recibo · Ale Prueba'); assert.match(n.b, /Recibo #\d+: \$50\.00\nPlaza Bravo · Ana/); assert.deepEqual(n.a, ['Enviar WhatsApp']);
+  await cdp.send('ServiceWorker.deliverPushMessage', { origin: base, registrationId: reg, data: JSON.stringify({ tipo: 'venta', de: 'venta', id: 'z1', folio: 'C-1', total: 150000, monto: 150000, saldo: 0, sucursal: 'Plaza Bravo', empleado: 'Ana' }) });
+  assert.ok(await hasta(async () => (await avisos()).length === 2)); const nv = (await avisos()).find((x) => x.t.startsWith('Nueva venta')); assert.deepEqual([nv.t, nv.b], ['Nueva venta · $1,500.00', 'Plaza Bravo · Ana\nRecibo #C-1']);
+  await adi.evaluate(async () => { for (const x of await (await navigator.serviceWorker.ready).getNotifications()) if (x.title.startsWith('Nueva venta')) x.close(); });
+  assert.equal(n.t, 'Enviar recibo · Ale Prueba'); assert.match(n.b, /Recibo #[A-Z]-\d+: \$50\.00\nPlaza Bravo · Ana/); assert.deepEqual(n.a, ['Enviar WhatsApp']);
   assert.ok(n.wa.startsWith('https://wa.me/522290000000?text=') && decodeURIComponent(n.wa).includes(r.enlace)); assert.equal((await fetch(r.enlace)).status, 200);
   paso('la notificación trae cliente, total, sucursal y vendedor; al tocarla abre el chat con el enlace del ticket');
   if (process.env.FOTOS) { const t = await adi.context().newPage(); await t.goto(r.enlace); await t.screenshot({ path: process.env.FOTOS + '/srv-ticket.png' }); await t.close(); await adi.bringToFront(); }
@@ -81,11 +85,11 @@ try {
   paso('Recibos por enviar: se manda, se marca y desaparecen la fila y la notificación');
 
   // Sin internet
-  await ana.context().setOffline(true); await ana.vender(); await ana.click('.modal .btn:text-is("Pedir WhatsApp")'); await ana.waitForSelector('text=Sin internet'); assert.equal(llegaron.length, 1);
-  await ana.context().setOffline(false); assert.ok(await hasta(() => llegaron.length === 2)); assert.equal(await ana.evaluate(async () => (await (await import('/js/db.js')).ajuste('cola_recibos', [])).length), 0);
+  await ana.context().setOffline(true); await ana.vender(); await ana.click('.modal .btn:text-is("Pedir WhatsApp")'); await ana.waitForSelector('text=Sin internet'); assert.equal(llegaron.length, 3);
+  await ana.context().setOffline(false); assert.ok(await hasta(() => llegaron.length === 6)); assert.equal(await ana.evaluate(async () => (await (await import('/js/db.js')).ajuste('cola_recibos', [])).length), 0);
   paso('sin internet la solicitud se guarda y sale sola al volver, sin duplicarse');
 
-  await gus.vender(); await gus.click('.modal .btn:text-is("Pedir WhatsApp")'); assert.ok(await hasta(() => llegaron.length === 3)); assert.equal(llegaron[2], 'Adi');
+  await gus.vender(); await gus.click('.modal .btn:text-is("Pedir WhatsApp")'); assert.ok(await hasta(() => llegaron.length === 8)); assert.deepEqual(llegaron.slice(6), ['Adi', 'Adi']); // su propia venta no le avisa a él
   await adi.vender(); assert.equal(await adi.locator('.modal .btn:text-is("WhatsApp")').count(), 1); assert.equal(await adi.locator('.modal .btn:text-is("Pedir WhatsApp")').count(), 0);
   paso('el dueño también lo pide; el administrador lo manda directo');
 
