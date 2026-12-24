@@ -476,7 +476,7 @@ export default {
       const unaVez = (fn) => async () => { if (ocupado) return false; ocupado = true; try { return await fn(); } finally { ocupado = false; } };
       const listo = async (t) => { toast(t, 'ok'); await srv.ponerAlDia(cfg, ctx.usuario); await sincronizar(); ctx.recargar(); };
       if (!c) {
-        const url = h('input', { type: 'url', value: cfg.app.servidor?.url || '', placeholder: 'https://…workers.dev', autocomplete: 'off', autocapitalize: 'none' });
+        const url = h('input', { type: 'url', value: cfg.app.servidor?.url || (await srv.servidorPropio())?.url || '', placeholder: 'https://…workers.dev', autocomplete: 'off', autocapitalize: 'none' });
         const seguir = con(async () => {
           const u = srv.limpiarUrl(url.value), e = await srv.revisarServidor(u);
           const f = formulario([e.reclamado ? { id: 'codigo', etiqueta: 'Código que te dio el dueño', tipo: 'texto', requerido: true } : { id: 'nombre', etiqueta: 'Nombre de este aparato', tipo: 'texto', requerido: true, ayuda: 'Ej. Celular de Gus' }]);
@@ -494,7 +494,7 @@ export default {
         const f = formulario([{ id: 'nombre', etiqueta: 'Nombre del aparato', tipo: 'texto', requerido: true, ayuda: 'Ej. Celular de Ana' }, { id: 'rol', etiqueta: 'Puesto', tipo: 'lista', requerido: true, opciones: [['vendedor', 'Vendedor'], ['administrador', 'Administrador'], ['dueno', 'Dueño']] }]);
         abrirModal({ titulo: 'Agregar aparato', cuerpo: f.el, acciones: [{ texto: 'Cancelar' }, { texto: 'Crear código', clase: 'primario', onClick: con(async () => {
           const err = f.validar(); if (err) { toast(err, 'error'); return false; } const v = f.leer(), r = await srv.invitar(v.rol, v.nombre);
-          abrirModal({ titulo: 'Código para ' + v.nombre, cuerpo: h('div', {}, h('p', { class: 'codigo-aparato' }, r.codigo.replace(/(.{4})/, '$1 ')), h('p', {}, 'En el otro aparato entra con tu PIN de dueño a Configuración → Equipos conectados, escribe la misma dirección del servidor y este código. Al terminar, cierra tu sesión ahí. Sirve una sola vez y vence en 15 minutos.')), acciones: [{ texto: 'Listo', clase: 'primario', onClick: () => ctx.recargar() }] });
+          abrirModal({ titulo: 'Código para ' + v.nombre, cuerpo: h('div', {}, h('p', { class: 'codigo-aparato' }, r.codigo.replace(/(.{4})/, '$1 ')), h('p', {}, 'En el otro aparato abre mxoptica.interactia.app y escribe este código. Sirve una sola vez y vence en 15 minutos.')), acciones: [{ texto: 'Listo', clase: 'primario', onClick: () => ctx.recargar() }] });
         }) }] });
       };
       let lista = null, falla = ''; const ds = await estadoSinc();

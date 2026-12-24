@@ -29,6 +29,11 @@ export function limpiarUrl(t) {
   return u.origin;
 }
 export async function revisarServidor(url) { const e = await pedir('GET', '/estado', null, url, null); if (e.servidor !== 'interactia') throw new Error('Esa dirección no es la del servidor'); return e; }
+/** Si esta página la entrega el propio servidor (mxoptica.interactia.app), sus datos; si no, null. */
+export async function servidorPropio() {
+  if (location.hostname.endsWith('.github.io') || !navigator.onLine) return null;
+  try { const r = await fetch('/estado', { cache: 'no-store', signal: AbortSignal.timeout(8000) }), e = r.ok ? await r.json() : null; return e?.servidor === 'interactia' ? { ...e, url: location.origin } : null; } catch { return null; }
+}
 export async function reclamar(url, negocio, nombre) { guardarConexion({ url, ...(await pedir('POST', '/reclamar', { negocio, nombre }, url, null)) }); }
 export async function unirse(url, codigo) { guardarConexion({ url, ...(await pedir('POST', '/unirse', { codigo }, url, null)) }); }
 export const invitar = (rol, nombre) => pedir('POST', '/invitar', { rol, nombre });

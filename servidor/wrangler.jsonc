@@ -4,10 +4,13 @@
   "main": "src/index.js",
   "compatibility_date": "2026-09-01",
   "workers_dev": true,
+  // El mismo servidor entrega la app (archivos de la raíz del repositorio; ver .assetsignore). La dirección mxoptica.interactia.app
+  // se agrega una sola vez en Cloudflare: Worker → Settings → Domains & Routes → Custom domain
+  "assets": { "directory": "../" },
   "preview_urls": false,
   "durable_objects": { "bindings": [{ "name": "NEGOCIO", "class_name": "Negocio" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Negocio"] }],
   // 16:00 UTC = 10:00 de la mañana en el centro de México
   "triggers": { "crons": ["0 16 * * *"] },
-  "vars": { "ORIGENES": "https://interactiamx-dev.github.io,https://interactia.app" }
+  "vars": { "ORIGENES": "https://interactiamx-dev.github.io,https://interactia.app,https://mxoptica.interactia.app", "PERFIL": "mxoptica" }
 }
