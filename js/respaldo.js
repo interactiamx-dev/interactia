@@ -3,7 +3,7 @@ import * as db from './db.js';
 import { descargar, sello, aCSV, uid } from './util.js';
 import { mover, recalcular } from './existencias.js';
 
-export const VERSION_APP = '0.9.62';
+export const VERSION_APP = '0.9.63';
 
 export async function armarRespaldo() {
   const datos = {};
@@ -22,7 +22,7 @@ export async function exportarRespaldo() {
 
 export function validarRespaldo(r) {
   if (!r || r.app !== 'interactia' || !r.datos) throw new Error('Este archivo no es un respaldo de Interactia');
-  for (const t of db.TABLAS) { if (r.datos[t] === undefined && ['proveedores'].includes(t)) r.datos[t] = []; if (!Array.isArray(r.datos[t])) throw new Error(`El respaldo está incompleto (falta “${t}”)`); }
+  for (const t of db.TABLAS) { if (r.datos[t] === undefined && ['proveedores', 'turnos'].includes(t)) r.datos[t] = []; if (!Array.isArray(r.datos[t])) throw new Error(`El respaldo está incompleto (falta “${t}”)`); }
   return r;
 }
 
@@ -34,7 +34,7 @@ export async function restaurarRespaldo(r) {
     if (sinc) for (const id of ['sinc', 'letra', 'folio', 'folio_cot', 'arranque', 'inv_base']) { const a = await tx.obtener('ajustes', id); if (a) propios.push(a); }
     for (const t of db.TABLAS) {
       // Con los aparatos conectados, un respaldo viejo no borra ni regresa ventas, clientes o cotizaciones: solo repone las que falten
-      if (sinc && ['ventas', 'clientes', 'cuentas', 'movimientos'].includes(t)) {
+      if (sinc && ['ventas', 'clientes', 'cuentas', 'movimientos', 'turnos'].includes(t)) {
         const hay = new Set((await tx.todos(t)).map((x) => x.id));
         for (const v of r.datos[t]) if (!hay.has(v.id) && (v.fecha || v.creado || '9') >= arranque) await tx.guardar(t, v);
         continue;
@@ -130,7 +130,7 @@ export async function limpiarPruebas() {
   const ids = new Set(ventas.map((v) => v.id));
   const deVenta = (await db.todos('movimientos')).filter((m) => m.ref && ids.has(m.ref));
   await db.transaccion(['productos', 'movimientos'], async (tx) => { for (const m of deVenta) await tx.borrar('movimientos', m.id); await recalcular(tx); });
-  for (const t of ['ventas', 'cuentas', 'clientes']) await db.vaciar(t);
+  for (const t of ['ventas', 'cuentas', 'clientes', 'turnos']) await db.vaciar(t);
   await db.guardarAjuste('folio', 0); await db.guardarAjuste('folio_cot', 0);
   await db.guardarAjuste('carrito', null);
   const ahora = new Date().toISOString();

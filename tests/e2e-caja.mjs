@@ -1,0 +1,57 @@
+// Turno y caja, comisiones por persona, y flecha y casita en todas las secciones de Configuración.
+import { createRequire } from 'node:module'; import assert from 'node:assert/strict'; import { servir } from '../tools/servir.mjs';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const srv = await servir(8090), base = 'http://localhost:8090/', browser = await chromium.launch(), FOTOS = process.env.FOTOS;
+const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, serviceWorkers: 'block' }), page = await ctx.newPage(); page.setDefaultTimeout(8000);
+const errores = []; page.on('pageerror', (e) => errores.push(e.message)); const paso = (t) => console.log('✓', t);
+const foto = async (n) => { if (FOTOS) { await page.waitForTimeout(300); await page.screenshot({ path: `${FOTOS}/caja-${n}.png` }); } };
+const entrar = async (pin) => { await page.waitForSelector('.pin'); for (const n of pin) await page.click(`.pin-teclado button[aria-label="${n}"]`); await page.waitForSelector('.pin', { state: 'detached' }); };
+const ir = async (r, t) => { await page.evaluate((r) => { location.hash = '#' + r; }, r); await page.waitForSelector(`.vista-cab h1:text-is("${t}")`); };
+const campo = (t) => page.locator('.modal label.campo', { hasText: t }).locator('input,select').first(), boton = (t) => page.locator('.modal-acciones').last().locator(`.btn:text-is("${t}")`).click();
+const vender = (quien, precio, metodo = 'efectivo', extra = {}) => page.evaluate(async ([quien, precio, metodo, extra]) => {
+  const [c, s, a] = await Promise.all(['config', 'servicios', 'acceso'].map((m) => import(`/js/${m}.js`))), u = (await a.cargarPersonal()).find((e) => e.nombre === quien);
+  return s.registrarVenta(await c.cargarConfig(), { lineas: [{ nombre: 'Lente', cantidad: 1, precio, vendidoPor: 'pieza' }], sucursalId: 's1' }, [{ metodo, monto: extra.monto || precio }], u, extra);
+}, [quien, precio, metodo, extra]);
+try {
+  await page.goto(base + '?perfil=mxoptica'); await page.waitForSelector('.btn-cab.usuario');
+  await page.evaluate(async () => {
+    const d = await import('/js/db.js'), a = await import('/js/acceso.js'); await d.guardarAjuste('sucursales', [{ id: 's1', nombre: 'Plaza Bravo' }, { id: 's2', nombre: 'Centro' }]);
+    const l = []; for (const [n, r, pin, suc] of [['Gus', 'dueno', '1111', 'todas'], ['Ana', 'vendedor', '2222', 's1'], ['Eli', 'administrador', '3333', 'todas']]) l.push({ ...(await a.crearEmpleado(l, { nombre: n, rol: r, pin })), sucursal: suc }); await a.guardarPersonal(l);
+  });
+  await page.reload(); await entrar('1111');
+
+  for (const [r, t] of [['ajustes/proveedores', 'Proveedores'], ['ajustes/pagos', 'Formas de pago'], ['ajustes/empleados', 'Empleados'], ['ajustes/general', 'General'], ['ajustes/avisos', 'Notificaciones'], ['ajustes/servidor', 'Equipos conectados'], ['ajustes/respaldo', 'Respaldo'], ['ajustes/datos', 'Opciones de la demo'], ['catalogo', 'Catálogo'], ['inventario', 'Inventario'], ['clientes', 'Clientes']]) {
+    await ir(r, t); const c = await page.locator('.cab-nav button[aria-label="Ir a Ventas"]').boundingBox(), h1 = await page.locator('.vista-cab h1').first().boundingBox(); assert.ok(c.x > 340 && c.x + c.width <= 412 && Math.abs(c.y - h1.y) < 30, t);
+    await page.click('button[aria-label="Volver a Configuración"]'); await page.waitForSelector('h1:text-is("Configuración")');
+  }
+  await ir('clientes', 'Clientes'); await foto('clientes'); await page.click('.cab-nav button[aria-label="Ir a Ventas"]'); await page.waitForFunction(() => location.hash === '#venta');
+  paso('flecha y casita arriba a la derecha en las 11 secciones');
+
+  await ir('ajustes/empleados', 'Empleados'); await page.click('button[aria-label="Editar a Ana"]'); await page.selectOption('select[aria-label="Comisión"]', 'montos');
+  const niv = (i, t) => page.locator('.com-tramo').nth(i).locator('label.campo', { hasText: t }).locator('input');
+  await niv(0, 'Vende desde').fill('1500'); await niv(0, 'Se le paga').fill('50'); await page.click('.modal .btn:text-is("+ Agregar nivel")'); await niv(1, 'Vende desde').fill('4000'); await boton('Guardar');
+  await page.waitForSelector('.toast.error:has-text("cuánto se le paga")'); await niv(1, 'Se le paga').fill('100'); await niv(1, 'Se le paga').blur(); await page.locator('select[aria-label="Cómo se calcula"]').scrollIntoViewIfNeeded(); await page.waitForSelector('.toast', { state: 'detached' }); await foto('comision'); await boton('Guardar');
+  await page.waitForSelector('.fila-lista:has-text("Ana"):has-text("desde $1,500.00: $50.00, desde $4,000.00: $100.00 (por venta)")');
+  await page.click('button[aria-label="Editar a Eli"]'); await page.selectOption('select[aria-label="Comisión"]', 'porcentaje'); await page.fill('input[aria-label="Porcentaje de comisión"]', '5'); await boton('Guardar'); await page.waitForSelector('.fila-lista:has-text("Eli"):has-text("5 % (por venta)")');
+  await page.click('button[aria-label="Editar a Gus"]'); assert.equal(await page.locator('select[aria-label="Comisión"]').count(), 0); await boton('Cancelar');
+  paso('el dueño pone la comisión en el personal: por niveles o porcentaje');
+
+  await ir('caja', 'Turno y caja'); await page.locator('.vista-caja input').first().fill('500'); await page.click('.btn:text-is("Abrir turno")'); await page.waitForSelector('text=Turno abierto');
+  await vender('Ana', 150000); await vender('Ana', 400000, 'tarjeta'); await vender('Ana', 300000, 'efectivo', { anticipo: true, monto: 100000 }); await vender('Eli', 100000);
+  await page.click('.btn:text-is("− Salida")'); await campo('Cantidad').fill('200'); await campo('Para qué').fill('Garrafón'); await boton('Guardar'); await page.waitForSelector('.fila-lista:has-text("Garrafón")');
+  await page.waitForSelector('.tot:has-text("Debe haber en caja"):has-text("$3,800.00")'); await page.waitForSelector('.toast', { state: 'detached' }); await foto('turno');
+  await page.click('.btn:text-is("− Salida")'); await campo('Cantidad').fill('9000'); await campo('Para qué').fill('x'); await boton('Guardar'); await page.waitForSelector('.toast.error'); await boton('Cancelar');
+  paso('turno: fondo, cobros en efectivo, anticipo y salida dan lo que debe haber');
+
+  await ir('reportes', 'Reportes'); await page.waitForSelector('.fila-lista:has-text("Ana"):has-text("2 ventas"):has-text("$150.00")'); await page.waitForSelector('.fila-lista:has-text("Eli"):has-text("$50.00")');
+  await page.click('.fila-lista:has-text("Ana"):has-text("2 ventas")'); await page.waitForSelector('.modal:has-text("Total a pagar"):has-text("$150.00")'); await page.waitForSelector('.toast', { state: 'detached' }); await foto('comisiones'); await boton('Cerrar');
+  paso('reporte de comisiones: el anticipo sin liquidar todavía no cuenta');
+
+  await page.reload(); await entrar('2222'); await ir('caja', 'Turno y caja'); await page.waitForSelector('text=Turno abierto'); assert.equal(await page.locator('text=Debe haber en caja').count(), 0); assert.equal(await page.locator('.chips').count(), 0);
+  await page.click('.btn:text-is("Cerrar turno y hacer corte")'); await boton('Cerrar turno'); await page.waitForSelector('.toast.error'); await campo('Efectivo que contaste').fill('3750'); await boton('Cerrar turno');
+  await page.waitForSelector('.modal:has-text("Faltan $50.00"):has-text("Cerró Ana")'); await page.waitForSelector('.toast', { state: 'detached' }); await foto('corte'); await boton('Cerrar'); await page.waitForSelector('text=Caja cerrada'); await page.waitForSelector('.fila-lista:has-text("Faltan $50.00")');
+  await ir('reportes', 'Reportes'); await page.waitForSelector('h3:text-is("Recibos")'); assert.equal(await page.locator('text=Comisiones').count(), 0);
+  paso('el vendedor cuenta sin ver lo esperado, y al cerrar sale la diferencia; no ve comisiones');
+  assert.deepEqual(errores, []); console.log('\nTODO BIEN (caja)');
+} catch (e) { console.error('\n✗ FALLÓ:', e.message, e.stack?.split('\n').find((l) => l.includes('e2e-caja')), errores); if (FOTOS) await page.screenshot({ path: FOTOS + '/caja-falla.png' }); process.exitCode = 1; }
+finally { await browser.close(); srv.close(); }

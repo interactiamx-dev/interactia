@@ -2,7 +2,7 @@ import * as db from '../db.js';
 import { mover } from '../existencias.js';
 import { editorVariantes } from '../variantes.js';
 import { editorImagen, visualArticulo } from '../imagen.js';
-import { h, money, num, abrirModal, confirmar, pedirValor, formulario, toast, uid, norm, icono, ordenarCategorias, enBoton, esRegalable } from '../util.js';
+import { h, money, num, abrirModal, confirmar, pedirValor, formulario, toast, uid, norm, icono, ordenarCategorias, enBoton, esRegalable, navConfig } from '../util.js';
 
 const COLORES = ['#007D90', '#164C59', '#2f9e8f', '#5b7fa6', '#8a6d3b', '#e8590c', '#d6336c', '#7048e8'];
 
@@ -187,9 +187,7 @@ export default {
         if (eje) lista = lista.filter((p) => enBoton(p, cat.ejes, eje.nombre));
         if (eje && valorSel) lista = lista.filter((p) => p.ejes?.[eje.nombre] === valorSel);
         cuerpo.replaceChildren(
-          h('div', { class: 'vista-cab' }, h('h2', { class: 'crece' }, cat?.nombre || 'Sin categoría'),
-            h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Volver a categorías', onclick: () => ir('catalogo') }, icono('atras')),
-            h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Ir a Ventas', onclick: () => ir('venta') }, icono('casa'))),
+          h('div', { class: 'vista-cab' }, h('h2', { class: 'crece' }, cat?.nombre || 'Sin categoría')),
           h('button', { class: 'btn', type: 'button', onclick: () => editar(null, abierta === '_sin' ? '' : abierta, eje?.nombre) }, icono('mas', 18), ' Agregar'),
           ...[barraEjes(cat), pintarArticulos(lista, 'Esta categoría aún no tiene artículos. Toca “Agregar”.', true)].filter(Boolean));
       } else cuerpo.replaceChildren(...pintarCategorias().filter(Boolean));
@@ -265,7 +263,7 @@ export default {
 
 
     root.replaceChildren(h('div', { class: 'vista' },
-      h('div', { class: 'vista-cab' }, h('h1', {}, 'Catálogo'), abierta ? null : h('button', { class: 'btn primario', type: 'button', onclick: () => editar(null) }, icono('mas', 18), ' Artículo')),
+      h('div', { class: 'vista-cab con-nav' }, h('h1', {}, 'Catálogo'), abierta ? navConfig('catalogo', 'Volver a categorías') : navConfig(), abierta ? null : h('button', { class: 'btn primario', type: 'button', onclick: () => editar(null) }, icono('mas', 18), ' Artículo')),
       h('input', { type: 'search', placeholder: 'Buscar artículo, REF o código…', oninput: (e) => { q = norm(e.target.value); pintar(); } }),
       cuerpo));
     await cargar();

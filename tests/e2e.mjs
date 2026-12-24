@@ -147,7 +147,7 @@ try {
   paso('el lápiz de Puesto permite crear el puesto Optometrista');
   await page.click('text=Agregar persona');
   await page.locator('.modal input[type=text]').fill('Ana');
-  await page.locator('.modal select').selectOption('vendedor');
+  await page.locator('.modal select').first().selectOption('vendedor');
   await page.locator('.modal input[type=password]').fill('5678');
   await page.click('.modal-acciones .primario');
   await page.waitForSelector('.fila-lista:has-text("Ana")');
@@ -306,7 +306,7 @@ try {
   }
   await aj('empleados');
   await page.click('button[aria-label="Editar a Ana"]');
-  await page.locator('.modal select').last().selectOption({ label: 'Plaza Bravo' });
+  await page.locator('.modal select:has(option:text-is("Plaza Bravo"))').selectOption({ label: 'Plaza Bravo' });
   await page.click('.modal-acciones .primario');
   await page.waitForSelector('.fila-lista:has-text("Ana"):has-text("Plaza Bravo")');
   await page.evaluate(() => document.querySelector('.menu-accion').click());

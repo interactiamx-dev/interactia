@@ -20,6 +20,12 @@
       "activo": true
     },
     {
+      "id": "caja",
+      "icono": "💵",
+      "texto": "Turno y caja",
+      "activo": true
+    },
+    {
       "id": "inventario",
       "icono": "📊",
       "texto": "Inventario",

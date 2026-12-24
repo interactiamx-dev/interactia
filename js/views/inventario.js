@@ -1,7 +1,7 @@
 import * as db from '../db.js';
 import { ajustarExistencia, pasarExistencia } from '../servicios.js';
 import { recalcular } from '../existencias.js';
-import { h, money, num, abrirModal, toast, norm, fmtFecha } from '../util.js';
+import { h, money, num, abrirModal, toast, norm, fmtFecha, navConfig } from '../util.js';
 
 export default {
   id: 'inventario',
@@ -99,7 +99,7 @@ export default {
       });
     }
 
-    root.replaceChildren(h('div', { class: 'vista' }, h('div', { class: 'vista-cab' }, h('h1', {}, 'Inventario')), cont));
+    root.replaceChildren(h('div', { class: 'vista' }, h('div', { class: 'vista-cab con-nav' }, h('h1', {}, 'Inventario'), navConfig()), cont));
     await cargar();
   },
 };

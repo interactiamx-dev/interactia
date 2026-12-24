@@ -17,8 +17,9 @@ import inventario from './views/inventario.js';
 import clientes from './views/clientes.js';
 import reportes from './views/reportes.js';
 import ajustes from './views/ajustes.js';
+import caja from './views/caja.js';
 
-const VISTAS = Object.fromEntries([venta, catalogo, inventario, clientes, reportes, ajustes].map((v) => [v.id, v]));
+const VISTAS = Object.fromEntries([venta, catalogo, inventario, clientes, reportes, ajustes, caja].map((v) => [v.id, v]));
 const app = document.getElementById('app');
 
 async function iniciar() {
