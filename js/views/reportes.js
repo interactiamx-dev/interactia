@@ -45,13 +45,13 @@ export default {
               h('div', { class: 'barra' }, h('i', { style: { width: Math.max(3, (x.neto / maxArt) * 100) + '%' } })))) : h('p', { class: 'vacio' }, 'Sin ventas en este periodo.'))),
         h('section', { class: 'caja' }, h('h3', {}, 'Recibos'),
           ventas.length ? h('div', { class: 'lista' }, ventas.map((v) => h('button', { class: 'fila-lista' + (v.estado !== 'completada' ? ' inactivo' : ''), type: 'button', onclick: () => detalle(v) },
-            h('div', { class: 'crece' }, h('strong', {}, `Recibo #${v.folio}`), h('div', { class: 'sub' }, [fmtFecha(v.fecha), v.clienteNombre, jefe && v.sucursal, jefe && v.empleado, v.cuentaNombre, v.estado !== 'completada' && v.estado.toUpperCase(), v.estado === 'pendiente' && 'saldo ' + money(v.saldo)].filter(Boolean).join(' · '))),
+            h('div', { class: 'crece' }, h('strong', {}, `Recibo #${v.folio}`), h('div', { class: 'sub' }, [v.sobrepago && '⚠️ Cobrado dos veces', fmtFecha(v.fecha), v.clienteNombre, jefe && v.sucursal, jefe && v.empleado, v.cuentaNombre, v.estado !== 'completada' && v.estado.toUpperCase(), v.estado === 'pendiente' && 'saldo ' + money(v.saldo)].filter(Boolean).join(' · '))),
             h('strong', {}, money(v.total))))) : h('p', { class: 'vacio' }, 'No hay recibos en este periodo.')));
     }
 
     function detalle(v) {
       const m = abrirModal({
-        titulo: `Recibo #${v.folio}`, cuerpo: ticketNodo(v, cfg),
+        titulo: `Recibo #${v.folio}`, cuerpo: v.sobrepago ? h('div', {}, h('p', { class: 'nota-aviso' }, `⚠️ Este saldo se cobró en dos celulares a la vez. Sobran ${money(v.sobrepago)}: revisa si hay que devolverlos.`), ticketNodo(v, cfg)) : ticketNodo(v, cfg),
         acciones: [
           v.estado === 'pendiente' ? { texto: 'Cobrar saldo', clase: 'primario', onClick: () => {
             abrirCobro({ cfg, meses: true, total: v.saldo, permitirAnticipo: false, titulo: 'Cobrar saldo', alRegistrar: async (pagos) => { await cobrarSaldo(cfg, v.id, pagos); toast('Saldo cobrado', 'ok'); m.cerrar(); pintar(); } });

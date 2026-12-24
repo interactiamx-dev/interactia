@@ -3,9 +3,9 @@
 import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import assert from 'node:assert/strict';
 const { chromium } = createRequire(import.meta.url)('playwright');
 import { servir } from '../tools/servir.mjs';
-const base = 'http://localhost:8097/', U = 'http://127.0.0.1:8796', dir = mkdtempSync(join(tmpdir(), 'interactia-')), paso = (t) => console.log('✓', t);
-const web = await servir(8097);
-const w = spawn('npx', ['wrangler', 'dev', '--local', '--port', '8796', '--inspector-port', '9296', '--ip', '127.0.0.1', '--persist-to', dir, '--var', 'LOCAL:1', '--var', 'ORIGENES:http://localhost:8097', '--show-interactive-dev-session=false'], { cwd: 'servidor', detached: true, stdio: 'ignore', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } });
+const base = 'http://localhost:8091/', U = 'http://127.0.0.1:8796', dir = mkdtempSync(join(tmpdir(), 'interactia-')), paso = (t) => console.log('✓', t);
+const web = await servir(8091);
+const w = spawn('npx', ['wrangler', 'dev', '--local', '--port', '8796', '--inspector-port', '9296', '--ip', '127.0.0.1', '--persist-to', dir, '--var', 'LOCAL:1', '--var', 'ORIGENES:http://localhost:8091', '--show-interactive-dev-session=false'], { cwd: 'servidor', detached: true, stdio: 'ignore', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } });
 const browser = await chromium.launch(); const errores = [];
 const hasta = async (f, que) => { for (let i = 0; i < 80; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 150)); } throw new Error('no llegó: ' + que); };
 async function aparato(quien, precio, extra) {
@@ -32,9 +32,18 @@ try {
   await adi.unir(await cod('administrador')); await ana.unir(await cod('vendedor'));
   await ana.sinc(); assert.ok((await ana.prods())['Sobrante Ana'], 'antes de que el dueño comparta no se toca nada');
   await gus.sinc(); await Promise.all([adi.sinc(), ana.sinc()]);
-  for (const p of [adi, ana]) { const x = await p.prods(); assert.deepEqual(Object.keys(x), ['Estuche QA']); assert.equal(x['Estuche QA'].precio, 5000); assert.equal((await p.db('todos', 'ventas')).length, 1); }
+  for (const p of [adi, ana]) { const x = await p.prods(); assert.deepEqual(Object.keys(x), ['Estuche QA']); assert.equal(x['Estuche QA'].precio, 5000); }
+  await adi.sinc();
+  assert.deepEqual((await adi.db('todos', 'ventas')).map((v) => v.id).sort(), ['v100', 'v200', 'v5000']);
   assert.equal((await adi.prods())['Estuche QA'].costo, 1234); assert.equal('costo' in (await ana.prods())['Estuche QA'], false); assert.equal((await ana.prods())['Estuche QA'].existencia, 2);
-  paso('el catálogo del dueño llega a los tres; al vendedor sin costos, y sus ventas no se tocan');
+  paso('el catálogo del dueño llega a los tres; al vendedor sin costos, y las ventas de todos se juntan');
+
+  // Como quedó un celular con la versión 0.9.58: conectado, pero sin ventas compartidas y con las suyas sin mandar
+  await adi.evaluate(async () => { const d = await import('/js/db.js'), s = await d.ajuste('sinc'); delete s.alcance; for (const k of Object.keys(s.marcas)) if (k.startsWith('ventas/')) delete s.marcas[k];
+    await d.transaccion(['ventas', 'ajustes'], async (tx) => { for (const id of ['v200', 'v5000']) await tx.borrar('ventas', id); await tx.guardar('ventas', { id: 'antes', folio: 9, fecha: '2026-12-20T00:00:00Z', estado: 'completada', lineas: [], pagos: [], total: 5 }); await tx.guardar('ajustes', { id: 'sinc', valor: s }); }, { silencio: true }); });
+  await adi.reload(); await adi.waitForSelector('.pin'); await adi.sinc(); await gus.sinc();
+  assert.equal((await adi.db('todos', 'ventas')).length, 4); assert.ok(await gus.db('obtener', 'ventas', 'antes'));
+  paso('un celular que viene de la versión anterior manda sus ventas y recibe las demás');
 
   // De verdad, con pantallas: el dueño guarda y el otro celular lo ve sin tocar nada
   await Promise.all([gus, ana].map((p) => p.reload())); await gus.entrar('1111'); await ana.entrar('2222');

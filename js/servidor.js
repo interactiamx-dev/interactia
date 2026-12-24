@@ -34,6 +34,7 @@ export async function unirse(url, codigo) { guardarConexion({ url, ...(await ped
 export const invitar = (rol, nombre) => pedir('POST', '/invitar', { rol, nombre });
 export const aparatos = () => pedir('GET', '/aparatos');
 export const probarAparato = (id) => pedir('POST', `/aparatos/${id}/probar`);
+export const sucursalAparato = (id, sucursal) => pedir('PUT', `/aparatos/${id}/sucursal`, { sucursal });
 export const quitarAparato = (id) => pedir('DELETE', '/aparatos/' + id);
 export async function salir() { await pedir('DELETE', '/yo'); guardarConexion(null); }
 

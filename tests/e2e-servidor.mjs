@@ -65,7 +65,7 @@ try {
   await cdp.send('ServiceWorker.deliverPushMessage', { origin: base, registrationId: reg, data: JSON.stringify({ tipo: 'recibo', negocio: 'MX Óptica', ...r }) });
   const avisos = () => adi.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => ({ t: n.title, b: n.body, a: n.actions.map((x) => x.title), wa: n.data.wa })));
   assert.ok(await hasta(async () => (await avisos()).length === 1)); const [n] = await avisos();
-  assert.equal(n.t, 'Enviar recibo · Ale Prueba'); assert.match(n.b, /Recibo #\d+: \$50\.00\nPlaza Bravo · Ana/); assert.deepEqual(n.a, ['Enviar WhatsApp']);
+  assert.equal(n.t, 'Enviar recibo · Ale Prueba'); assert.match(n.b, /Recibo #[A-Z]-\d+: \$50\.00\nPlaza Bravo · Ana/); assert.deepEqual(n.a, ['Enviar WhatsApp']);
   assert.ok(n.wa.startsWith('https://wa.me/522290000000?text=') && decodeURIComponent(n.wa).includes(r.enlace)); assert.equal((await fetch(r.enlace)).status, 200);
   paso('la notificación trae cliente, total, sucursal y vendedor; al tocarla abre el chat con el enlace del ticket');
   if (process.env.FOTOS) { const t = await adi.context().newPage(); await t.goto(r.enlace); await t.screenshot({ path: process.env.FOTOS + '/srv-ticket.png' }); await t.close(); await adi.bringToFront(); }

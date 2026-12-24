@@ -88,7 +88,7 @@ test('datos compartidos: el dueño es el punto de partida y cada puesto recibe y
   const prod = (id, precio) => ({ t: 'productos', id, d: { id, nombre: 'Art ' + id, precio, costo: 777 } }), per = (l) => ({ t: 'ajustes', id: 'personal', d: { id: 'personal', valor: l } });
   const gus = { id: 'g', rol: 'dueno', pin: 'x' }, ana = { id: 'a', rol: 'vendedor', pin: 'y' };
   assert.equal((await sinc(null, 0)).s, 401);
-  assert.deepEqual((await sinc(T.admin, 0, [prod('intruso', 1)])).b, { listo: false, v: 0, cambios: [], rechazados: [] });
+  assert.deepEqual((await sinc(T.admin, 0, [prod('intruso', 1)])).b, { listo: false, v: 0, cambios: [], rechazados: [], letra: 'B' });
   assert.equal((await sinc(T.dueno, 0, [prod('p1', 100), { t: 'proveedores', id: 'pv', d: { id: 'pv', nombre: 'Prov' } }])).b.listo, false);
   assert.equal((await sinc(T.vend, 0)).b.listo, false); // a medias todavía no se reparte
   const s = (await sinc(T.dueno, 0, [prod('p2', 200), per([gus, ana])], true)).b; assert.equal(s.listo, true); assert.equal(s.v, 4);
@@ -103,6 +103,31 @@ test('datos compartidos: el dueño es el punto de partida y cada puesto recibe y
   // muchos datos: llegan por partes, sin perder ninguno
   await sinc(T.dueno, 7, Array.from({ length: 5 }, (_, i) => ({ t: 'productos', id: 'g' + i, d: { id: 'g' + i, imagen: 'x'.repeat(280000) } })));
   const ids = new Set(); let v0 = 0, vueltas = 0; for (;;) { const r = (await sinc(T.admin, v0)).b; r.cambios.forEach((c) => ids.add(c.id)); v0 = r.v; vueltas++; if (!r.mas) break; } assert.ok(vueltas > 1); assert.equal(ids.size, 9);
+});
+test('ventas: cada sucursal lo suyo, costos solo para jefes y ningún pago se pierde', async () => {
+  const sinc = async (tk, desde, cambios = []) => { const r = await pedir('POST', '/sinc', tk, { desde, cambios }); assert.equal(r.s, 200, JSON.stringify(r.b)); return r.b; };
+  const venta = (id, sucursal, x = {}) => ({ t: 'ventas', id, d: { id, folio: 'X-1', fecha: '2026-12-24T10:00:00Z', estado: 'pendiente', sucursal, total: 1000, recargo: 0, saldo: 700, lineas: [{ productoId: 'p1', precio: 1000, cantidad: 1, costo: 0 }], pagos: [{ pid: 'an', metodo: 'efectivo', monto: 300 }], programados: [{ fecha: '2027-01-01' }], ...x } });
+  await sinc(T.dueno, 0, [{ t: 'ajustes', id: 'sucursales', d: { id: 'sucursales', valor: [{ id: 's1', nombre: 'Bravo' }, { id: 's2', nombre: 'Centro' }] } }]);
+  let v = (await sinc(T.vend, 0, [venta('va', 'Bravo')])).v; await sinc(T.admin, 0, [venta('vb', 'Centro'), venta('vc', 'Bravo')]);
+  const de = async (tk) => { const m = new Map(); let d = 0; for (;;) { const r = await sinc(tk, d); r.cambios.forEach((c) => c.t === 'ventas' && m.set(c.id, c.d)); d = r.v; if (!r.mas) return { m, r, d }; } };
+  assert.deepEqual([...(await de(T.vend)).m.keys()], ['va']); // sin sucursal elegida solo ve lo que hizo ese aparato
+  const ap = (await pedir('GET', '/aparatos', T.dueno)).b; assert.deepEqual(ap.map((a) => a.letra), ['A', 'B', 'C']);
+  const idV = ap.find((a) => a.rol === 'vendedor').id; assert.equal((await pedir('PUT', `/aparatos/${idV}/sucursal`, T.admin, { sucursal: 's1' })).s, 403); assert.equal((await pedir('PUT', `/aparatos/${idV}/sucursal`, T.dueno, { sucursal: 's1' })).s, 200);
+  const x = await de(T.vend); assert.deepEqual([...x.m.keys()].sort(), ['va', 'vc']); assert.equal(x.r.alcance, 'Bravo'); assert.equal('costo' in x.m.get('va').lineas[0], false);
+  assert.equal((await de(T.dueno)).m.get('va').lineas[0].costo, 777); // el servidor puso el costo que el vendedor no conoce
+  assert.equal((await sinc(T.vend, x.d, [{ t: 'ventas', id: 'va', d: null }])).rechazados.length, 1); assert.equal((await sinc(T.admin, x.d, [{ t: 'ventas', id: 'va', d: null }])).rechazados.length, 1);
+  // Los dos cobran el mismo saldo sin internet
+  const cobro = (pid) => venta('va', 'Bravo', { estado: 'completada', saldo: 0, programados: [], pagos: [{ pid: 'an', metodo: 'efectivo', monto: 300 }, { pid, metodo: 'efectivo', monto: 700 }] });
+  await sinc(T.vend, x.d, [cobro('uno')]); const c = (await sinc(T.admin, x.d, [cobro('dos')])).cambios.filter((y) => y.id === 'va').at(-1).d;
+  assert.deepEqual([c.pagos.map((p) => p.pid).sort(), c.estado, c.saldo, c.sobrepago], [['an', 'dos', 'uno'], 'completada', 0, 700]);
+  // Una versión vieja que solo movió las fechas no deshace el cobro; una cancelación no se deshace
+  await sinc(T.vend, 0, [venta('va', 'Bravo', { programados: [{ fecha: '2027-02-02' }] })]); assert.equal((await de(T.dueno)).m.get('va').estado, 'completada');
+  await sinc(T.admin, 0, [venta('vc', 'Bravo', { estado: 'cancelada' })]); await sinc(T.vend, 0, [{ ...cobro('tres'), id: 'vc', d: { ...cobro('tres').d, id: 'vc' } }]); const vc = (await de(T.dueno)).m.get('vc'); assert.equal(vc.estado, 'cancelada'); assert.equal(vc.pagos.length, 2);
+  assert.equal((await sinc(T.vend, 0, [{ t: 'clientes', id: 'c1', d: { id: 'c1', nombre: 'Cli', creado: '2026-12-24' } }])).rechazados.length, 0); assert.equal((await sinc(T.vend, 0, [{ t: 'clientes', id: 'c1', d: null }])).rechazados[0].d.nombre, 'Cli');
+  assert.equal((await pedir('POST', '/sinc', T.vend, { desde: 0, cambios: [{ t: 'cuentas', id: 'k', d: { id: 'k', tipo: 'ticket' } }] })).s, 400);
+  // Empezar en tiempo real: lo de prueba que venga atrasado de otro aparato ya no entra
+  await sinc(T.dueno, 0, [{ t: 'ajustes', id: 'arranque', d: { id: 'arranque', valor: '2026-12-25T00:00:00Z' } }, ...['va', 'vb', 'vc'].map((id) => ({ t: 'ventas', id, d: null }))]);
+  const r = await sinc(T.vend, 0, [venta('va', 'Bravo'), venta('vieja', 'Bravo'), venta('real', 'Bravo', { fecha: '2026-12-26T00:00:00Z' })]); assert.deepEqual(r.rechazados.map((y) => [y.id, y.d]), [['va', null], ['vieja', null]]);
 });
 test('quitar un aparato le cierra el paso; no se puede quedar sin dueño', async () => {
   const l = (await pedir('GET', '/aparatos', T.dueno)).b; assert.equal(l.length, 3); assert.ok(!JSON.stringify(l).includes('huella'));

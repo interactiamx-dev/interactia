@@ -310,3 +310,4 @@ input.grande { font-size:1.4rem; text-align:right; }
 .pend-btn.enviar { grid-column:1/-1; flex:1 1 100%; border-color:#1fa855; } .por-enviar { flex-direction:column; align-items:stretch; gap:.6rem; } .por-enviar .aviso-btns .btn { flex:1; } .campo + .botones-grid, .lista + .botones-grid { margin-top:.7rem; } .codigo-aparato { text-align:center; font-size:2.2rem; font-weight:700; letter-spacing:.12em; margin:.4rem 0; }
 .tk-fila.tk-nota { font-size:.95em; } .regalo { color:var(--acento); font-weight:600; font-size:.85rem; }
 .pregunta-regalo { text-align:center; font-size:1.25rem; font-weight:700; margin:.6rem 0; }
+.nota-aviso { background:var(--aviso-fondo); color:var(--aviso-texto); padding:.6rem .8rem; border-radius:var(--radio); }

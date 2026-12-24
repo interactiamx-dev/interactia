@@ -40,25 +40,26 @@ export const obtener = (t, id) => una(t, 'readonly', (s) => s.get(id));
 const avisar = (t, id) => (r) => { globalThis.dispatchEvent?.(new CustomEvent('datos-guardados', { detail: { t, id } })); return r; };
 export const guardar = (t, v) => una(t, 'readwrite', (s) => s.put(v)).then(avisar(t, v.id));
 export const borrar = (t, id) => una(t, 'readwrite', (s) => s.delete(id)).then(avisar(t, id));
-export const vaciar = (t) => una(t, 'readwrite', (s) => s.clear());
+export const vaciar = (t) => una(t, 'readwrite', (s) => s.clear()).then(avisar(t));
 
 export async function ajuste(id, defecto = null) { return (await obtener('ajustes', id))?.valor ?? defecto; }
 export const guardarAjuste = (id, valor) => guardar('ajustes', { id, valor });
 
 /** Varias operaciones juntas: o se guardan todas o ninguna (si se va la luz a media venta). */
-export async function transaccion(tablas, fn) {
+export async function transaccion(tablas, fn, { silencio = false } = {}) {
+  const tocados = [];
   const d = await abrir();
   return new Promise((res, rej) => {
     const t = d.transaction(tablas, 'readwrite');
     const api = {
       todos: (n) => p(t.objectStore(n).getAll()),
       obtener: (n, id) => p(t.objectStore(n).get(id)),
-      guardar: (n, v) => p(t.objectStore(n).put(v)),
-      borrar: (n, id) => p(t.objectStore(n).delete(id)),
+      guardar: (n, v) => { tocados.push([n, v.id]); return p(t.objectStore(n).put(v)); },
+      borrar: (n, id) => { tocados.push([n, id]); return p(t.objectStore(n).delete(id)); },
     };
     let salida;
     fn(api).then((v) => { salida = v; }).catch((e) => { try { t.abort(); } catch { /* ya cerrada */ } rej(e); });
-    t.oncomplete = () => res(salida);
+    t.oncomplete = () => { if (!silencio) tocados.forEach(([n, id]) => avisar(n, id)()); res(salida); };
     t.onabort = () => rej(t.error || new Error('Operación cancelada'));
   });
 }

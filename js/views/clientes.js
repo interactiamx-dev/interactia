@@ -1,3 +1,4 @@
+import { conexion } from '../servidor.js';
 import { puedeVerRegistro } from '../acceso.js';
 import * as db from '../db.js';
 import { h, abrirModal, confirmar, formulario, toast, uid, money, fmtFecha, norm } from '../util.js';
@@ -323,12 +324,12 @@ export default {
             h('div', {}, `Recibo #${v.folio}`, h('div', { class: 'sub' }, fmtFecha(v.fecha) + (v.estado !== 'completada' ? ' · ' + v.estado : ''))),
             h('strong', {}, money(v.total))))) : h('p', { class: 'vacio' }, 'Aún no ha comprado.')),
         acciones: [
-          { texto: 'Eliminar', clase: 'peligro', onClick: async () => {
+          conexion()?.rol === 'vendedor' ? null : { texto: 'Eliminar', clase: 'peligro', onClick: async () => {
             if (!(await confirmar(`¿Eliminar a ${c.nombre}? Sus recibos se conservan.`, { si: 'Eliminar', peligro: true }))) return false;
             await db.borrar('clientes', c.id); toast('Cliente eliminado'); cargar();
           } },
           { texto: 'Editar', clase: 'primario', onClick: () => { setTimeout(() => abrirFormCliente(cfg, c, cargar)); } },
-        ],
+        ].filter(Boolean),
       });
     }
 

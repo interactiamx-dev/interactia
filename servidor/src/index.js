@@ -39,6 +39,8 @@ export class Negocio extends DurableObject {
       CREATE TABLE IF NOT EXISTS codigos (huella TEXT PRIMARY KEY, rol TEXT, nombre TEXT, vence INTEGER);
       CREATE TABLE IF NOT EXISTS intentos (cuando INTEGER);
       CREATE TABLE IF NOT EXISTS recibos (id TEXT PRIMARY KEY, clave TEXT UNIQUE, ticket TEXT UNIQUE, folio TEXT, total INTEGER, cliente TEXT, telefono TEXT, sucursal TEXT, empleado TEXT, creado INTEGER, enviado INTEGER, imagen BLOB)`);
+    for (const c of ['sucursal TEXT', 'letra TEXT']) try { this.sql.exec('ALTER TABLE aparatos ADD COLUMN ' + c); } catch { /* ya está */ }
+    for (const a of this.sql.exec('SELECT id FROM aparatos WHERE letra IS NULL ORDER BY creado').toArray()) this.sql.exec('UPDATE aparatos SET letra=? WHERE id=?', this.letraNueva(), a.id);
     this.datos = new Datos(this.sql, (id, valor) => this.conf(id, valor));
   }
   uno(q, ...a) { return this.sql.exec(q, ...a).toArray()[0]; }
@@ -62,7 +64,7 @@ export class Negocio extends DurableObject {
   }
   async quien(req, ...roles) {
     const tk = /^Bearer ([\w-]{43})$/.exec(req.headers.get('Authorization') || '')?.[1];
-    const a = tk && this.uno('SELECT id, rol, nombre, sus, visto FROM aparatos WHERE huella=?', await huella(tk));
+    const a = tk && this.uno('SELECT id, rol, nombre, sus, visto, sucursal, letra FROM aparatos WHERE huella=?', await huella(tk));
     exige(a, 'Este aparato no está autorizado', 401);
     exige(!roles.length || roles.includes(a.rol), 'Tu puesto no puede hacer esto', 403);
     if (Date.now() - a.visto > 10 * MIN) this.sql.exec('UPDATE aparatos SET visto=? WHERE id=?', Date.now(), a.id);
@@ -72,12 +74,14 @@ export class Negocio extends DurableObject {
     const token = azar(32), id = azar(9), h = await huella(token);
     return { fila: [id, h, rol, nombre, Date.now(), Date.now()], sale: { id, token, rol, nombre } };
   }
-  insertar(fila) { this.sql.exec('INSERT INTO aparatos (id,huella,rol,nombre,creado,visto) VALUES (?,?,?,?,?,?)', ...fila); }
+  /** Letra de los recibos de cada aparato (A-15, B-7). Nunca se repite, aunque el aparato se quite. */
+  letraNueva() { let n = this.conf('letras') || 0, l = ''; this.conf('letras', n + 1); for (n++; n > 0; n = Math.floor((n - 1) / 26)) l = String.fromCharCode(65 + ((n - 1) % 26)) + l; return l; }
+  insertar(fila) { this.sql.exec('INSERT INTO aparatos (id,huella,rol,nombre,creado,visto,letra) VALUES (?,?,?,?,?,?,?)', ...fila, this.letraNueva()); }
 
   async ruta(req, r, u) {
     const leer = async () => { try { const b = await req.json(); exige(b && typeof b === 'object', 'Datos no válidos'); return b; } catch (e) { throw e instanceof Falla ? e : new Falla(400, 'Datos no válidos'); } };
     switch (r) {
-      case 'GET /estado': return { servidor: 'interactia', version: 2, reclamado: !!this.conf('negocio') };
+      case 'GET /estado': return { servidor: 'interactia', version: 3, reclamado: !!this.conf('negocio') };
       // El primer aparato que se conecta es el del dueño; después ya nadie puede hacerlo así
       case 'POST /reclamar': {
         const b = await leer(), negocio = texto(b.negocio, 80, 'negocio'), a = await this.alta('dueno', texto(b.nombre, 60, 'nombre'));
@@ -105,7 +109,7 @@ export class Negocio extends DurableObject {
         exige(a.rol !== 'dueno' || this.uno("SELECT COUNT(*) n FROM aparatos WHERE rol='dueno'").n > 1, 'Es el único aparato de dueño: conecta otro antes de quitar este', 409);
         this.sql.exec('DELETE FROM aparatos WHERE id=?', a.id); if (this.conf('semilla') === a.id) this.conf('semilla', null); return;
       }
-      case 'GET /aparatos': { const yo = await this.quien(req, 'dueno'); return this.sql.exec('SELECT id, rol, nombre, visto, sus IS NOT NULL AS avisos FROM aparatos ORDER BY creado').toArray().map((a) => ({ ...a, avisos: !!a.avisos, este: a.id === yo.id })); }
+      case 'GET /aparatos': { const yo = await this.quien(req, 'dueno'); return this.sql.exec('SELECT id, rol, nombre, visto, sucursal, letra, sus IS NOT NULL AS avisos FROM aparatos ORDER BY creado').toArray().map((a) => ({ ...a, avisos: !!a.avisos, este: a.id === yo.id })); }
       case 'PUT /avisos': {
         const a = await this.quien(req), b = await leer(); exige(suscripcionValida(b, this.env.LOCAL === '1'), 'Suscripción no válida');
         const s = JSON.stringify({ endpoint: b.endpoint, keys: { p256dh: b.keys.p256dh, auth: b.keys.auth } });
@@ -131,6 +135,8 @@ export class Negocio extends DurableObject {
       exige(a?.sus, 'Ese aparato no tiene los avisos activados', 409);
       return { enviado: (await this.avisar([a], { tipo: 'prueba' })) === 1 };
     }
+    const suc = r.match(/^PUT \/aparatos\/([\w-]{12})\/sucursal$/);
+    if (suc) { await this.quien(req, 'dueno'); const b = await leer(); this.sql.exec('UPDATE aparatos SET sucursal=? WHERE id=?', texto(b.sucursal, 80, 'sucursal'), suc[1]); return; }
     const del = r.match(/^DELETE \/aparatos\/([\w-]{12})$/);
     if (del) { const yo = await this.quien(req, 'dueno'); exige(del[1] !== yo.id, 'No puedes quitar el aparato que estás usando'); this.sql.exec('DELETE FROM aparatos WHERE id=?', del[1]); if (this.conf('semilla') === del[1]) this.conf('semilla', null); return; }
     throw new Falla(404, 'No existe');

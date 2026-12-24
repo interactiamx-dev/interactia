@@ -314,10 +314,11 @@ export default {
           if (!(await confirmar('Se agregarán productos, categorías y un cliente de ejemplo. ¿Continuar?', { si: 'Cargar ejemplos' }))) return;
           await cargarEjemplos(); toast('Datos de ejemplo cargados', 'ok');
         } }, 'Cargar datos de ejemplo'));
-    const enProduccion = await db.ajuste('en_produccion', null);
+    const cx = srv.conexion(), enProduccion = await db.ajuste(cx ? 'arranque' : 'en_produccion', null);
     const secTiempoReal = enProduccion
       ? seccion('🚀 Trabajando en tiempo real', `Desde el ${fmtFecha(enProduccion)} la app está limpia y lista. Las ventas y los clientes ya son reales y no se pueden borrar en bloque.`)
-      : seccion('🚀 Empezar a trabajar en tiempo real', 'Cuando termines de probar, borra las ventas, cuentas guardadas y clientes de prueba. Se quedan: catálogo, sucursales, personal y puestos, formas de pago y todos tus ajustes. Las existencias regresan a como estaban antes de las ventas de prueba. Solo se puede hacer una vez.',
+      : cx && cx.rol !== 'dueno' ? seccion('🚀 Empezar a trabajar en tiempo real', 'Se hace una sola vez desde el celular del dueño y limpia las pruebas de todos los aparatos.')
+      : seccion('🚀 Empezar a trabajar en tiempo real', (cx ? '⚠️ Se limpian las pruebas de todos los aparatos conectados. ' : '') + 'Cuando termines de probar, borra las ventas, cuentas guardadas y clientes de prueba. Se quedan: catálogo, sucursales, personal y puestos, formas de pago y todos tus ajustes. Las existencias regresan a como estaban antes de las ventas de prueba. Solo se puede hacer una vez.',
         h('button', { class: 'btn peligro', type: 'button', onclick: async () => {
           const n = await contarPruebas();
           if (!(await confirmar(`Se borrarán ${n.ventas} venta(s), ${n.cuentas} cuenta(s) guardada(s) y ${n.clientes} cliente(s) de prueba. No se borra el catálogo, ni las sucursales, ni el personal. Antes se descargará un respaldo por seguridad. Después de esto la app queda en tiempo real y ya no se podrá repetir. ¿Continuar?`, { si: 'Borrar y empezar', peligro: true }))) return;
@@ -467,10 +468,12 @@ export default {
         h('div', { class: 'botones-grid' }, h('button', { class: 'btn', type: 'button', onclick: con(async () => { if (await confirmar('¿Desconectar este aparato? Para volver a unirlo hará falta un código nuevo.', { si: 'Desconectar', peligro: true })) { await srv.salir(); ctx.recargar(); } }) }, 'Desconectar'))),
       seccion('🔄 Datos compartidos', null,
         h('p', {}, ds.listo ? `✅ Al día · ${fmtFecha(ds.ultima)}` : c.rol === 'dueno' ? '⏳ Compartiendo tus datos por primera vez…' : '⏳ Esperando los datos del celular del dueño…'),
-        h('p', { class: 'sub' }, 'Artículos, precios, sucursales, empleados, formas de pago y datos del negocio son los mismos en todos los aparatos. Las ventas y los clientes todavía se guardan solo en cada uno.'),
+        h('p', { class: 'sub' }, 'Ventas, anticipos, cotizaciones, clientes, artículos, precios, empleados y configuración se comparten solos. Las existencias del inventario todavía son de cada aparato.'),
         h('div', { class: 'botones-grid' }, h('button', { class: 'btn', type: 'button', onclick: unaVez(async () => { await sincronizar(); ctx.recargar(); }) }, 'Revisar ahora'))),
       c.rol === 'dueno' ? seccion('📱 Aparatos autorizados', 'Si se pierde un celular o alguien deja de trabajar contigo, quita su aparato aquí.', falla ? h('p', {}, falla) : h('div', { class: 'lista' }, lista.map((a) => h('div', { class: 'fila-lista estatica' },
-        h('div', { class: 'crece' }, h('strong', {}, a.nombre), h('div', { class: 'sub' }, [puesto(a.rol), a.avisos ? 'recibe avisos' : 'sin avisos', a.este ? 'este aparato' : 'visto ' + fmtFecha(a.visto)].join(' · '))),
+        h('div', { class: 'crece' }, h('strong', {}, a.nombre), h('div', { class: 'sub' }, [puesto(a.rol), a.letra && `recibos ${a.letra}-1, ${a.letra}-2…`, a.avisos ? 'recibe avisos' : 'sin avisos', a.este ? 'este aparato' : 'visto ' + fmtFecha(a.visto)].filter(Boolean).join(' · ')),
+          a.rol === 'vendedor' && cfg.app.sucursales.length > 1 ? h('select', { 'aria-label': 'Sucursal de ' + a.nombre, onchange: (e) => con(async () => { await srv.sucursalAparato(a.id, e.target.value); toast('Sucursal guardada', 'ok'); ctx.recargar(); })() },
+            a.sucursal ? null : h('option', { value: '', selected: true, disabled: true }, '⚠️ Elige su sucursal'), [...cfg.app.sucursales.map((x) => [x.id, x.nombre]), ['todas', 'Ambas sucursales']].map(([id, n]) => h('option', { value: id, selected: a.sucursal === id }, n))) : null),
         a.avisos ? h('button', { class: 'btn chico', type: 'button', onclick: con(async () => {
           const r = await srv.probarAparato(a.id);
           toast(r.enviado ? `Aviso enviado a ${a.nombre}. Debe llegarle en unos segundos.` : 'El servicio de avisos no lo aceptó. Mándame captura.', r.enviado ? 'ok' : 'error');
