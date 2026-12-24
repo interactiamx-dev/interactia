@@ -35,10 +35,18 @@ self.AvisoPagos = (() => {
       data: { jefe: true, recibos: true, wa: enlaceRecibo(r) }, actions: [{ action: 'wa', title: 'Enviar WhatsApp', icon: 'icons/whatsapp.png' }],
     });
   }
+  /** Se vendió algo en otro celular: monto grande y, debajo, sucursal y quién vendió. Sin datos del cliente. */
+  function mostrarVenta(reg, x) {
+    const lugar = [x.sucursal, x.empleado].filter(Boolean).join(' · ');
+    const [titulo, linea] = x.tipo === 'ventas' ? [`${x.n} ventas nuevas · ${dinero(x.monto)}`, 'Llegaron juntas al volver el internet']
+      : x.de === 'anticipo' ? [`Anticipo · ${dinero(x.monto)}`, `Recibo #${x.folio} de ${dinero(x.total)} · Debe ${dinero(x.saldo)}`]
+        : x.de === 'saldo' ? [`Saldo cobrado · ${dinero(x.monto)}`, `Recibo #${x.folio} de ${dinero(x.total)}`] : [`Nueva venta · ${dinero(x.total)}`, `Recibo #${x.folio}`];
+    return reg.showNotification(titulo, { body: [lugar, linea].filter(Boolean).join('\n'), icon: 'icons/icon-192.png', badge: 'icons/campana.png', tag: `venta-${x.id}-${x.de || 'varias'}`, lang: 'es', vibrate: [120, 60, 120], data: { jefe: true, ventas: true } });
+  }
   function mostrar(reg, negocio, v, pago, telefono, whatsapp = true) {
     const conTel = whatsapp && String(telefono || '').replace(/\D/g, '').length >= 10;
     return reg.showNotification(v.clienteNombre || `Recibo #${v.folio}`, {
-      body: `${pago.fecha < hoy() ? 'Pago atrasado' : 'Paga hoy'}: ${dinero(aPagar(v, pago))}\nSaldo: ${dinero(v.saldo)}`,
+      body: `${pago.fecha < hoy() ? 'Pago atrasado' : 'Paga hoy'}: ${dinero(aPagar(v, pago))}\nSaldo: ${dinero(v.saldo)}${whatsapp && v.sucursal ? '\n' + v.sucursal : ''}`,
       icon: conTel ? 'icons/whatsapp.png' : 'icons/icon-192.png', badge: 'icons/campana.png',
       tag: 'pago-' + v.id, lang: 'es', vibrate: [120, 60, 120], requireInteraction: true,
       data: { jefe: whatsapp, wa: conTel ? enlace(negocio, v, pago, telefono) : null },
@@ -73,5 +81,5 @@ self.AvisoPagos = (() => {
       return n;
     } finally { d.close(); }
   }
-  return { programados, enlaceRecibo, mostrarRecibo, vencidos, enlace, mostrar, avisar, aPagar, hoy };
+  return { programados, enlaceRecibo, mostrarRecibo, mostrarVenta, vencidos, enlace, mostrar, avisar, aPagar, hoy };
 })();

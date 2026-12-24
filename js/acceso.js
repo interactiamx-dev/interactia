@@ -64,6 +64,15 @@ export function limiteSucursal(cfg, usuario) {
   if (esJefe(cfg, usuario) || !(cfg.app.sucursales || []).length || !usuario.sucursal || usuario.sucursal === 'todas') return null;
   return etiquetaSucursal(cfg, usuario);
 }
+/** Quién está usando este aparato (lo pone app.js al entrar con PIN). */
+export const sesion = { cfg: null, usuario: null };
+const miSucursal = () => (sesion.usuario ? limiteSucursal(sesion.cfg, sesion.usuario) : null);
+/** Clientes que puede ver quien está usando la app: el vendedor, solo los de su sucursal. */
+export async function misClientes() { const s = miSucursal(); return (await db.todos('clientes')).filter((c) => !s || !c.sucursal || c.sucursal === s); }
+export const sucursalNueva = () => miSucursal();
+export const eligeSucursal = () => (sesion.cfg?.app.sucursales || []).length > 1 && esJefe(sesion.cfg, sesion.usuario);
+/** Sucursal en pequeño junto a un cliente: solo para dueño y administrador. */
+export const deSucursal = (c) => (eligeSucursal() ? '📍 ' + (c.sucursal || 'Sin sucursal') : '');
 /** ¿Puede ver esta venta, anticipo o cotización? El vendedor solo ve lo de su sucursal. */
 export const puedeVerRegistro = (cfg, usuario, r) => { const s = limiteSucursal(cfg, usuario); return !s || r.sucursal === s; };
 

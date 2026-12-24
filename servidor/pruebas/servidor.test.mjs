@@ -20,7 +20,7 @@ function abrir(a, { cuerpo: c, aut }) { // descifra como lo haría el celular y 
 }
 before(async () => {
   falso = http.createServer((q, r) => { const p = []; q.on('data', (x) => p.push(x)); q.on('end', () => { recibidos.push({ a: q.url.slice(1), cuerpo: Buffer.concat(p), aut: q.headers.authorization }); r.writeHead(responde).end(); }); }).listen(8791, '127.0.0.1');
-  proc = spawn('npx', ['wrangler', 'dev', '--local', '--port', PUERTO, '--ip', '127.0.0.1', '--test-scheduled', '--persist-to', dir, '--var', 'LOCAL:1', '--show-interactive-dev-session=false'], { stdio: 'pipe', detached: true, env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false', NO_PROXY: '127.0.0.1,localhost' } });
+  proc = spawn('npx', ['wrangler', 'dev', '--local', '--port', PUERTO, '--inspector-port', '9298', '--ip', '127.0.0.1', '--test-scheduled', '--persist-to', dir, '--var', 'LOCAL:1', '--show-interactive-dev-session=false'], { stdio: 'pipe', detached: true, env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false', NO_PROXY: '127.0.0.1,localhost' } });
   let log = ''; proc.stdout.on('data', (d) => { log += d; }); proc.stderr.on('data', (d) => { log += d; });
   for (let i = 0; i < 100; i++) { try { if ((await fetch(U + '/estado')).ok) return; } catch { /* arrancando */ } await new Promise((r) => setTimeout(r, 300)); }
   throw new Error('No arrancó:\n' + log);
@@ -123,6 +123,21 @@ test('ventas: cada sucursal lo suyo, costos solo para jefes y ningún pago se pi
   // Una versión vieja que solo movió las fechas no deshace el cobro; una cancelación no se deshace
   await sinc(T.vend, 0, [venta('va', 'Bravo', { programados: [{ fecha: '2027-02-02' }] })]); assert.equal((await de(T.dueno)).m.get('va').estado, 'completada');
   await sinc(T.admin, 0, [venta('vc', 'Bravo', { estado: 'cancelada' })]); await sinc(T.vend, 0, [{ ...cobro('tres'), id: 'vc', d: { ...cobro('tres').d, id: 'vc' } }]); const vc = (await de(T.dueno)).m.get('vc'); assert.equal(vc.estado, 'cancelada'); assert.equal(vc.pagos.length, 2);
+  // Clientes: cada sucursal los suyos; el que no tiene se queda con la de su compra; al moverlo, deja de verse
+  const cli = (id, x) => ({ t: 'clientes', id, d: { id, nombre: id, creado: '2026-12-24', ...x } }), suyos = async (tk) => { const m = new Map(); let d = 0; for (;;) { const r = await sinc(tk, d); r.cambios.forEach((c) => c.t === 'clientes' && (c.d ? m.set(c.id, c.d.sucursal) : m.delete(c.id))); d = r.v; if (!r.mas) return Object.fromEntries(m); } };
+  const rc = await sinc(T.vend, 0, [cli('kv')]); assert.equal(rc.cambios.find((c) => c.id === 'kv').d.sucursal, 'Bravo');
+  await sinc(T.admin, 0, [cli('kc', { sucursal: 'Centro' }), cli('kn')]); assert.deepEqual(await suyos(T.vend), { kv: 'Bravo' });
+  await sinc(T.admin, 0, [venta('vn', 'Bravo', { clienteId: 'kn', fecha: '2026-01-01T00:00:00Z' })]); assert.deepEqual(await suyos(T.vend), { kv: 'Bravo', kn: 'Bravo' }); assert.deepEqual(await suyos(T.dueno), { kv: 'Bravo', kn: 'Bravo', kc: 'Centro' });
+  const corte = (await de(T.vend)).d; await sinc(T.admin, corte, [cli('kv', { sucursal: 'Centro' })]); assert.deepEqual((await sinc(T.vend, corte)).cambios.map((c) => [c.id, c.d]), [['kv', null]]);
+  // Notificación de cada venta: al dueño y al administrador, nunca al que vendió
+  await pedir('PUT', '/avisos', T.dueno, A.dueno.sus); await pedir('PUT', '/avisos', T.admin, A.admin.sus); await pedir('PUT', '/avisos', T.vend, A.vend.sus); responde = 201; const ahora = new Date().toISOString();
+  const espera = async (n) => { for (let i = 0; i < 40 && recibidos.length < n; i++) await new Promise((r) => setTimeout(r, 50)); await new Promise((r) => setTimeout(r, 150)); const l = recibidos.splice(0); return Object.fromEntries(l.map((r) => [r.a, abrir(A[r.a], r)])); };
+  recibidos.length = 0; const nueva = (id, x) => venta(id, 'Bravo', { fecha: ahora, empleado: 'Genesis', clienteNombre: 'Secreto', folio: 'C-9', ...x });
+  await sinc(T.vend, 0, [nueva('n1')]); let l = await espera(2); assert.deepEqual(Object.keys(l).sort(), ['admin', 'dueno']); assert.deepEqual([l.dueno.de, l.dueno.monto, l.dueno.saldo, l.dueno.sucursal, l.dueno.empleado, l.dueno.folio], ['anticipo', 300, 700, 'Bravo', 'Genesis', 'C-9']); assert.ok(!JSON.stringify(l).includes('Secreto'));
+  const pagado = { estado: 'completada', saldo: 0, pagos: [{ pid: 'an', metodo: 'efectivo', monto: 300 }, { pid: 'z', metodo: 'efectivo', monto: 700, fecha: ahora }] };
+  await sinc(T.admin, 0, [nueva('n1', pagado)]); l = await espera(1); assert.deepEqual(Object.keys(l), ['dueno']); assert.deepEqual([l.dueno.de, l.dueno.monto], ['saldo', 700]);
+  await sinc(T.vend, 0, [nueva('n1', pagado), nueva('vieja0', { fecha: '2026-01-01T00:00:00Z' })]); assert.deepEqual(await espera(0), {}); // repetida o atrasada: no avisa
+  await sinc(T.vend, 0, [1, 2, 3, 4].map((n) => nueva('m' + n, pagado))); assert.equal(recibidos.length <= 2, true); l = await espera(2); assert.deepEqual([l.admin.tipo, l.admin.n, l.admin.sucursal], ['ventas', 4, 'Bravo']);
   assert.equal((await sinc(T.vend, 0, [{ t: 'clientes', id: 'c1', d: { id: 'c1', nombre: 'Cli', creado: '2026-12-24' } }])).rechazados.length, 0); assert.equal((await sinc(T.vend, 0, [{ t: 'clientes', id: 'c1', d: null }])).rechazados[0].d.nombre, 'Cli');
   assert.equal((await pedir('POST', '/sinc', T.vend, { desde: 0, cambios: [{ t: 'cuentas', id: 'k', d: { id: 'k', tipo: 'ticket' } }] })).s, 400);
   // Empezar en tiempo real: lo de prueba que venga atrasado de otro aparato ya no entra

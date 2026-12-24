@@ -97,7 +97,7 @@ async function repasar(s) {
     r = await pedir('POST', '/sinc', { desde, cambios: [] }); desde = r.v;
     for (const c of r.cambios) vistos.add(c.t + '/' + c.id);
     if (!r.mas) {
-      for (const k of Object.keys(s.marcas)) { const i = k.indexOf('/'), t = k.slice(0, i); if (['ventas', 'cuentas'].includes(t) && !vistos.has(k)) r.cambios.push({ t, id: k.slice(i + 1), d: null }); }
+      for (const k of Object.keys(s.marcas)) { const i = k.indexOf('/'), t = k.slice(0, i); if (DEL_DIA.includes(t) && !vistos.has(k)) r.cambios.push({ t, id: k.slice(i + 1), d: null }); }
       s.v = Math.max(meta, r.v); s.alcance = r.alcance; s.guardado = null;
     }
     (await aplicar(s, r, [], false)).forEach((t) => tocadas.add(t));

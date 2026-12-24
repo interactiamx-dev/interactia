@@ -120,7 +120,8 @@ export class Negocio extends DurableObject {
         const a = await this.quien(req), b = await leer(); exige(Array.isArray(b.fechas) && b.fechas.length <= 400 && b.fechas.every((f) => /^\d{4}-\d\d-\d\d$/.test(f)), 'Fechas no válidas');
         this.sql.exec('UPDATE aparatos SET fechas=? WHERE id=?', JSON.stringify([...new Set(b.fechas)]), a.id); return;
       }
-      case 'POST /sinc': { const a = await this.quien(req), b = await leer(); return this.ctx.storage.transactionSync(() => this.datos.sincronizar(a, b, Falla)); }
+      case 'POST /sinc': { const a = await this.quien(req), b = await leer(); const { avisos, ...r } = this.ctx.storage.transactionSync(() => this.datos.sincronizar(a, b, Falla));
+        if (avisos?.length) this.ctx.waitUntil(this.avisarVentas(a, avisos)); return r; }
       case 'POST /recibos': return this.recibir(await this.quien(req), await leer(), u);
       case 'GET /recibos': {
         await this.quien(req, 'dueno', 'administrador');
@@ -158,6 +159,13 @@ export class Negocio extends DurableObject {
     let para = con('administrador'); if (!para.length) para = con('dueno');
     const avisados = await this.avisar(para, { tipo: 'recibo', id: f.id, cliente, telefono: tel, folio, total: b.total, sucursal: f.sucursal, empleado: f.empleado, negocio: this.conf('negocio'), enlace: `${u.origin}/t/${f.ticket}` });
     return { id: f.id, avisados };
+  }
+  /** Cada venta le llega al dueño y al administrador, menos al aparato que la hizo. Muchas juntas (volvió el internet) van en un solo aviso. */
+  async avisarVentas(a, avisos) {
+    const para = this.sql.exec("SELECT id, sus FROM aparatos WHERE rol IN ('dueno','administrador') AND sus IS NOT NULL AND id<>?", a.id).toArray();
+    if (!para.length) return;
+    if (avisos.length > 3) return this.avisar(para, { tipo: 'ventas', n: avisos.length, monto: avisos.reduce((s, x) => s + x.monto, 0), sucursal: [...new Set(avisos.map((x) => x.sucursal).filter(Boolean))].join(' y '), id: avisos[0].id });
+    for (const x of avisos) await this.avisar(para, x);
   }
   async avisar(aparatos, datos) {
     const claves = await this.claves(); let n = 0;

@@ -1,5 +1,5 @@
 // Permite usar Interactia sin internet: guarda una copia de la aplicación en el equipo.
-const VERSION = 'interactia-v0.9.59';
+const VERSION = 'interactia-v0.9.60';
 const BASE = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/db.js', 'js/config.js', 'js/calc.js', 'js/util.js', 'js/servicios.js', 'js/ticket.js', 'js/acceso.js', 'js/respaldo.js', 'js/perfil.js', 'js/imagen.js', 'js/drive.js', 'js/sinc.js', 'js/drive_api.js', 'js/cobro.js', 'js/transferencia.js', 'js/qr.js', 'js/recordatorios.js', 'js/aviso_pagos.js', 'js/servidor.js', 'js/variantes.js',
@@ -45,6 +45,9 @@ self.addEventListener('push', (e) => {
     if (d.tipo === 'recibo') {
       await self.AvisoPagos.mostrarRecibo(self.registration, d);
       for (const v of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) v.postMessage('recibo-nuevo');
+    } else if (d.tipo === 'venta' || d.tipo === 'ventas') {
+      await self.AvisoPagos.mostrarVenta(self.registration, d);
+      for (const v of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) v.postMessage('venta-nueva');
     } else if (d.tipo === 'prueba') await self.registration.showNotification('Aviso de prueba', { body: `Llegó a este celular a las ${new Date().toLocaleTimeString('es-MX', { timeStyle: 'short' })}`, icon: 'icons/campana.png', badge: 'icons/campana.png', tag: 'prueba', renotify: true, vibrate: [200, 80, 200] });
     else if (d.tipo === 'pagos') await self.AvisoPagos.avisar(self.registration, true);
   })());
@@ -55,7 +58,7 @@ self.addEventListener('notificationclick', (e) => {
   e.waitUntil((async () => {
     if (e.action === 'wa' && wa) return self.clients.openWindow(wa);
     const v = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))[0];
-    const que = e.notification.data?.recibos ? 'recibos' : 'pagos';
+    const que = e.notification.data?.recibos ? 'recibos' : e.notification.data?.ventas ? 'ventas' : 'pagos';
     if (v) { v.postMessage('ver-' + que); return v.focus(); }
     return self.clients.openWindow('./?' + que + '=1');
   })());

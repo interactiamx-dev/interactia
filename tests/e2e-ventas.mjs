@@ -54,11 +54,12 @@ try {
   await gus.evaluate(() => { location.hash = '#reportes'; }); await gus.waitForSelector('.fila-lista:has-text("Recibo #B-1"):has-text("Plaza Bravo")'); await gus.waitForSelector('text=$150.00'); await foto(gus, 'reporte');
   paso('el reporte del dueño suma las ventas de los tres celulares');
 
-  await ana.db('guardar', 'clientes', { id: 'c1', nombre: 'Cli', telefono: '2290000000', creado: new Date().toISOString() }); await todos(); assert.equal((await bet.db('todos', 'clientes'))[0].nombre, 'Cli');
+  await ana.db('guardar', 'clientes', { id: 'c1', nombre: 'Cli', telefono: '2290000000', creado: new Date().toISOString() }); await todos(); await todos(); assert.equal((await bet.db('todos', 'clientes')).length, 0); assert.equal((await gus.db('todos', 'clientes'))[0].sucursal, 'Plaza Bravo'); assert.equal((await ana.db('todos', 'clientes'))[0].sucursal, 'Plaza Bravo');
+  await gus.evaluate(() => { location.hash = '#clientes'; }); await gus.click('.fila-lista:has-text("Cli"):has-text("📍 Plaza Bravo")'); await gus.click('.modal-acciones .btn:text-is("Editar")'); await gus.waitForSelector('.modal select:has(option:text-is("Centro"))'); await foto(gus, 'cliente'); await gus.click('.modal-acciones .btn:text-is("Cancelar")'); await foto(gus, 'clientes');
   await ana.evaluate(async () => { const [c, s] = await Promise.all(['config', 'servicios'].map((m) => import(`/js/${m}.js`))); return s.guardarCotizacion(await c.cargarConfig(), { lineas: [{ nombre: 'x', cantidad: 1, precio: 100 }], sucursalId: 's1' }); });
   await ana.db('guardar', 'cuentas', { id: 'abierto', tipo: 'ticket', lineas: [], fecha: new Date().toISOString() }); await todos();
   assert.deepEqual((await gus.db('todos', 'cuentas')).map((c) => c.folioCot), ['B-1']); assert.equal((await bet.db('todos', 'cuentas')).length, 0);
-  paso('clientes para todos; cotizaciones por sucursal; el recibo abierto en el mostrador se queda en su celular');
+  paso('clientes y cotizaciones por sucursal, con su etiqueta para el dueño; el recibo abierto en el mostrador se queda en su celular');
 
   // El mismo anticipo cobrado en dos celulares sin internet
   const an = await ana.vender('Ana', 2000, true); await todos(); assert.equal((await gus.ventas()).find((v) => v.id === an.id).saldo, 3000);

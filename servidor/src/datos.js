@@ -1,6 +1,6 @@
 // Datos compartidos entre los aparatos: catálogo, configuración, clientes, ventas, anticipos y cotizaciones.
 // Cada cosa lleva un número de cambio; un aparato pide "lo que cambió desde el número tal".
-const TABLAS = ['productos', 'categorias', 'proveedores', 'ajustes', 'clientes', 'ventas', 'cuentas'], CON_SUCURSAL = ['ventas', 'cuentas'];
+const TABLAS = ['productos', 'categorias', 'proveedores', 'ajustes', 'clientes', 'ventas', 'cuentas'], CON_SUCURSAL = ['clientes', 'ventas', 'cuentas'];
 const AJUSTES = ['negocio', 'formas_pago', 'descuentos', 'roles', 'sucursales', 'personal', 'arranque'];
 const SOLO_DUENO = ['negocio', 'roles', 'arranque'];
 const MAX_DOC = 900_000, MAX_DOCS = 300_000, MAX_CAMBIOS = 500, PAGINA = 700_000;
@@ -34,7 +34,7 @@ export class Datos {
     this.sql = sql; this.conf = conf;
     sql.exec(`CREATE TABLE IF NOT EXISTS docs (tabla TEXT, id TEXT, datos TEXT, v INTEGER, PRIMARY KEY (tabla, id));
       CREATE INDEX IF NOT EXISTS docs_v ON docs (v)`);
-    for (const c of ['aparato TEXT', 'suc TEXT']) try { sql.exec('ALTER TABLE docs ADD COLUMN ' + c); } catch { /* ya está */ }
+    for (const c of ['aparato TEXT', 'suc TEXT', 'antes TEXT']) try { sql.exec('ALTER TABLE docs ADD COLUMN ' + c); } catch { /* ya está */ }
   }
   leer(t, id) { const f = this.sql.exec('SELECT datos FROM docs WHERE tabla=? AND id=?', t, id).toArray()[0]; return f?.datos ? JSON.parse(f.datos) : null; }
 
@@ -44,7 +44,15 @@ export class Datos {
     const lista = this.leer('ajustes', 'sucursales')?.valor || [];
     return lista.length < 2 || a.sucursal === 'todas' ? '*' : lista.find((s) => s.id === a.sucursal)?.nombre || '';
   }
-  toca(a, alcance, f) { return alcance === '*' || !CON_SUCURSAL.includes(f.tabla) || !f.datos || f.aparato === a.id || (!!alcance && f.suc === alcance); }
+  toca(a, alcance, f) {
+    if (alcance === '*' || !CON_SUCURSAL.includes(f.tabla) || !f.datos) return true;
+    if (alcance && f.suc === alcance) return true;
+    return f.aparato === a.id && (f.tabla !== 'clientes' || !f.suc || !alcance); // un cliente que pasó a otra sucursal deja de verse
+  }
+  guardar(t, id, d, v, aparato) {
+    const f = this.sql.exec('SELECT aparato, suc, antes FROM docs WHERE tabla=? AND id=?', t, id).toArray()[0], suc = d ? d.sucursal || '' : f?.suc || '';
+    this.sql.exec('INSERT OR REPLACE INTO docs (tabla,id,datos,v,aparato,suc,antes) VALUES (?,?,?,?,?,?,?)', t, id, d && JSON.stringify(d), v, f?.aparato || aparato, suc, f && f.suc !== suc ? f.suc : f?.antes || '');
+  }
   /** Lo que este puesto puede recibir. undefined = no le toca; null = eliminado. */
   visible(rol, t, d) {
     if (rol !== 'vendedor') return d;
@@ -90,7 +98,7 @@ export class Datos {
       if (a.rol !== 'dueno' || (semilla && semilla !== a.id)) return { listo: false, v: 0, cambios: [], rechazados: [], letra: a.letra };
       this.conf('semilla', a.id);
     }
-    const antes = this.conf('v') || 0, rechazados = []; let v = antes; const corregidos = [], alcance = this.alcance(a), arranque = this.leer('ajustes', 'arranque')?.valor || '';
+    const antes = this.conf('v') || 0, rechazados = []; let v = antes; const corregidos = [], avisos = [], sucursales = (this.leer('ajustes', 'sucursales')?.valor || []).map((s) => s.nombre), alcance = this.alcance(a), arranque = this.leer('ajustes', 'arranque')?.valor || '';
     for (const c of cambios) {
       const fila = this.sql.exec('SELECT tabla, datos, aparato, suc FROM docs WHERE tabla=? AND id=?', c.t, c.id).toArray()[0], actual = fila?.datos ? JSON.parse(fila.datos) : null;
       // Un recibo que ya no le toca se acepta igual: si trae su clave (imposible de adivinar) es que lo tuvo, y rechazarlo perdería un cobro
@@ -98,6 +106,11 @@ export class Datos {
       if (!actual && c.d && a.rol !== 'dueno' && ['clientes', 'ventas', 'cuentas'].includes(c.t) && ((c.d.fecha || c.d.creado || '9') < arranque || (fila && c.t === 'ventas'))) { rechazados.push({ t: c.t, id: c.id, d: null, motivo: '' }); continue; }
       let d = c.d;
       if (d && CON_SUCURSAL.includes(c.t) && a.rol === 'vendedor') d = this.conCostos(d, actual);
+      if (d && c.t === 'clientes') {
+        // El vendedor no cambia de sucursal a un cliente; el que da de alta es de la suya
+        const suya = a.rol === 'vendedor' ? actual?.sucursal || d.sucursal || (alcance === '*' ? '' : alcance) : d.sucursal ?? actual?.sucursal;
+        if (suya && suya !== d.sucursal) { d = { ...d, sucursal: suya }; corregidos.push({ t: c.t, id: c.id, d }); }
+      }
       if (d && c.t === 'ventas' && actual) { const f = fusionarVenta(actual, d); if (f !== d) { d = f; corregidos.push({ t: c.t, id: c.id, d: this.visible(a.rol, c.t, f) }); } }
       const datos = d && JSON.stringify(d), motivo = this.rechazo(a.rol, c.t, c.id, c.d);
       // Demasiado grande: no se comparte, pero el aparato lo conserva
@@ -105,20 +118,28 @@ export class Datos {
       if (motivo) { rechazados.push({ t: c.t, id: c.id, d: this.visible(a.rol, c.t, actual) ?? null, motivo }); continue; }
       if (datos === (actual && JSON.stringify(actual))) continue;
       if (!fila) { const n = (this.conf('docs') ?? this.sql.exec('SELECT COUNT(*) n FROM docs').one().n) + 1; if (n > MAX_DOCS) throw new Falla(429, 'Hay demasiados datos guardados'); this.conf('docs', n); }
-      this.sql.exec('INSERT OR REPLACE INTO docs (tabla,id,datos,v,aparato,suc) VALUES (?,?,?,?,?,?)', c.t, c.id, datos, ++v, fila?.aparato || a.id, d?.sucursal || fila?.suc || '');
+      this.guardar(c.t, c.id, d, ++v, a.id);
+      if (c.t !== 'ventas' || !d) continue;
+      // Cliente sin sucursal: se queda con la de su compra
+      const cli = d.clienteId && sucursales.includes(d.sucursal) ? this.leer('clientes', d.clienteId) : null;
+      if (cli && !cli.sucursal) { const con = { ...cli, sucursal: d.sucursal }; this.guardar('clientes', cli.id, con, ++v, a.id); corregidos.push({ t: 'clientes', id: cli.id, d: con }); }
+      // Para la notificación del dueño y el administrador (lo atrasado de días no se avisa)
+      const de = !actual && !fila ? (d.estado === 'pendiente' ? 'anticipo' : d.estado === 'completada' ? 'venta' : null) : actual?.estado === 'pendiente' && d.estado === 'completada' ? 'saldo' : null;
+      const cuando = de === 'saldo' ? d.pagos.map((p) => p.fecha || '').sort().at(-1) : d.fecha;
+      if (listo && de && Date.now() - Date.parse(cuando) < 24 * 3600e3) avisos.push({ tipo: 'venta', de, id: c.id, folio: String(d.folio ?? '').slice(0, 20), total: d.total, saldo: d.saldo || 0, monto: suma(de === 'saldo' ? pagosDeMas(d.pagos, actual.pagos || []) : d.pagos, 'monto'), sucursal: String(d.sucursal || '').slice(0, 60), empleado: String((de !== 'saldo' && d.empleado) || a.nombre).slice(0, 60) });
     }
     if (v !== antes) this.conf('v', v);
     if (!listo && b.fin === true) { this.conf('compartido', true); listo = true; }
 
     const salida = []; let peso = 0, hasta = v, mas = false;
-    for (const f of this.sql.exec('SELECT tabla, id, datos, v, aparato, suc FROM docs WHERE v>? AND v<=? ORDER BY v', desde, antes)) {
+    for (const f of this.sql.exec('SELECT tabla, id, datos, v, aparato, suc, antes FROM docs WHERE v>? AND v<=? ORDER BY v', desde, antes)) {
       if (salida.length && peso + (f.datos?.length || 0) > PAGINA) { mas = true; break; }
       hasta = f.v;
-      if (!this.toca(a, alcance, f)) continue;
+      if (!this.toca(a, alcance, f)) { if (alcance && f.antes === alcance) salida.push({ t: f.tabla, id: f.id, d: null }); continue; }
       const d = this.visible(a.rol, f.tabla, f.datos ? JSON.parse(f.datos) : null);
       if (d === undefined) continue;
       salida.push({ t: f.tabla, id: f.id, d }); peso += f.datos?.length || 0;
     }
-    return { listo, v: mas ? hasta : v, mas, cambios: [...salida, ...corregidos], rechazados, alcance: this.alcance(a), letra: a.letra };
+    return { listo, v: mas ? hasta : v, mas, cambios: [...salida, ...corregidos], rechazados, alcance: this.alcance(a), letra: a.letra, avisos };
   }
 }
