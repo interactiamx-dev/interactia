@@ -1,0 +1,84 @@
+// Turno y corte de caja: abrir con el fondo, anotar entradas y salidas de efectivo, contar y cerrar.
+import { abrirTurno, cerrarTurno, corteAhora, datosCaja, moverCaja } from '../turnos.js';
+import { esJefe, limiteSucursal } from '../acceso.js';
+import { sincronizar } from '../sinc.js';
+import { h, money, abrirModal, formulario, toast, fmtFecha } from '../util.js';
+
+let elegida = null;
+const dif = (d) => (d === 0 ? '✅ Cuadra' : d < 0 ? `Faltan ${money(-d)}` : `Sobran ${money(d)}`);
+const linea = (t, v, cls = '') => h('div', { class: 'tot ' + cls }, h('span', {}, t), h('strong', {}, v));
+
+export default {
+  id: 'caja',
+  async render(root, ctx) {
+    const { cfg } = ctx, jefe = esJefe(cfg, ctx.usuario), quien = ctx.usuario?.nombre || '', mia = limiteSucursal(cfg, ctx.usuario);
+    const todas = (cfg.app.sucursales || []).map((s) => s.nombre), sucs = mia ? [mia] : todas.length > 1 ? todas : [''];
+    if (!sucs.includes(elegida)) elegida = sucs[0];
+    const cont = h('div', { class: 'vista-caja' });
+
+    const lineas = (t, c) => [
+      linea('Fondo inicial', money(t.fondo)), linea('+ Cobrado en efectivo', money(c.efectivo)),
+      c.entradas ? linea('+ Entradas', money(c.entradas)) : null, c.salidas ? linea('− Salidas', money(c.salidas)) : null, c.devoluciones ? linea('− Devoluciones en efectivo', money(c.devoluciones)) : null,
+      linea('Debe haber en caja', money(c.esperado), 'grande')].filter(Boolean);
+    const formas = (c) => [h('h3', {}, `Cobrado en el turno · ${c.recibos} recibo${c.recibos === 1 ? '' : 's'}`), ...(Object.keys(c.porForma).length ? Object.entries(c.porForma).map(([k, v]) => linea(k, money(v))) : [h('p', { class: 'vacio' }, 'Todavía no hay cobros.')])];
+    const listaMovs = (movs) => movs.map((m) => h('div', { class: 'fila-lista estatica' }, h('div', { class: 'crece' }, h('strong', {}, m.motivo), h('div', { class: 'sub' }, [fmtFecha(m.fecha), m.empleado].filter(Boolean).join(' · '))),
+      h('strong', { class: m.clase === 'salida' ? 'texto-aviso' : 'texto-ok' }, (m.clase === 'salida' ? '−' : '+') + money(m.monto))));
+
+    async function pintar() {
+      const { abierto, cerrados, movs } = await datosCaja(elegida), partes = [];
+      if (sucs.length > 1) partes.push(h('div', { class: 'chips' }, sucs.map((s) => h('button', { type: 'button', class: 'chip' + (s === elegida ? ' activo' : ''), onclick: () => { elegida = s; pintar(); } }, s))));
+      if (!abierto) {
+        const f = formulario([{ id: 'fondo', etiqueta: 'Efectivo con el que empieza la caja', tipo: 'dinero' }]);
+        partes.push(h('section', { class: 'caja' }, h('h3', {}, '🔒 Caja cerrada'), h('p', { class: 'sub' }, 'Cuenta el dinero que hay en la caja y abre el turno.'), f.el,
+          h('button', { class: 'btn primario enorme', type: 'button', onclick: hacer(async () => { await abrirTurno(elegida, f.leer().fondo, quien); toast('Turno abierto', 'ok'); }) }, 'Abrir turno')));
+      } else {
+        const c = await corteAhora(cfg, abierto), suyos = movs.filter((m) => m.fecha >= abierto.fecha).sort((a, b) => b.fecha.localeCompare(a.fecha));
+        partes.push(h('section', { class: 'caja' }, h('h3', {}, '🟢 Turno abierto'), h('p', { class: 'sub' }, ['Desde ' + fmtFecha(abierto.fecha), abierto.abrio, elegida && '📍 ' + elegida].filter(Boolean).join(' · ')),
+          // Quien vende cuenta sin ver cuánto debería haber: así un faltante no se tapa
+          ...(jefe ? lineas(abierto, c) : [linea('Fondo inicial', money(abierto.fondo))])),
+        h('div', { class: 'botones-grid' }, h('button', { class: 'btn', type: 'button', onclick: () => anotar('entrada') }, '+ Entrada'), h('button', { class: 'btn', type: 'button', onclick: () => anotar('salida') }, '− Salida')),
+        h('button', { class: 'btn primario enorme', type: 'button', onclick: () => cerrar(abierto) }, 'Cerrar turno y hacer corte'),
+        jefe ? h('section', { class: 'caja' }, ...formas(c)) : null,
+        suyos.length ? h('section', { class: 'caja' }, h('h3', {}, 'Entradas y salidas'), h('div', { class: 'lista' }, listaMovs(suyos))) : null);
+      }
+      partes.push(h('section', { class: 'caja' }, h('h3', {}, 'Cortes anteriores'), cerrados.length ? h('div', { class: 'lista' }, cerrados.slice(0, 60).map((t) => h('button', { class: 'fila-lista', type: 'button', onclick: () => ver(t, movs) },
+        h('div', { class: 'crece' }, h('strong', {}, fmtFecha(t.cerrado)), h('div', { class: 'sub' }, [t.cerro, 'contó ' + money(t.contado)].filter(Boolean).join(' · '))),
+        h('strong', { class: t.diferencia < 0 ? 'texto-aviso' : 'texto-ok' }, dif(t.diferencia))))) : h('p', { class: 'vacio' }, 'Aún no hay cortes.')));
+      cont.replaceChildren(...partes.filter(Boolean));
+    }
+    const hacer = (fn) => async () => { try { await fn(); } catch (e) { toast(e.message, 'error'); } await pintar(); };
+
+    function anotar(clase) {
+      const f = formulario([{ id: 'monto', etiqueta: 'Cantidad', tipo: 'dinero' }, { id: 'motivo', etiqueta: clase === 'salida' ? 'Para qué (ej. garrafón, retiro del dueño)' : 'De dónde (ej. cambio)', tipo: 'texto', requerido: true }]);
+      abrirModal({ titulo: clase === 'salida' ? 'Salida de efectivo' : 'Entrada de efectivo', cuerpo: f.el, acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
+        const v = f.leer(), err = v.monto <= 0 ? 'Escribe la cantidad' : f.validar();
+        if (err) { toast(err, 'error'); return false; }
+        try { await moverCaja(cfg, elegida, clase, v.monto, v.motivo, quien); } catch (e) { toast(jefe || !/tanto/.test(e.message) ? e.message : 'Revisa la cantidad: no hay tanto efectivo', 'error'); return false; }
+        toast('Anotado', 'ok'); await pintar();
+      } }] });
+    }
+    function cerrar(t) {
+      const f = formulario([{ id: 'contado', etiqueta: 'Efectivo que contaste (con todo y fondo)', tipo: 'dinero' }, { id: 'nota', etiqueta: 'Nota (opcional)', tipo: 'texto' }]);
+      let escribio = false; const con = f.campo('contado'); con.value = ''; con.addEventListener('input', () => { escribio = con.value.trim() !== ''; }); // al salir del campo vacío se pone 0.00 solo: eso no cuenta como contado
+      abrirModal({ titulo: 'Corte de caja', cuerpo: h('div', {}, h('p', { class: 'sub' }, 'Cuenta solo billetes y monedas. Tarjeta y transferencias se suman aparte.'), navigator.onLine ? null : h('p', { class: 'nota-aviso' }, 'Sin internet: pueden faltar cobros de otros celulares de esta sucursal.'), f.el),
+        acciones: [{ texto: 'Volver' }, { texto: 'Cerrar turno', clase: 'primario', onClick: async () => {
+          if (!escribio) { toast('Escribe cuánto contaste. Si no hay nada, pon 0', 'error'); return false; }
+          await Promise.race([sincronizar(), new Promise((r) => setTimeout(r, 6000))]); // lo cobrado en los otros celulares
+          const v = f.leer(); let listo;
+          try { listo = await cerrarTurno(cfg, t.id, v.contado, v.nota, quien); } catch (e) { toast(e.message, 'error'); await pintar(); return true; }
+          await pintar(); setTimeout(async () => ver(listo, (await datosCaja(t.sucursal)).movs));
+        } }] });
+    }
+    function ver(t, movs) {
+      const suyos = movs.filter((m) => m.fecha >= t.fecha && m.fecha <= t.cerrado);
+      abrirModal({ titulo: 'Corte de caja', cuerpo: h('div', {},
+        h('p', { class: 'sub' }, [t.sucursal && '📍 ' + t.sucursal, `${fmtFecha(t.fecha)} a ${fmtFecha(t.cerrado)}`].filter(Boolean).join(' · ')), h('p', { class: 'sub' }, `Abrió ${t.abrio || '—'} · Cerró ${t.cerro || '—'}`),
+        ...lineas(t, t.corte), linea('Contado', money(t.contado)), linea('Resultado', dif(t.diferencia), 'grande ' + (t.diferencia < 0 ? 'texto-aviso' : 'texto-ok')), t.nota ? h('p', {}, '📝 ' + t.nota) : null,
+        ...formas(t.corte), ...(suyos.length ? [h('h3', {}, 'Entradas y salidas'), h('div', { class: 'lista' }, listaMovs(suyos))] : [])),
+      acciones: [{ texto: 'Cerrar', clase: 'primario' }] });
+    }
+
+    root.replaceChildren(h('div', { class: 'vista' }, h('div', { class: 'vista-cab' }, h('h1', {}, 'Turno y caja')), cont));
+    await pintar();
+  },
+};

@@ -1,7 +1,7 @@
 import * as db from '../db.js';
 import { estadoSinc, sincronizar } from '../sinc.js';
 import { exportarRespaldo, restaurarRespaldo, validarRespaldo, exportarCSV, contarPruebas, limpiarPruebas, cargarEjemplos, cargarCatalogoInicial, diasDesdeRespaldo, VERSION_APP } from '../respaldo.js';
-import { h, abrirModal, confirmar, formulario, toast, fmtFecha, norm, pedirValor } from '../util.js';
+import { h, abrirModal, confirmar, formulario, toast, fmtFecha, norm, pedirValor, navConfig, money } from '../util.js';
 import { cargarPersonal, guardarPersonal, crearEmpleado, etiquetaSucursal, nuevoCodigoRecuperacion, guardarPregunta, leerPregunta, hashPin, nuevaSal } from '../acceso.js';
 import { modoTema } from '../config.js';
 import { reducirLogo } from '../perfil.js';
@@ -11,6 +11,7 @@ import { leerClienteId, estadoDrive, respaldarAhora, desconectar } from '../driv
 import { icono, aCentavos, dePesos, uid as nuevoId, hacerReordenable } from '../util.js';
 import { esTransferencia, camposTransferencia } from '../transferencia.js';
 import { admiteMeses } from '../calc.js';
+import { conRegla, reglaActual } from '../comisiones.js';
 
 export default {
   id: 'ajustes',
@@ -48,7 +49,7 @@ export default {
     function pintarPersonal() {
       cajaPersonal.replaceChildren(
         personal.length ? h('div', { class: 'lista' }, personal.map((e) => h('div', { class: 'fila-lista estatica' },
-          h('div', { class: 'crece' }, h('strong', {}, e.nombre), h('div', { class: 'sub' }, [cfg.ui.roles?.[e.rol]?.nombre || e.rol, etiquetaSucursal(cfg, e), e.celular && '📱 ' + e.celular].filter(Boolean).join(' · '))),
+          h('div', { class: 'crece' }, h('strong', {}, e.nombre), h('div', { class: 'sub' }, [cfg.ui.roles?.[e.rol]?.nombre || e.rol, etiquetaSucursal(cfg, e), e.celular && '📱 ' + e.celular].filter(Boolean).join(' · ')), pone && reglaActual(comisiones[e.id]) ? h('div', { class: 'sub' }, textoRegla(reglaActual(comisiones[e.id]))) : null),
           h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': `Editar a ${e.nombre}`, onclick: () => editarPersona(e) }, icono('editar')),
           h('button', { class: 'btn chico', type: 'button', onclick: () => cambiarPin(e) }, 'Cambiar PIN'),
           h('button', { class: 'btn chico peligro', type: 'button', onclick: () => quitar(e) }, 'Quitar'))))
@@ -57,6 +58,38 @@ export default {
         personal.length ? h('div', { class: 'fila-lista estatica', style: { marginTop: '.8rem' } },
           h('div', { class: 'crece' }, h('strong', {}, '🔑 Pregunta secreta'), h('div', { class: 'sub' }, tienePregunta ? 'Lista: te sirve si olvidas el PIN y el código.' : 'Aún no la configuras. Es otra forma de recuperar tu PIN.')),
           h('button', { class: 'btn chico', type: 'button', onclick: preguntaSecreta }, tienePregunta ? 'Cambiar' : 'Configurar')) : null);
+    }
+    // Comisiones: solo el dueño las ve aquí y las cambia. Van aparte del personal para que no lleguen al celular del vendedor.
+    let comisiones = await db.ajuste('comisiones', {});
+    const pone = !ctx.usuario || ctx.usuario.rol === 'dueno';
+    const textoRegla = (r) => (!r ? '' : '💰 ' + (r.tipo === 'porcentaje' ? r.valor + ' %' : r.tramos.map((t) => `desde ${money(t.desde)}: ${money(t.paga)}`).join(', ')) + (r.por === 'dia' ? ' (por día)' : ' (por venta)'));
+    function campoComision(regla) {
+      const tipo = h('select', { 'aria-label': 'Comisión', onchange: () => pintar() }, [['', 'Sin comisión'], ['porcentaje', 'Porcentaje (%)'], ['montos', 'Cantidad en pesos según la venta']].map(([k, t]) => h('option', { value: k, selected: k === (regla?.tipo || '') }, t)));
+      const pct = h('input', { type: 'number', inputmode: 'decimal', step: 'any', min: '0', max: '100', 'aria-label': 'Porcentaje de comisión', value: regla?.valor ?? '' });
+      const por = h('select', { 'aria-label': 'Cómo se calcula' }, [['venta', 'Por cada venta'], ['dia', 'Por todo lo vendido en el día']].map(([k, t]) => h('option', { value: k, selected: k === (regla?.por || 'venta') }, t)));
+      const dinero = (v, et) => formulario([{ id: 'v', etiqueta: et, tipo: 'dinero' }], { v });
+      let tramos = (regla?.tramos || [{ desde: 0, paga: 0 }]).map((t) => ({ desde: dinero(t.desde, 'Vende desde'), paga: dinero(t.paga, 'Se le paga') }));
+      const cuerpo = h('div', { class: 'formulario' });
+      const pintar = () => cuerpo.replaceChildren(...(!tipo.value ? [] : [
+        ...(tipo.value === 'porcentaje' ? [h('label', { class: 'campo' }, h('span', {}, 'Porcentaje de lo que vende'), pct)] : [
+          ...tramos.map((t, i) => h('div', { class: 'com-tramo' }, t.desde.el, t.paga.el, h('button', { class: 'btn-icono acc', type: 'button', 'aria-label': `Quitar nivel ${i + 1}`, onclick: () => { tramos = tramos.filter((x) => x !== t); pintar(); } }, icono('borrar')))),
+          h('button', { class: 'btn chico', type: 'button', onclick: () => { tramos.push({ desde: dinero(0, 'Vende desde'), paga: dinero(0, 'Se le paga') }); pintar(); } }, '+ Agregar nivel'),
+          h('p', { class: 'sub' }, 'Se paga solo el nivel más alto que alcance.')]),
+        h('label', { class: 'campo' }, h('span', {}, 'Se calcula'), por), h('p', { class: 'sub' }, 'Cuenta cuando el recibo queda pagado completo. Si cambias la comisión, aplica desde hoy.')]));
+      pintar();
+      return { el: h('div', {}, h('label', { class: 'campo' }, h('span', {}, 'Comisión por ventas'), tipo), cuerpo), leer() {
+        if (!tipo.value) return null;
+        if (tipo.value === 'porcentaje') { const valor = Number(pct.value); if (!(valor > 0 && valor <= 100)) throw new Error('El porcentaje debe ser mayor a 0 y hasta 100'); return { tipo: 'porcentaje', valor, por: por.value }; }
+        const l = tramos.map((t) => ({ desde: t.desde.leer().v, paga: t.paga.leer().v })).sort((a, b) => a.desde - b.desde);
+        if (!l.length || l.some((t) => t.paga <= 0)) throw new Error('Escribe cuánto se le paga en cada nivel');
+        if (new Set(l.map((t) => t.desde)).size < l.length) throw new Error('Hay dos niveles que empiezan en la misma cantidad');
+        return { tipo: 'montos', tramos: l, por: por.value };
+      } };
+    }
+    async function guardarComision(id, regla) {
+      const actual = await db.ajuste('comisiones', {}), h2 = conRegla(actual[id], regla);
+      comisiones = actual; if (h2 === actual[id] || (!regla && !actual[id])) return;
+      comisiones = { ...actual, [id]: h2 }; await db.guardarAjuste('comisiones', comisiones);
     }
     let tienePregunta = !!(await leerPregunta());
     function preguntaSecreta() {
@@ -86,7 +119,7 @@ export default {
       const lapizRol = primera ? null : h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Editar los puestos', title: 'Editar los puestos', onclick: () => puestos(llenarRoles, rol) }, icono('editar'));
       const pin = h('input', { type: 'password', inputmode: 'numeric', maxlength: largo, placeholder: `${largo} números`, autocomplete: 'off', class: 'grande' });
       const cel = campoCelular('');
-      const suc = selectSucursal(primera ? 'todas' : null);
+      const suc = selectSucursal(primera ? 'todas' : null), com = primera || !pone ? null : campoComision(null);
       abrirModal({
         titulo: primera ? 'Tu PIN de dueño' : 'Agregar persona',
         cuerpo: h('div', { class: 'formulario' },
@@ -94,13 +127,15 @@ export default {
           h('div', { class: 'campo' }, h('span', {}, 'Puesto'), h('div', { class: 'fila-puesto' }, rol, lapizRol)),
           suc ? h('label', { class: 'campo' }, h('span', {}, 'Sucursal donde trabaja'), suc) : null,
           h('label', { class: 'campo' }, h('span', {}, 'Celular (10 dígitos, para avisos de WhatsApp)'), cel),
-          h('label', { class: 'campo' }, h('span', {}, `PIN (${largo} números)`), pin)),
+          h('label', { class: 'campo' }, h('span', {}, `PIN (${largo} números)`), pin), com?.el),
         acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
+          let regla; try { regla = com?.leer() || null; } catch (e) { toast(e.message, 'error'); return false; }
           if (!nombre.value.trim()) { toast('Escribe el nombre', 'error'); return false; }
           if (!new RegExp(`^\\d{${largo}}$`).test(pin.value)) { toast(`El PIN debe tener ${largo} números`, 'error'); return false; }
           if (cel.value && cel.value.length !== 10) { toast('El celular debe tener 10 dígitos', 'error'); return false; }
           try { personal = [...personal, { ...(await crearEmpleado(personal, { nombre: nombre.value, rol: rol.value, pin: pin.value })), sucursal: suc ? suc.value : 'todas', celular: cel.value }]; }
           catch (e) { toast(e.message, 'error'); return false; }
+          if (regla) await guardarComision(personal.at(-1).id, regla);
           await guardarPersonal(personal); pintarPersonal();
           if (primera) {
             const codigo = await nuevoCodigoRecuperacion();
@@ -126,16 +161,17 @@ export default {
       const rol = h('select', {}, listaRoles().map(([k, r]) => h('option', { value: k, selected: k === e.rol }, r.nombre)));
       if (e.rol === 'dueno') rol.disabled = true;
       const suc = selectSucursal(e.sucursal || 'todas');
-      const cel = campoCelular(e.celular || '');
+      const cel = campoCelular(e.celular || ''), com = e.rol === 'dueno' || !pone ? null : campoComision(reglaActual(comisiones[e.id]));
       abrirModal({ titulo: `Editar a ${e.nombre}`,
         cuerpo: h('div', { class: 'formulario' },
           h('label', { class: 'campo' }, h('span', {}, 'Nombre'), nombre),
           h('label', { class: 'campo' }, h('span', {}, 'Puesto'), rol),
           suc ? h('label', { class: 'campo' }, h('span', {}, 'Sucursal donde trabaja'), suc) : null,
-          h('label', { class: 'campo' }, h('span', {}, 'Celular (10 dígitos, para avisos de WhatsApp)'), cel)),
+          h('label', { class: 'campo' }, h('span', {}, 'Celular (10 dígitos, para avisos de WhatsApp)'), cel), com?.el),
         acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
           if (!nombre.value.trim()) { toast('Escribe el nombre', 'error'); return false; }
           if (cel.value && cel.value.length !== 10) { toast('El celular debe tener 10 dígitos', 'error'); return false; }
+          if (com) try { await guardarComision(e.id, com.leer()); } catch (x) { toast(x.message, 'error'); return false; }
           e.celular = cel.value;
           e.nombre = nombre.value.trim(); if (e.rol !== 'dueno') e.rol = rol.value; if (suc) e.sucursal = suc.value;
           await guardarPersonal(personal); pintarPersonal(); toast('Guardado', 'ok');
@@ -144,7 +180,7 @@ export default {
 
     // Administrar los puestos (Vendedor, Optometrista, Administrador…) y qué secciones ve cada uno
     function puestos(alCambiar, selectPuesto) {
-      const secciones = cfg.ui.menu.filter((m) => m.activo !== false).map((m) => [m.id, m.texto]);
+      const secciones = cfg.ui.menu.filter((m) => m.activo !== false && m.id !== 'caja').map((m) => [m.id, m.texto]);
       const caja = h('div', { class: 'lista' });
       const m = abrirModal({ titulo: 'Puestos', cuerpo: caja, acciones: [{ texto: 'Listo', clase: 'primario' }] });
       const pintarPuestos = () => caja.replaceChildren(
@@ -498,7 +534,7 @@ export default {
       const pg = PAGINAS[sub];
       const contenido = await pg.hacer();
       root.replaceChildren(h('div', { class: 'vista' },
-        h('div', { class: 'vista-cab' }, h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Volver a Configuración', onclick: () => { location.hash = 'ajustes'; } }, icono('atras')), h('h1', { class: 'crece' }, pg.titulo)),
+        h('div', { class: 'vista-cab con-nav' }, h('h1', {}, pg.titulo), navConfig()),
         ...contenido));
       return;
     }

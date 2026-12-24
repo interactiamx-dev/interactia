@@ -1,8 +1,8 @@
 // Datos compartidos entre los aparatos: catálogo, configuración, clientes, ventas, anticipos y cotizaciones.
 // Cada cosa lleva un número de cambio; un aparato pide "lo que cambió desde el número tal".
-const TABLAS = ['productos', 'categorias', 'proveedores', 'ajustes', 'clientes', 'ventas', 'cuentas', 'movimientos'], CON_SUCURSAL = ['clientes', 'ventas', 'cuentas', 'movimientos'];
-const AJUSTES = ['negocio', 'formas_pago', 'descuentos', 'roles', 'sucursales', 'personal', 'arranque'];
-const SOLO_DUENO = ['negocio', 'roles', 'arranque'];
+const TABLAS = ['productos', 'categorias', 'proveedores', 'ajustes', 'clientes', 'ventas', 'cuentas', 'movimientos', 'turnos'], CON_SUCURSAL = ['clientes', 'ventas', 'cuentas', 'movimientos', 'turnos'];
+const AJUSTES = ['negocio', 'formas_pago', 'descuentos', 'roles', 'sucursales', 'personal', 'arranque', 'comisiones'];
+const SOLO_DUENO = ['negocio', 'roles', 'arranque', 'comisiones'];
 const MAX_DOC = 900_000, MAX_DOCS = 300_000, MAX_CAMBIOS = 500, PAGINA = 700_000;
 
 const anulada = (v) => ['reembolsada', 'cancelada'].includes(v.estado);
@@ -58,7 +58,7 @@ export class Datos {
   visible(rol, t, d) {
     if (rol !== 'vendedor') return d;
     if (CON_SUCURSAL.includes(t) && d) return sinCosto(d);
-    if (t === 'proveedores') return undefined;
+    if (t === 'proveedores' || (t === 'ajustes' && d?.id === 'comisiones')) return undefined;
     if (t === 'productos' && d) { const { costo, existencia, stock, ...sin } = d; return sin; }
     return d;
   }
@@ -71,6 +71,7 @@ export class Datos {
   rechazo(rol, t, id, d) {
     if (t === 'ventas' && !d) return rol === 'dueno' ? null : 'Las ventas no se borran: cancélalas';
     if (t === 'movimientos' && rol !== 'dueno' && (!d || d.tipo === 'base')) return ' ';
+    if (t === 'turnos' && !d && rol !== 'dueno') return 'Los turnos no se borran';
     if (t === 'clientes' && !d && rol === 'vendedor') return 'Solo el dueño o el administrador puede eliminar clientes';
     if (CON_SUCURSAL.includes(t)) return null;
     if (rol === 'vendedor') return 'Eso se cambia en el celular del dueño o del administrador';
@@ -86,6 +87,7 @@ export class Datos {
     if (c.t === 'ajustes' && !AJUSTES.includes(c.id)) return false;
     if (c.t === 'ajustes' && c.id === 'personal' && c.d && !Array.isArray(c.d.valor)) return false;
     if (c.t === 'movimientos' && c.d && !(Number.isFinite(c.d.cantidad) && typeof c.d.productoId === 'string')) return false;
+    if (c.t === 'turnos' && c.d && !(typeof c.d.fecha === 'string' && Number.isSafeInteger(c.d.tipo === 'mov' ? c.d.monto : c.d.fondo))) return false;
     if (c.t === 'cuentas' && c.d && c.d.tipo !== 'cotizacion') return false;
     if (c.t === 'ventas' && c.d && !(Array.isArray(c.d.lineas) && Array.isArray(c.d.pagos) && Number.isSafeInteger(c.d.total))) return false;
     return c.d === null || (typeof c.d === 'object' && !Array.isArray(c.d) && c.d.id === c.id);
@@ -106,9 +108,10 @@ export class Datos {
       const fila = this.sql.exec('SELECT tabla, datos, aparato, suc FROM docs WHERE tabla=? AND id=?', c.t, c.id).toArray()[0], actual = fila?.datos ? JSON.parse(fila.datos) : null;
       // Un recibo que ya no le toca se acepta igual: si trae su clave (imposible de adivinar) es que lo tuvo, y rechazarlo perdería un cobro
       // Pruebas de antes de "empezar en tiempo real" que venían atrasadas en otro aparato
-      if (!actual && c.d && a.rol !== 'dueno' && CON_SUCURSAL.includes(c.t) && ((c.d.fecha || c.d.creado || '9') < arranque || (fila && ['ventas', 'movimientos'].includes(c.t)))) { rechazados.push({ t: c.t, id: c.id, d: null, motivo: '' }); continue; }
+      if (!actual && c.d && a.rol !== 'dueno' && CON_SUCURSAL.includes(c.t) && ((c.d.fecha || c.d.creado || '9') < arranque || (fila && ['ventas', 'movimientos', 'turnos'].includes(c.t)))) { rechazados.push({ t: c.t, id: c.id, d: null, motivo: '' }); continue; }
       let d = c.d;
       if (d && actual && c.t === 'movimientos') { corregidos.push({ t: c.t, id: c.id, d: actual }); continue; } // un movimiento ya anotado no se cambia ni se cuenta dos veces
+      if (d && actual && c.t === 'turnos' && (actual.cerrado || actual.tipo === 'mov')) { corregidos.push({ t: c.t, id: c.id, d: actual }); continue; } // un corte hecho ya no se cambia
       if (d && CON_SUCURSAL.includes(c.t) && a.rol === 'vendedor') d = this.conCostos(d, actual);
       if (d && c.t === 'clientes') {
         // El vendedor no cambia de sucursal a un cliente; el que da de alta es de la suya

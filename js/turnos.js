@@ -1,0 +1,39 @@
+// Turnos y corte de caja, uno por sucursal. En la tabla 'turnos' hay dos cosas: el turno, y las entradas y salidas de efectivo (tipo 'mov').
+// El efectivo esperado siempre se calcula de los recibos, así que cuenta lo que cobró cualquier celular de esa sucursal.
+import * as db from './db.js';
+import { calcularCorte } from './calc.js';
+import { uid, hoyISO } from './util.js';
+
+export const formasEfectivo = (cfg) => new Set((cfg.app.formas_pago_todas || cfg.app.metodos_pago).filter((m) => m.da_cambio).map((m) => m.id));
+
+export async function datosCaja(sucursal) {
+  const t = await db.todos('turnos'), suyos = t.filter((x) => x.sucursal === sucursal);
+  const turnos = suyos.filter((x) => x.tipo === 'turno' && !x.unidoA).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  return { abierto: turnos.find((x) => !x.cerrado) || null, cerrados: turnos.filter((x) => x.cerrado).reverse(), movs: suyos.filter((x) => x.tipo === 'mov') };
+}
+export async function corteAhora(cfg, turno, hasta = hoyISO()) {
+  const [ventas, movs] = await Promise.all([db.todos('ventas'), db.todos('turnos')]);
+  return calcularCorte({ turno, ventas, movs: movs.filter((x) => x.tipo === 'mov'), efectivo: formasEfectivo(cfg), hasta });
+}
+export async function abrirTurno(sucursal, fondo, quien) {
+  if ((await datosCaja(sucursal)).abierto) throw new Error('Esta caja ya tiene un turno abierto');
+  const t = { id: uid(), tipo: 'turno', sucursal, fecha: hoyISO(), abrio: quien, fondo, cerrado: null };
+  await db.guardar('turnos', t); return t;
+}
+export async function moverCaja(cfg, sucursal, clase, monto, motivo, quien) {
+  const { abierto } = await datosCaja(sucursal);
+  if (!abierto) throw new Error('Primero abre el turno');
+  if (clase === 'salida' && monto > (await corteAhora(cfg, abierto)).esperado) throw new Error('No hay tanto efectivo en la caja');
+  await db.guardar('turnos', { id: uid(), tipo: 'mov', clase, sucursal, monto, motivo, empleado: quien, fecha: hoyISO() });
+}
+export async function cerrarTurno(cfg, id, contado, nota, quien) {
+  const t = await db.obtener('turnos', id);
+  if (!t || t.cerrado) throw new Error('Este turno ya se cerró');
+  const cerrado = hoyISO(), corte = await corteAhora(cfg, t, cerrado), listo = { ...t, cerrado, cerro: quien, contado, nota, corte, diferencia: contado - corte.esperado };
+  await db.transaccion(['turnos'], async (tx) => {
+    await tx.guardar('turnos', listo);
+    // Dos celulares abrieron la misma caja sin internet: es un solo turno
+    for (const x of await tx.todos('turnos')) if (x.tipo === 'turno' && !x.cerrado && x.id !== id && x.sucursal === t.sucursal) await tx.guardar('turnos', { ...x, cerrado, unidoA: id });
+  });
+  return listo;
+}

@@ -128,6 +128,12 @@ test('ventas: cada sucursal lo suyo, costos solo para jefes y ningún pago se pi
   await sinc(T.dueno, 0, [mov('base-p1', '', 10, 'base'), mov('i1', 'Centro', 4)]); assert.deepEqual(await inv(T.vend), { 'base-p1': 10 });
   assert.equal((await sinc(T.admin, 0, [mov('base-p1', '', 99, 'base')])).cambios.filter((c) => c.id === 'base-p1').at(-1).d.cantidad, 10); assert.equal((await sinc(T.admin, 0, [mov('base-p9', '', 5, 'base')])).rechazados[0].d, null);
   await sinc(T.vend, 0, [mov('i2', 'Bravo', -1)]); await sinc(T.admin, 0, [mov('i2', 'Bravo', -7)]); assert.equal((await sinc(T.vend, 0, [{ t: 'movimientos', id: 'i2', d: null }])).rechazados[0].d.cantidad, -1); assert.deepEqual(await inv(T.dueno), { 'base-p1': 10, i1: 4, i2: -1 });
+  // Turnos: por sucursal y un corte hecho no se cambia; las comisiones no llegan al vendedor y solo las pone el dueño
+  const tur = (id, sucursal, x = {}) => ({ t: 'turnos', id, d: { id, tipo: 'turno', sucursal, fondo: 100, fecha: '2026-12-24T10:00:00Z', ...x } }), todo = async (tk) => { const m = {}; let d = 0; for (;;) { const r = await sinc(tk, d); r.cambios.forEach((c) => (m[c.t + '/' + c.id] = c.d)); d = r.v; if (!r.mas) return m; } };
+  await sinc(T.vend, 0, [tur('t1', 'Bravo')]); await sinc(T.dueno, 0, [tur('t2', 'Centro'), { t: 'ajustes', id: 'comisiones', d: { id: 'comisiones', valor: { x: [] } } }]);
+  await sinc(T.vend, 0, [tur('t1', 'Bravo', { cerrado: '2026-12-24T12:00:00Z', contado: 5 })]); await sinc(T.admin, 0, [tur('t1', 'Bravo', { cerrado: '2026-12-24T12:00:00Z', contado: 99 })]);
+  const tv = await todo(T.vend), td = await todo(T.dueno); assert.equal(td['turnos/t1'].contado, 5); assert.ok(td['turnos/t2'] && td['ajustes/comisiones']); assert.ok(!tv['ajustes/comisiones'] && !tv['turnos/t2'] && tv['turnos/t1']);
+  for (const tk of [T.vend, T.admin]) assert.equal((await sinc(tk, 0, [{ t: 'ajustes', id: 'comisiones', d: { id: 'comisiones', valor: {} } }])).rechazados.length, 1);
   // Clientes: cada sucursal los suyos; el que no tiene se queda con la de su compra; al moverlo, deja de verse
   const cli = (id, x) => ({ t: 'clientes', id, d: { id, nombre: id, creado: '2026-12-24', ...x } }), suyos = async (tk) => { const m = new Map(); let d = 0; for (;;) { const r = await sinc(tk, d); r.cambios.forEach((c) => c.t === 'clientes' && (c.d ? m.set(c.id, c.d.sucursal) : m.delete(c.id))); d = r.v; if (!r.mas) return Object.fromEntries(m); } };
   const rc = await sinc(T.vend, 0, [cli('kv')]); assert.equal(rc.cambios.find((c) => c.id === 'kv').d.sucursal, 'Bravo');

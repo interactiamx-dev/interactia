@@ -1,7 +1,7 @@
 import { conexion } from '../servidor.js';
 import { sesion, misClientes, sucursalNueva, eligeSucursal, deSucursal, puedeVerRegistro } from '../acceso.js';
 import * as db from '../db.js';
-import { h, abrirModal, confirmar, formulario, toast, uid, money, fmtFecha, norm } from '../util.js';
+import { h, abrirModal, confirmar, formulario, toast, uid, money, fmtFecha, norm, navConfig } from '../util.js';
 
 export function camposCliente(cfg) {
   return [
@@ -350,7 +350,7 @@ export default {
     }
 
     root.replaceChildren(h('div', { class: 'vista' },
-      h('div', { class: 'vista-cab' }, h('h1', {}, 'Clientes'), h('button', { class: 'btn primario', type: 'button', onclick: () => abrirFormCliente(cfg, null, cargar, { texto: 'Añadir cliente' }) }, '+ Nuevo cliente')),
+      h('div', { class: 'vista-cab con-nav' }, h('h1', {}, 'Clientes'), navConfig(), h('button', { class: 'btn primario', type: 'button', onclick: () => abrirFormCliente(cfg, null, cargar, { texto: 'Añadir cliente' }) }, '+ Nuevo cliente')),
       buscar, lista));
     await cargar();
   },

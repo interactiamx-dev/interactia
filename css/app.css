@@ -34,6 +34,8 @@ input.grande { font-size:1.4rem; text-align:right; }
 /* Vistas */
 .vista { padding:1rem; max-width:1000px; margin:0 auto; display:grid; gap:.8rem; align-content:start; }
 .vista-cab { display:flex; justify-content:space-between; align-items:center; gap:.5rem; }
+.vista-cab.con-nav { flex-wrap:wrap; } .con-nav h1 { flex:1; min-width:0; } .con-nav > .btn { flex:1 1 100%; order:3; } .cab-nav { display:flex; gap:.2rem; flex:none; color:var(--acento); } .cab-nav .btn-icono { display:grid; place-items:center; min-width:44px; min-height:44px; }
+.vista-caja { display:grid; gap:.8rem; } .com-tramo { display:grid; grid-template-columns:1fr 1fr auto; gap:.5rem; align-items:end; }
 .fila-form { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; } .fila-form > input, .fila-form > select { flex:1; min-width:120px; }
 .caja { background:var(--papel); border:1px solid var(--borde); border-radius:var(--radio); padding:1rem; } .caja h3:first-child { margin-top:0; }
 .dos-col { display:grid; gap:.8rem; } @media (min-width:700px) { .dos-col { grid-template-columns:1fr 1fr; } }

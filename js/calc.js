@@ -164,3 +164,19 @@ export function rangoPeriodo(periodo, ahora = new Date(), desde, hasta) {
     default: return [new Date(0), new Date(8.64e15 - dia)];
   }
 }
+
+/** Corte de caja de un turno. `efectivo` = Set con las formas de pago en efectivo. El monto de cada pago ya trae descontado el cambio. */
+export function calcularCorte({ turno, movs, ventas, efectivo, hasta }) {
+  const dentro = (f) => f >= turno.fecha && f <= hasta, r = { porForma: {}, efectivo: 0, devoluciones: 0, entradas: 0, salidas: 0, recibos: 0 };
+  for (const v of ventas) {
+    if (turno.sucursal && v.sucursal !== turno.sucursal) continue;
+    if (v.estado === 'cancelada' && (v.fechaAnulacion || '') <= hasta) continue; // error de captura: como si no existiera
+    let cobro = false;
+    for (const p of v.pagos || []) if (dentro(p.fecha || v.fecha)) { cobro = true; r.porForma[p.nombre] = (r.porForma[p.nombre] || 0) + p.monto; if (efectivo.has(p.metodo)) r.efectivo += p.monto; }
+    if (cobro) r.recibos++;
+    if (v.estado === 'reembolsada' && dentro(v.fechaAnulacion || '')) for (const p of v.pagos) if (efectivo.has(p.metodo)) r.devoluciones += p.monto;
+  }
+  for (const m of movs) if (m.sucursal === turno.sucursal && dentro(m.fecha)) r[m.clase === 'entrada' ? 'entradas' : 'salidas'] += m.monto;
+  r.esperado = turno.fondo + r.efectivo + r.entradas - r.salidas - r.devoluciones;
+  return r;
+}

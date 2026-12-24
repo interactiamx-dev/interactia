@@ -2,7 +2,8 @@ import * as db from '../db.js';
 import { resumirVentas, rangoPeriodo } from '../calc.js';
 import { anularVenta, cobrarSaldo } from '../servicios.js';
 import { abrirCobro } from '../cobro.js';
-import { esJefe, puedeVerRegistro } from '../acceso.js';
+import { resumirComisiones } from '../comisiones.js';
+import { cargarPersonal, esJefe, puedeVerRegistro } from '../acceso.js';
 import { ticketNodo, imprimirNodo } from '../ticket.js';
 import { h, money, num, abrirModal, confirmar, toast, fmtFecha } from '../util.js';
 
@@ -22,6 +23,7 @@ export default {
       const todas = (await db.todos('ventas')).filter((v) => puedeVerRegistro(cfg, ctx.usuario, v)); // el vendedor, solo su sucursal
       const ventas = todas.filter((v) => { const f = new Date(v.fecha); return f >= a && f < b; }).sort((x, y) => y.fecha.localeCompare(x.fecha));
       const r = resumirVentas(ventas);
+      const comis = jefe ? resumirComisiones(todas, await db.ajuste('comisiones', {}), await cargarPersonal(), a, b) : [];
 
       filtros.replaceChildren(
         h('select', { 'aria-label': 'Periodo', onchange: (e) => { estado.periodo = e.target.value; pintar(); } }, PERIODOS.map(([v, t]) => h('option', { value: v, selected: estado.periodo === v }, t))),
@@ -43,11 +45,17 @@ export default {
             r.porArticulo.length ? r.porArticulo.slice(0, 8).map((x) => h('div', { class: 'barra-fila' },
               h('div', { class: 'tot' }, h('span', {}, `${x.nombre} · ${num(x.cantidad)}`), h('strong', {}, money(x.neto))),
               h('div', { class: 'barra' }, h('i', { style: { width: Math.max(3, (x.neto / maxArt) * 100) + '%' } })))) : h('p', { class: 'vacio' }, 'Sin ventas en este periodo.'))),
+        comis.length ? h('section', { class: 'caja' }, h('h3', {}, '💰 Comisiones'), h('div', { class: 'lista' }, comis.map((c) => h('button', { class: 'fila-lista', type: 'button', onclick: () => verComision(c) },
+          h('div', { class: 'crece' }, h('strong', {}, c.nombre), h('div', { class: 'sub' }, `${c.ventas} venta${c.ventas === 1 ? '' : 's'} · vendió ${money(c.vendido)}`)), h('strong', {}, money(c.comision)))))) : '',
         h('section', { class: 'caja' }, h('h3', {}, 'Recibos'),
           ventas.length ? h('div', { class: 'lista' }, ventas.map((v) => h('button', { class: 'fila-lista' + (v.estado !== 'completada' ? ' inactivo' : ''), type: 'button', onclick: () => detalle(v) },
             h('div', { class: 'crece' }, h('strong', {}, `Recibo #${v.folio}`), h('div', { class: 'sub' }, [v.sobrepago && '⚠️ Cobrado dos veces', fmtFecha(v.fecha), v.clienteNombre, jefe && v.sucursal, jefe && v.empleado, v.cuentaNombre, v.estado !== 'completada' && v.estado.toUpperCase(), v.estado === 'pendiente' && 'saldo ' + money(v.saldo)].filter(Boolean).join(' · '))),
             h('strong', {}, money(v.total))))) : h('p', { class: 'vacio' }, 'No hay recibos en este periodo.')));
     }
+
+    const verComision = (c) => abrirModal({ titulo: `Comisión de ${c.nombre}`, cuerpo: h('div', {},
+      h('div', { class: 'lista' }, c.detalle.length ? c.detalle.map((d) => h('div', { class: 'fila-lista estatica' }, h('div', { class: 'crece' }, h('strong', {}, d.dia ? `${d.n} venta${d.n === 1 ? '' : 's'} del día` : `Recibo #${d.folio}`), h('div', { class: 'sub' }, `${fmtFecha(d.fecha)} · ${money(d.monto)}`)), h('strong', {}, money(d.comision)))) : h('p', { class: 'vacio' }, 'Sin ventas pagadas en este periodo.')),
+      h('div', { class: 'tot grande' }, h('span', {}, 'Total a pagar'), h('strong', {}, money(c.comision)))), acciones: [{ texto: 'Cerrar', clase: 'primario' }] });
 
     function detalle(v) {
       const m = abrirModal({
