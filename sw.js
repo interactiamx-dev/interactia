@@ -1,5 +1,5 @@
 // Permite usar Interactia sin internet: guarda una copia de la aplicación en el equipo.
-const VERSION = 'interactia-v0.9.56';
+const VERSION = 'interactia-v0.9.57';
 const BASE = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/db.js', 'js/config.js', 'js/calc.js', 'js/util.js', 'js/servicios.js', 'js/ticket.js', 'js/acceso.js', 'js/respaldo.js', 'js/perfil.js', 'js/imagen.js', 'js/drive.js', 'js/drive_api.js', 'js/cobro.js', 'js/transferencia.js', 'js/qr.js', 'js/recordatorios.js', 'js/aviso_pagos.js', 'js/servidor.js', 'js/variantes.js',
@@ -17,7 +17,7 @@ self.addEventListener('activate', (e) => {
 });
 
 // La app abre al instante desde la copia guardada (así no depende de la señal).
-// Las nuevas versiones se descargan en segundo plano y la app avisa "Hay una versión nueva".
+// Las nuevas versiones se descargan en segundo plano y la app las pone sola cuando no estorba.
 // Cuando la app pide algo "fresco" (cache: no-cache, p. ej. el catálogo inicial) se trae de internet.
 self.addEventListener('fetch', (e) => {
   const req = e.request;

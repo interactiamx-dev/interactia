@@ -111,7 +111,9 @@ async function iniciar() {
     const cada = cfg.app.respaldo?.recordar_cada_dias ?? 7;
     const dias = await diasDesdeRespaldo();
     const hayDatos = (await db.todos('ventas')).length > 0;
-    if (!hayDatos || (dias !== null && dias < cada)) { aviso.hidden = true; return; }
+    // El respaldo es cosa del dueño: a vendedores y administrador no se les pide nada
+    const noEsDueno = hayEmpleados && usuario?.rol !== 'dueno';
+    if (noEsDueno || !hayDatos || (dias !== null && dias < cada)) { aviso.hidden = true; return; }
     aviso.hidden = false;
     aviso.replaceChildren('💾 ' + (dias === null ? 'Aún no has hecho un respaldo.' : `Hace ${dias} días que no haces un respaldo.`) + ' ',
       h('a', { href: '#ajustes/respaldo' }, 'Hacerlo ahora'));
@@ -211,11 +213,25 @@ iniciar();
 
 if ('serviceWorker' in navigator) {
   const teniaControl = !!navigator.serviceWorker.controller;
-  // Una versión nueva ya se descargó: se avisa para que la uses cuando termines lo que estás haciendo.
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!teniaControl || document.getElementById('aviso-version')) return;
-    document.body.append(h('div', { id: 'aviso-version', class: 'aviso-version' }, 'Hay una versión nueva. ',
-      h('button', { class: 'btn chico primario', type: 'button', onclick: () => location.reload() }, 'Actualizar')));
+  // Las versiones nuevas se ponen solas, en un momento en que no estorben: en la pantalla del PIN
+  // o tras un rato sin tocar nada, y nunca con una ventana abierta (un cobro a medias).
+  let pendiente = false, ultimoToque = Date.now();
+  ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, () => { ultimoToque = Date.now(); }, { passive: true }));
+  const aplicar = () => {
+    if (!pendiente || document.querySelector('.modal-fondo')) return;
+    const enPin = document.querySelector('.pin') && !document.querySelector('.pin-puntos .lleno');
+    const escribiendo = document.activeElement?.matches?.('input, textarea, select');
+    if (enPin || (!escribiendo && Date.now() - ultimoToque > 2 * 60000)) { pendiente = false; location.reload(); }
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (teniaControl) { pendiente = true; aplicar(); } });
+  setInterval(aplicar, 5000);
+  addEventListener('load', async () => {
+    try {
+      const reg = await navigator.serviceWorker.register('sw.js');
+      // Con la app abierta todo el día también se revisa si hay algo nuevo
+      const buscar = () => reg.update().catch(() => {});
+      setInterval(buscar, 30 * 60000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) buscar(); });
+    } catch (e) { console.warn('Sin modo sin-internet:', e); }
   });
-  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Sin modo sin-internet:', e)));
 }
