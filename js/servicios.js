@@ -1,6 +1,6 @@
 // Operaciones que tocan varias tablas a la vez (venta, anulación, ajuste de inventario).
 import * as db from './db.js';
-import { totalesTicket, evaluarPagos, recargoPlazo, totalConPlazo } from './calc.js';
+import { totalesTicket, evaluarPagos, recargoPlazo, totalConPlazo, tasaForma } from './calc.js';
 import { uid, hoyISO } from './util.js';
 import { etiquetaSucursal, sesion } from './acceso.js';
 import { mover } from './existencias.js';
@@ -17,7 +17,7 @@ function prepararPagos(pagos, cambio, metodos) {
     if (m?.da_cambio && cambioPorDar > 0) { const d = Math.min(cambioPorDar, aplicado); aplicado -= d; cambioPorDar -= d; }
     const plazo = p.plazo?.meses && !m?.da_cambio ? { meses: p.plazo.meses, comision: p.plazo.comision } : null;
     const recargo = plazo ? recargoPlazo(aplicado, plazo.comision) : 0;
-    return { pid: uid(), metodo: p.metodo, nombre: m?.nombre || p.metodo, monto: aplicado + recargo, recibido: p.monto + recargo, ...(plazo ? { plazo, recargo } : {}) };
+    return { pid: uid(), metodo: p.metodo, nombre: m?.nombre || p.metodo, monto: aplicado + recargo, recibido: p.monto + recargo, ...(plazo ? { plazo, recargo } : tasaForma(m) ? { tasa: tasaForma(m) } : {}) };
   });
 }
 /** Con aparatos conectados cada uno numera con su letra (A-15, B-7): así dos celulares nunca repiten un recibo. */

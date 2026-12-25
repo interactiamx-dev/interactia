@@ -258,7 +258,7 @@ export function hacerReordenable(lista, alSoltar) {
   lista.addEventListener('pointerup', soltar); lista.addEventListener('pointercancel', soltar);
 }
 
-/** Flecha para regresar y casita para ir a Ventas: van arriba a la derecha en cada sección de Configuración. */
+/** Flecha para regresar y casita para ir al Mostrador: van arriba a la derecha en cada sección de Configuración. */
 export const navConfig = (volverA = 'ajustes', texto = 'Volver a Configuración') => h('div', { class: 'cab-nav' },
   h('button', { class: 'btn-icono', type: 'button', 'aria-label': texto, onclick: () => { location.hash = volverA; } }, icono('atras')),
-  h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Ir a Ventas', onclick: () => { location.hash = 'venta'; } }, icono('casa')));
+  h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Ir al Mostrador', onclick: () => { location.hash = 'venta'; } }, icono('casa')));

@@ -10,7 +10,7 @@ import { estadoAvisos, activarAvisos, desactivarAvisos, avisoDePrueba } from '..
 import { leerClienteId, estadoDrive, respaldarAhora, desconectar } from '../drive.js';
 import { icono, aCentavos, dePesos, uid as nuevoId, hacerReordenable } from '../util.js';
 import { esTransferencia, camposTransferencia } from '../transferencia.js';
-import { admiteMeses } from '../calc.js';
+import { admiteMeses, comisionForma, tasaForma } from '../calc.js';
 import { conRegla, reglaActual } from '../comisiones.js';
 
 export default {
@@ -180,7 +180,7 @@ export default {
 
     // Administrar los puestos (Vendedor, Optometrista, Administrador…) y qué secciones ve cada uno
     function puestos(alCambiar, selectPuesto) {
-      const secciones = cfg.ui.menu.filter((m) => m.activo !== false && m.id !== 'caja').map((m) => [m.id, m.texto]);
+      const secciones = cfg.ui.menu.filter((m) => m.activo !== false && !['caja', 'ingresos'].includes(m.id)).map((m) => [m.id, m.texto]);
       const caja = h('div', { class: 'lista' });
       const m = abrirModal({ titulo: 'Puestos', cuerpo: caja, acciones: [{ texto: 'Listo', clase: 'primario' }] });
       const pintarPuestos = () => caja.replaceChildren(
@@ -382,19 +382,20 @@ export default {
       let todas = cfg.app.formas_pago_todas;
       const guardar = async () => { await db.guardarAjuste('formas_pago', todas); cfg.app.formas_pago_todas = todas; cfg.app.metodos_pago = todas.filter((m) => m.activo !== false); refrescar(); };
       const editar = (m) => {
-        const f = formulario([{ id: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true }, { id: 'da_cambio', etiqueta: 'Se puede pagar con más y dar cambio (efectivo)', tipo: 'si_no' }, { id: 'meses', etiqueta: 'Permite pago a meses (Mercado Pago)', tipo: 'si_no' }], m ? { ...m, meses: admiteMeses(m, todas) } : {});
+        const f = formulario([{ id: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true }, { id: 'da_cambio', etiqueta: 'Se puede pagar con más y dar cambio (efectivo)', tipo: 'si_no' }, { id: 'meses', etiqueta: 'Permite pago a meses (Mercado Pago)', tipo: 'si_no' }, { id: 'comision', etiqueta: 'Comisión que te cobra la terminal en un solo pago (%, sin IVA)', tipo: 'numero', ayuda: '0' }], m ? { ...m, meses: admiteMeses(m, todas), comision: comisionForma(m) || null } : {});
         // Al escribir la palabra "transferencia" aparecen los datos de la cuenta
         const cuenta = camposTransferencia(m || {}), verCuenta = () => { cuenta.el.hidden = !esTransferencia({ nombre: f.campo('nombre').value }); };
         f.campo('nombre').addEventListener('input', verCuenta); verCuenta();
         abrirModal({ titulo: m ? 'Editar forma de pago' : 'Nueva forma de pago', cuerpo: h('div', {}, f.el, cuenta.el), acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
           const err = f.validar(); if (err) { toast(err, 'error'); return false; }
-          const v = f.leer();
+          const v = f.leer(); v.comision ||= 0;
+          if (v.comision < 0 || v.comision > 50) { toast('Revisa el porcentaje de comisión', 'error'); return false; }
           if (esTransferencia(v)) { const c = cuenta.leer(); if (c.error) { toast(c.error, 'error'); return false; } Object.assign(v, c.datos); }
           if (m) Object.assign(m, v); else todas = [...todas, { id: 'p' + nuevoId(), ...v, activo: true }];
           await guardar();
         } }] });
       };
-      const lista = h('div', { class: 'lista reordenable' }, todas.map((m) => { const r = fila(m.nombre, [m.da_cambio ? 'Da cambio' : null, admiteMeses(m, todas) ? 'Permite meses' : null, esTransferencia(m) ? (m.clabe || m.cuenta ? 'Con datos de cuenta' : 'Faltan datos de la cuenta') : null, m.activo === false ? 'Desactivada' : null].filter(Boolean).join(' · '),
+      const lista = h('div', { class: 'lista reordenable' }, todas.map((m) => { const r = fila(m.nombre, [m.da_cambio ? 'Da cambio' : null, admiteMeses(m, todas) ? 'Permite meses' : null, comisionForma(m) ? `Te cobra ${comisionForma(m)} % + IVA (${tasaForma(m).toFixed(2)} %)` : null, esTransferencia(m) ? (m.clabe || m.cuenta ? 'Con datos de cuenta' : 'Faltan datos de la cuenta') : null, m.activo === false ? 'Desactivada' : null].filter(Boolean).join(' · '),
           btnC('Editar', () => editar(m)),
           btnC(m.activo === false ? 'Activar' : 'Desactivar', async () => {
             if (m.activo !== false && todas.filter((x) => x.activo !== false).length === 1) return toast('Debe quedar al menos una forma de pago activa', 'error');
@@ -542,7 +543,7 @@ export default {
     root.replaceChildren(h('div', { class: 'vista' },
       h('div', { class: 'vista-cab' }, h('h1', { class: 'crece' }, 'Configuración'),
         h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Cambiar entre modo claro y oscuro', onclick: () => { ctx.alternarTema(); ctx.recargar(); } }, icono(ctx.esOscuro() ? 'sol' : 'luna')),
-        h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Ir a Ventas', onclick: () => { location.hash = 'venta'; } }, icono('casa'))),
+        h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Ir al Mostrador', onclick: () => { location.hash = 'venta'; } }, icono('casa'))),
       h('div', { class: 'lista' },
         fila2('Catálogo', () => { location.hash = 'catalogo'; }),
         ...Object.entries(PAGINAS).map(([k, pg]) => fila2(pg.titulo, () => { location.hash = 'ajustes/' + k; })),

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { comisionDe, conRegla, reglaEn, resumirComisiones } from '../js/comisiones.js';
-import { calcularCorte } from '../js/calc.js';
+import { calcularCorte, resumirIngresos, resumirVentas, tasaForma } from '../js/calc.js';
 
 const montos = { tipo: 'montos', por: 'venta', tramos: [{ desde: 150000, paga: 5000 }, { desde: 400000, paga: 10000 }] };
 test('comisión por niveles: paga el más alto que alcanza', () => {
@@ -26,4 +26,14 @@ test('corte de caja', () => {
   const movs = [{ sucursal: 'A', clase: 'salida', monto: 150, fecha: f(10) }, { sucursal: 'A', clase: 'entrada', monto: 50, fecha: f(10) }, { sucursal: 'B', clase: 'salida', monto: 7, fecha: f(10) }];
   const c = calcularCorte({ turno: { sucursal: 'A', fecha: f(10, 8), fondo: 10000 }, ventas, movs, efectivo: new Set(['ef']), hasta: f(10, 20) });
   assert.deepEqual([c.efectivo, c.devoluciones, c.entradas, c.salidas, c.recibos, c.esperado, c.porForma], [1300, 200, 50, 150, 2, 11000, { Efectivo: 1300, Tarjeta: 500 }]);
+});
+test('ingresos por forma de pago: cobrado, comisión de la terminal y lo que se recibe', () => {
+  const metodos = [{ id: 'ef', nombre: 'Efectivo', da_cambio: true }, { id: 'tc', nombre: 'Tarjeta de crédito' }, { id: 'mp', nombre: 'Tarjeta Mercado Pago', comision: 0 }, { id: 'tr', nombre: 'Transferencia Mercado Pago' }, { id: 'no', nombre: 'Vieja', activo: false }];
+  assert.deepEqual(metodos.slice(0, 4).map(tasaForma), [0, 4.06, 0, 0]);
+  const vs = [venta({ pagos: [{ metodo: 'ef', monto: 1000 }, { metodo: 'tc', nombre: 'Tarjeta de crédito', monto: 400000 }] }), venta({ pagos: [{ metodo: 'tc', monto: 441989, recargo: 41989, plazo: { meses: 3, comision: 9.5 } }, { metodo: 'tc', monto: 10000, tasa: 2, fecha: f(12) }] }),
+    venta({ estado: 'cancelada', pagos: [{ metodo: 'ef', monto: 9 }] }), venta({ fecha: f(8), estado: 'reembolsada', fechaAnulacion: f(10), pagos: [{ metodo: 'ef', monto: 500 }] })];
+  const r = resumirIngresos(vs, metodos, new Date(2026, 11, 10), new Date(2026, 11, 11)), tc = r.formas[1];
+  assert.deepEqual([r.formas.length, tc.n, tc.cobrado, tc.comision, tc.recibes], [4, 2, 841989, 16240 + 41989, 783760]);
+  assert.deepEqual([r.devoluciones.n, r.total.cobrado, r.total.recibes], [1, 842489, 784260]);
+  assert.equal(resumirVentas([venta({ subtotal: 400000, total: 400000, pagos: [vs[0].pagos[1]] }), venta({ subtotal: 400000, total: 441989, pagos: [vs[1].pagos[0]] })], metodos).utilidad, 800000 - 16240);
 });

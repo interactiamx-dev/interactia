@@ -113,11 +113,11 @@ export default {
         visualArticulo(p, 40),
         h('button', { class: 'fila-btn crece', type: 'button', onclick: () => editar(p) },
           h('strong', {}, p.nombre), h('div', { class: 'sub' }, [textoPrecio(p), extra].filter(Boolean).join(' · '))),
-        accion(p.activo === false ? 'ocultar' : 'ver', p.activo === false ? 'Mostrar en Ventas' : 'Ocultar de Ventas', async () => { await db.guardar('productos', { ...p, activo: p.activo === false, archivado: false }); await cargar(); }),
+        accion(p.activo === false ? 'ocultar' : 'ver', p.activo === false ? 'Mostrar en Mostrador' : 'Ocultar de Mostrador', async () => { await db.guardar('productos', { ...p, activo: p.activo === false, archivado: false }); await cargar(); }),
         accion('editar', `Editar ${p.nombre}`, () => editar(p)),
         p.precioAbierto ? null : accion('copiar', `Copiar ${p.nombre}`, async () => { await db.guardar('productos', { ...p, existencia: 0, stock: {}, id: uid(), nombre: p.nombre + ' (copia)', sku: '', codigo: '', creado: new Date().toISOString() }); toast('Artículo copiado', 'ok'); await cargar(); }),
         yaVendido
-          ? accion('archivar', `Archivar ${p.nombre}`, async () => { await db.guardar('productos', { ...p, activo: false, archivado: true }); toast('Archivado: ya no sale en Ventas, los recibos se conservan', 'ok'); await cargar(); })
+          ? accion('archivar', `Archivar ${p.nombre}`, async () => { await db.guardar('productos', { ...p, activo: false, archivado: true }); toast('Archivado: ya no sale en Mostrador, los recibos se conservan', 'ok'); await cargar(); })
           : accion('borrar', `Eliminar ${p.nombre}`, async () => { if (!(await confirmar(`¿Eliminar “${p.nombre}”?`, { si: 'Eliminar', peligro: true }))) return; await db.borrar('productos', p.id); toast('Artículo eliminado'); await cargar(); }));
     }
     const porOrden = (a, b) => (a.orden ?? 1e9) - (b.orden ?? 1e9) || (a.creado || '').localeCompare(b.creado || '') || a.nombre.localeCompare(b.nombre, 'es');
