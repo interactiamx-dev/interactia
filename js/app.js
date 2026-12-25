@@ -18,8 +18,9 @@ import clientes from './views/clientes.js';
 import reportes from './views/reportes.js';
 import ajustes from './views/ajustes.js';
 import caja from './views/caja.js';
+import ingresos from './views/ingresos.js';
 
-const VISTAS = Object.fromEntries([venta, catalogo, inventario, clientes, reportes, ajustes, caja].map((v) => [v.id, v]));
+const VISTAS = Object.fromEntries([venta, catalogo, inventario, clientes, reportes, ajustes, caja, ingresos].map((v) => [v.id, v]));
 const app = document.getElementById('app');
 
 async function iniciar() {
@@ -134,7 +135,9 @@ async function iniciar() {
       h('a', { href: '#ajustes/respaldo' }, 'Hacerlo ahora'));
   }
 
+  let vuelta = 0, pintada = 0;
   async function mostrar(ruta) {
+    const mia = ++vuelta;
     let [id, ...resto] = String(ruta || '').split('/');
     ctx.sub = resto.join('/');
     if (!VISTAS[id] || !menu.some((m) => m.id === id)) { ctx.sub = ''; id = menu.some((m) => m.id === cfg.ui.inicio) ? cfg.ui.inicio : menu[0].id; }
@@ -155,6 +158,8 @@ async function iniciar() {
     nav.replaceChildren(...items);
     try { await VISTAS[id].render(contenido, ctx); }
     catch (e) { console.error(e); contenido.replaceChildren(h('div', { class: 'vista' }, h('h1', {}, 'Algo salió mal'), h('p', {}, e.message))); toast('Error: ' + e.message, 'error'); }
+    // Una sección lenta que termina después de haber cambiado a otra no se queda encima
+    if (mia === vuelta) pintada = mia; else if (pintada === vuelta) return mostrar(actual);
     revisarRespaldo();
   }
   addEventListener('hashchange', () => mostrar(location.hash.slice(1)));

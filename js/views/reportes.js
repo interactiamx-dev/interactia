@@ -22,7 +22,7 @@ export default {
       const jefe = esJefe(cfg, ctx.usuario);
       const todas = (await db.todos('ventas')).filter((v) => puedeVerRegistro(cfg, ctx.usuario, v)); // el vendedor, solo su sucursal
       const ventas = todas.filter((v) => { const f = new Date(v.fecha); return f >= a && f < b; }).sort((x, y) => y.fecha.localeCompare(x.fecha));
-      const r = resumirVentas(ventas);
+      const r = resumirVentas(ventas, cfg.app.formas_pago_todas);
       const comis = jefe ? resumirComisiones(todas, await db.ajuste('comisiones', {}), await cargarPersonal(), a, b) : [];
 
       filtros.replaceChildren(
@@ -37,9 +37,9 @@ export default {
         h('div', { class: 'tarjetas' },
           tar('Ventas netas', money(r.netas), 'destacada'),
           tar('Ventas brutas', money(r.brutas)), tar('Descuentos', money(r.descuentos)), r.regalos ? tar('De ellos, regalos', money(r.regalos)) : null, tar('Reembolsos', money(r.reembolsos)),
-          jefe ? tar('Utilidad bruta', money(r.utilidad)) : null, tar('Ventas', r.numVentas), tar('Ticket promedio', money(r.ticketPromedio)), tar('Impuestos incluidos/cobrados', money(r.impuestos))),
+          jefe && r.comisiones ? tar('Cobró la terminal', money(r.comisiones)) : null, jefe ? tar('Utilidad', money(r.utilidad)) : null, tar('Ventas', r.numVentas), tar('Ticket promedio', money(r.ticketPromedio)), tar('Impuestos incluidos/cobrados', money(r.impuestos))),
         h('div', { class: 'dos-col' },
-          h('section', { class: 'caja' }, h('h3', {}, 'Por método de pago'),
+          jefe ? h('section', { class: 'caja' }, h('h3', {}, 'Por forma de pago'), h('p', { class: 'sub' }, 'Cuánto entró en efectivo, tarjeta y transferencia, y cuánto recibes.'), h('button', { class: 'btn', type: 'button', onclick: () => { location.hash = 'ingresos'; } }, 'Ver en Ventas')) : h('section', { class: 'caja' }, h('h3', {}, 'Por método de pago'),
             Object.keys(r.porMetodo).length ? Object.entries(r.porMetodo).map(([k, v]) => h('div', { class: 'tot' }, h('span', {}, k), h('strong', {}, money(v)))) : h('p', { class: 'vacio' }, 'Sin ventas en este periodo.')),
           h('section', { class: 'caja' }, h('h3', {}, 'Lo más vendido'),
             r.porArticulo.length ? r.porArticulo.slice(0, 8).map((x) => h('div', { class: 'barra-fila' },

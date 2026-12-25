@@ -78,6 +78,7 @@ export const puedeVerRegistro = (cfg, usuario, r) => { const s = limiteSucursal(
 
 export const puedeVer = (cfg, usuario, seccion) => {
   if (!usuario) return true;
+  if (seccion === 'ingresos') return esJefe(cfg, usuario); // cuánto entra y cuánto cobra la terminal: dueño y administrador
   if (seccion === 'caja') seccion = 'venta'; // quien vende maneja la caja
   const m = cfg.ui.roles?.[usuario.rol]?.menu;
   return m === 'todos' || (Array.isArray(m) && m.includes(seccion));

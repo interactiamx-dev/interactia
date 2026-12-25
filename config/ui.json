@@ -10,6 +10,12 @@
     {
       "id": "venta",
       "icono": "🧾",
+      "texto": "Mostrador",
+      "activo": true
+    },
+    {
+      "id": "ingresos",
+      "icono": "💰",
       "texto": "Ventas",
       "activo": true
     },

@@ -21,10 +21,10 @@ try {
   await page.reload(); await entrar('1111');
 
   for (const [r, t] of [['ajustes/proveedores', 'Proveedores'], ['ajustes/pagos', 'Formas de pago'], ['ajustes/empleados', 'Empleados'], ['ajustes/general', 'General'], ['ajustes/avisos', 'Notificaciones'], ['ajustes/servidor', 'Equipos conectados'], ['ajustes/respaldo', 'Respaldo'], ['ajustes/datos', 'Opciones de la demo'], ['catalogo', 'Catálogo'], ['inventario', 'Inventario'], ['clientes', 'Clientes']]) {
-    await ir(r, t); const c = await page.locator('.cab-nav button[aria-label="Ir a Ventas"]').boundingBox(), h1 = await page.locator('.vista-cab h1').first().boundingBox(); assert.ok(c.x > 340 && c.x + c.width <= 412 && Math.abs(c.y - h1.y) < 30, t);
+    await ir(r, t); const c = await page.locator('.cab-nav button[aria-label="Ir al Mostrador"]').boundingBox(), h1 = await page.locator('.vista-cab h1').first().boundingBox(); assert.ok(c.x > 340 && c.x + c.width <= 412 && Math.abs(c.y - h1.y) < 30, t);
     await page.click('button[aria-label="Volver a Configuración"]'); await page.waitForSelector('h1:text-is("Configuración")');
   }
-  await ir('clientes', 'Clientes'); await foto('clientes'); await page.click('.cab-nav button[aria-label="Ir a Ventas"]'); await page.waitForFunction(() => location.hash === '#venta');
+  await ir('clientes', 'Clientes'); await foto('clientes'); await page.click('.cab-nav button[aria-label="Ir al Mostrador"]'); await page.waitForFunction(() => location.hash === '#venta');
   paso('flecha y casita arriba a la derecha en las 11 secciones');
 
   await ir('ajustes/empleados', 'Empleados'); await page.click('button[aria-label="Editar a Ana"]'); await page.selectOption('select[aria-label="Comisión"]', 'montos');
@@ -47,7 +47,15 @@ try {
   await page.click('.fila-lista:has-text("Ana"):has-text("2 ventas")'); await page.waitForSelector('.modal:has-text("Total a pagar"):has-text("$150.00")'); await page.waitForSelector('.toast', { state: 'detached' }); await foto('comisiones'); await boton('Cerrar');
   paso('reporte de comisiones: el anticipo sin liquidar todavía no cuenta');
 
-  await page.reload(); await entrar('2222'); await ir('caja', 'Turno y caja'); await page.waitForSelector('text=Turno abierto'); assert.equal(await page.locator('text=Debe haber en caja').count(), 0); assert.equal(await page.locator('.chips').count(), 0);
+  await ir('ajustes/pagos', 'Formas de pago'); await page.locator('.fila-lista', { hasText: 'Tarjeta' }).locator('.btn:text-is("Editar")').click(); await campo('Comisión que te cobra').fill('3.5'); await boton('Guardar'); await page.waitForSelector('.fila-lista:has-text("Te cobra 3.5 % + IVA (4.06 %)")');
+  await vender('Ana', 200000, 'tarjeta'); await page.click('.btn-menu'); assert.deepEqual((await page.locator('.menu a').allInnerTexts()).slice(0, 4), ['Mostrador', 'Ventas', 'Recibos', 'Turno y caja']); await foto('menu'); await page.click('.menu a[href="#ingresos"]'); await page.waitForSelector('h1:text-is("Ventas")');
+  // $4,000 se cobraron cuando la terminal no tenía comisión escrita: toma la actual; $2,000 ya la llevan guardada
+  await page.waitForSelector('.ingreso:has-text("Tarjeta"):has-text("$6,000.00"):has-text("−$243.60"):has-text("$5,756.40")'); await page.waitForSelector('.ingreso:has-text("Efectivo"):has-text("$3,500.00")'); await page.waitForSelector('.ingreso:has-text("Transferencia"):has-text("$0.00")');
+  await page.waitForSelector('.tarjeta.destacada:has-text("$9,256.40")'); await page.waitForSelector('.toast', { state: 'detached' }); await foto('ventas'); await page.click('.ingreso:has-text("Tarjeta")'); await page.waitForSelector('.modal:has-text("recibes $1,918.80")'); await foto('tarjeta'); await boton('Cerrar');
+  await page.click('.chip:text-is("Centro")'); await page.waitForSelector('.tarjeta.destacada:has-text("$0.00")');
+  paso('pestaña Ventas: lo cobrado, la comisión de la terminal y lo que se recibe por forma de pago');
+
+  await page.reload(); await entrar('2222'); assert.equal(await page.locator('.menu a[href="#ingresos"]').count(), 0); await ir('caja', 'Turno y caja'); await page.waitForSelector('text=Turno abierto'); assert.equal(await page.locator('text=Debe haber en caja').count(), 0); assert.equal(await page.locator('.chips').count(), 0);
   await page.click('.btn:text-is("Cerrar turno y hacer corte")'); await boton('Cerrar turno'); await page.waitForSelector('.toast.error'); await campo('Efectivo que contaste').fill('3750'); await boton('Cerrar turno');
   await page.waitForSelector('.modal:has-text("Faltan $50.00"):has-text("Cerró Ana")'); await page.waitForSelector('.toast', { state: 'detached' }); await foto('corte'); await boton('Cerrar'); await page.waitForSelector('text=Caja cerrada'); await page.waitForSelector('.fila-lista:has-text("Faltan $50.00")');
   await ir('reportes', 'Reportes'); await page.waitForSelector('h3:text-is("Recibos")'); assert.equal(await page.locator('text=Comisiones').count(), 0);

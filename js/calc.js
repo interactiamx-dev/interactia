@@ -109,10 +109,10 @@ export function sugerenciasEfectivo(total) {
 
 /**
  * Resumen de ventas (reglas del manual de Loyverse):
- * ventas netas = ventas brutas − descuentos − reembolsos; utilidad = netas − costo.
+ * ventas netas = ventas brutas − descuentos − reembolsos; utilidad = netas − costo − lo que cobra la terminal.
  */
-export function resumirVentas(ventas) {
-  const r = { brutas: 0, regalos: 0, descuentos: 0, reembolsos: 0, netas: 0, costo: 0, utilidad: 0, impuestos: 0, cobrado: 0, numVentas: 0, ticketPromedio: 0, porMetodo: {}, porArticulo: [] };
+export function resumirVentas(ventas, metodos = []) {
+  const r = { brutas: 0, regalos: 0, descuentos: 0, reembolsos: 0, netas: 0, costo: 0, utilidad: 0, impuestos: 0, cobrado: 0, comisiones: 0, numVentas: 0, ticketPromedio: 0, porMetodo: {}, porArticulo: [] };
   const art = new Map();
   for (const v of ventas) {
     if (v.estado === 'cancelada') continue;
@@ -130,6 +130,7 @@ export function resumirVentas(ventas) {
     for (const p of v.pagos || []) {
       const k = p.nombre || p.metodo;
       r.porMetodo[k] = (r.porMetodo[k] || 0) + p.monto;
+      r.comisiones += comisionPago(p, metodos) - (p.recargo || 0); // la de los meses la paga el cliente
     }
     for (const l of v.lineas || []) {
       const k = l.productoId || l.nombre;
@@ -140,7 +141,7 @@ export function resumirVentas(ventas) {
     }
   }
   r.netas = r.brutas - r.descuentos - r.reembolsos;
-  r.utilidad = r.netas - r.costo;
+  r.utilidad = r.netas - r.costo - r.comisiones;
   r.ticketPromedio = r.numVentas ? Math.round(r.cobrado / r.numVentas) : 0;
   r.porArticulo = [...art.values()].sort((a, b) => b.neto - a.neto);
   return r;
@@ -179,4 +180,36 @@ export function calcularCorte({ turno, movs, ventas, efectivo, hasta }) {
   for (const m of movs) if (m.sucursal === turno.sucursal && dentro(m.fecha)) r[m.clase === 'entrada' ? 'entradas' : 'salidas'] += m.monto;
   r.esperado = turno.fondo + r.efectivo + r.entradas - r.salidas - r.devoluciones;
   return r;
+}
+
+// ---------- Lo que cobra la terminal ----------
+const IVA_TERMINAL = 1.16;
+/** % sin IVA que cobra la terminal por esta forma de pago. Si nunca se ha escrito: 3.5 en crédito y Mercado Pago (tarifa de Point), 0 en lo demás. */
+export const comisionForma = (m) => (m?.comision != null ? Number(m.comision) || 0 : !m?.da_cambio && /cr[eé]dito|mercado|point|\bmp\b/i.test(m?.nombre || '') && !/transfer|d[eé]bito/i.test(m.nombre) ? 3.5 : 0);
+export const tasaForma = (m) => Math.round(comisionForma(m) * IVA_TERMINAL * 1e4) / 1e4;
+/** Centavos que descuenta la terminal de un pago. A meses ya incluye todo; `tasa` es la que había al cobrar. */
+export function comisionPago(p, metodos = []) {
+  const tasa = p.plazo?.meses ? p.plazo.comision : p.tasa ?? tasaForma(metodos.find((m) => m.id === p.metodo) || { nombre: p.nombre });
+  return Math.round(((p.monto || 0) * tasa) / 100);
+}
+/** Dinero que entró entre a y b (Date) por forma de pago: lo cobrado, lo que quita la terminal y lo que se recibe. Cada pago cuenta el día que se hizo. */
+export function resumirIngresos(ventas, metodos, a, b) {
+  const nueva = (nombre) => ({ nombre, n: 0, cobrado: 0, comision: 0, recibes: 0, pagos: [] }), formas = new Map(metodos.filter((m) => m.activo !== false).map((m) => [m.nombre, nueva(m.nombre)]));
+  const dentro = (f) => { const d = new Date(f); return d >= a && d < b; }, dev = { n: 0, cobrado: 0, comision: 0, recibes: 0 };
+  for (const v of ventas) {
+    if (v.estado === 'cancelada') continue;
+    let devuelta = false;
+    for (const p of v.pagos || []) {
+      const comision = comisionPago(p, metodos), fecha = p.fecha || v.fecha, recibes = p.monto - comision;
+      if (dentro(fecha)) {
+        const k = metodos.find((m) => m.id === p.metodo)?.nombre || p.nombre || p.metodo, g = formas.get(k) || nueva(k); formas.set(k, g);
+        g.n++; g.cobrado += p.monto; g.comision += comision; g.recibes += recibes; g.pagos.push({ folio: v.folio, fecha, cliente: v.clienteNombre || '', sucursal: v.sucursal || '', meses: p.plazo?.meses || 0, monto: p.monto, comision, recibes });
+      }
+      if (v.estado === 'reembolsada' && dentro(v.fechaAnulacion || v.fecha)) { devuelta = true; dev.cobrado += p.monto; dev.comision += comision; dev.recibes += recibes; }
+    }
+    if (devuelta) dev.n++;
+  }
+  const lista = [...formas.values()]; lista.forEach((g) => g.pagos.sort((x, y) => y.fecha.localeCompare(x.fecha)));
+  const total = Object.fromEntries(['cobrado', 'comision', 'recibes'].map((k) => [k, lista.reduce((s, g) => s + g[k], 0) - dev[k]]));
+  return { formas: lista, devoluciones: dev, total };
 }
