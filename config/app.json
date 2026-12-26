@@ -108,6 +108,10 @@
   "respaldo": {
     "recordar_cada_dias": 7,
     "drive_client_id": "",
+    "_drive_nota": "ID de cliente de Google por perfil. No es secreto: solo sirve desde las direcciones autorizadas en Google.",
+    "drive_client_ids": {
+      "mxoptica": "270268801822-jertg8st9jipc3cjgl8g6mju616qhq2o.apps.googleusercontent.com"
+    },
     "drive_cada_horas": 6,
     "drive_conservar": 30
   },

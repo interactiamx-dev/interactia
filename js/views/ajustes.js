@@ -7,7 +7,7 @@ import { modoTema } from '../config.js';
 import { reducirLogo } from '../perfil.js';
 import * as srv from '../servidor.js';
 import { estadoAvisos, activarAvisos, desactivarAvisos, avisoDePrueba } from '../recordatorios.js';
-import { leerClienteId, estadoDrive, respaldarAhora, desconectar } from '../drive.js';
+import { clienteIdFijo, leerClienteId, estadoDrive, respaldarAhora, desconectar } from '../drive.js';
 import { icono, aCentavos, dePesos, uid as nuevoId, hacerReordenable } from '../util.js';
 import { esTransferencia, camposTransferencia } from '../transferencia.js';
 import { admiteMeses, comisionForma, tasaForma } from '../calc.js';
@@ -239,19 +239,19 @@ export default {
 
 
     // Copia automática en Google Drive
-    const idGoogle = await leerClienteId(cfg);
+    const idGoogle = await leerClienteId(cfg), idFijo = await clienteIdFijo(cfg);
     const drive = await estadoDrive();
     const campoId = h('input', { type: 'text', value: idGoogle, placeholder: 'xxxx.apps.googleusercontent.com', autocomplete: 'off' });
     const secDrive = seccion('☁️ Copia en Google Drive', 'Una vez al día la app te muestra el botón “Guardar copia”: un toque y tus datos quedan en TU Drive (carpeta “Interactia respaldos”). Conserva las últimas 30. Necesita internet.',
         h('p', {}, drive.conectado ? `✅ Conectado. Última copia en Drive: ${drive.ultima ? fmtFecha(drive.ultima) : 'todavía ninguna'}` : '⚪ Sin conectar'),
-        h('label', { class: 'campo' }, h('span', {}, 'ID de cliente de Google (se pide una sola vez)'), campoId),
+        idFijo ? (drive.conectado ? null : h('p', { class: 'sub' }, 'Elige la cuenta de Google del negocio. Si Google dice que la app no está verificada, toca Continuar: es tu propia app.')) : h('label', { class: 'campo' }, h('span', {}, 'ID de cliente de Google (se pide una sola vez)'), campoId),
         h('div', { class: 'botones-grid' },
           h('button', { class: 'btn primario', type: 'button', onclick: async () => {
-            await db.guardarAjuste('drive_client_id', campoId.value.trim());
+            if (!idFijo) await db.guardarAjuste('drive_client_id', campoId.value.trim());
             try { await respaldarAhora(cfg); toast('Conectado: la primera copia ya está en tu Drive', 'ok'); ctx.recargar(); } catch (e) { toast(e.message || 'No se pudo conectar', 'error'); }
           } }, drive.conectado ? 'Respaldar ahora' : 'Conectar con Google Drive'),
           drive.conectado ? h('button', { class: 'btn', type: 'button', onclick: async () => { await desconectar(); toast('Desconectado de Drive', 'ok'); ctx.recargar(); } }, 'Desconectar') : null),
-        h('details', {}, h('summary', {}, '¿De dónde saco el ID de cliente?'),
+        idFijo ? null : h('details', {}, h('summary', {}, '¿De dónde saco el ID de cliente?'),
           h('ol', {},
             h('li', {}, 'Entra a console.cloud.google.com con tu cuenta de Google y crea un proyecto (ej. “Interactia”).'),
             h('li', {}, 'Menú → APIs y servicios → Biblioteca → busca “Google Drive API” → Habilitar.'),
