@@ -29,6 +29,11 @@ export async function abrirTurno(sucursal, fondo, quien) {
   const t = { id: uid(), tipo: 'turno', sucursal, fecha: hoyISO(), abrio: quien, fondo, cerrado: null };
   await db.guardar('turnos', t); return t;
 }
+export async function cambiarFondo(id, fondo) {
+  const t = await db.obtener('turnos', id);
+  if (!t || t.cerrado) throw new Error('Este turno ya se cerró');
+  await db.guardar('turnos', { ...t, fondo });
+}
 export async function moverCaja(cfg, sucursal, clase, monto, motivo, quien, extra = {}) {
   const { abierto } = await datosCaja(sucursal);
   if (!abierto) throw new Error('Primero abre el turno');

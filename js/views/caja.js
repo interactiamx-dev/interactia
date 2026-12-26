@@ -1,5 +1,5 @@
 // Turno y corte de caja: abrir con el fondo, anotar entradas y salidas de efectivo, contar y cerrar.
-import { abrirTurno, cerrarTurno, corteAhora, datosCaja, motivosCaja, moverCaja, movParaVendedor, reglaMotivo } from '../turnos.js';
+import { abrirTurno, cambiarFondo, cerrarTurno, corteAhora, datosCaja, motivosCaja, moverCaja, movParaVendedor, reglaMotivo } from '../turnos.js';
 import { esJefe, limiteSucursal } from '../acceso.js';
 import { sincronizar } from '../sinc.js';
 import { buscarCliente } from './clientes.js';
@@ -45,13 +45,12 @@ export default {
       const { abierto, cerrados, movs } = await datosCaja(elegida), partes = [];
       if (sucs.length > 1) partes.push(h('div', { class: 'chips' }, sucs.map((s) => h('button', { type: 'button', class: 'chip' + (s === elegida ? ' activo' : ''), onclick: () => { elegida = s; pintar(); } }, s))));
       if (!abierto) {
-        const f = formulario([{ id: 'fondo', etiqueta: 'Efectivo con el que empieza la caja', tipo: 'dinero' }]);
-        partes.push(h('section', { class: 'caja' }, h('h3', {}, '🔒 Caja cerrada'), h('p', { class: 'sub' }, 'Cuenta el dinero que hay en la caja y abre el turno.'), f.el,
-          h('button', { class: 'btn primario enorme', type: 'button', onclick: hacer(async () => { await abrirTurno(elegida, f.leer().fondo, quien); toast('Turno abierto', 'ok'); }) }, 'Abrir turno')));
+        partes.push(h('section', { class: 'caja' }, h('h3', {}, '🔒 Caja cerrada'), h('p', { class: 'sub' }, 'Cuenta el dinero que hay en la caja y abre el turno.'),
+          h('button', { class: 'btn primario enorme', type: 'button', onclick: () => fondo(null) }, 'Abrir turno')));
       } else {
         const c = await corteAhora(cfg, abierto), suyos = movs.filter((m) => m.fecha >= abierto.fecha).sort((a, b) => b.fecha.localeCompare(a.fecha));
         partes.push(h('section', { class: 'caja' }, h('h3', {}, '🟢 Turno abierto'), h('p', { class: 'sub' }, ['Desde ' + fmtFecha(abierto.fecha), abierto.abrio, elegida && '📍 ' + elegida].filter(Boolean).join(' · ')),
-          ...lineasCorte(abierto, c)),
+          ...lineasCorte(abierto, c), jefe ? h('button', { class: 'btn chico editar-opciones', type: 'button', onclick: () => fondo(abierto) }, '✏️ Cambiar fondo') : null),
         h('div', { class: 'botones-grid' }, h('button', { class: 'btn', type: 'button', onclick: () => anotar('entrada') }, '+ Entrada'), h('button', { class: 'btn', type: 'button', onclick: () => anotar('salida') }, '− Salida')),
         h('button', { class: 'btn primario enorme', type: 'button', onclick: () => cerrar(abierto) }, 'Cerrar turno y hacer corte'),
         h('section', { class: 'caja' }, ...formas(c, abierto)),
@@ -62,8 +61,17 @@ export default {
         h('strong', { class: t.diferencia < 0 ? 'texto-aviso' : 'texto-ok' }, dif(t.diferencia))))) : h('p', { class: 'vacio' }, 'Aún no hay cortes.')));
       cont.replaceChildren(...partes.filter(Boolean));
     }
-    const hacer = (fn) => async () => { try { await fn(); } catch (e) { toast(e.message, 'error'); } await pintar(); };
 
+    /** Pide el fondo: para abrir el turno (t = null) o para corregir el del turno abierto. */
+    function fondo(t) {
+      const f = formulario([{ id: 'fondo', etiqueta: '¿Con cuánto efectivo empieza la caja?', tipo: 'dinero' }], { fondo: t?.fondo });
+      let escribio = !!t; const c = f.campo('fondo'); if (!t) { c.value = ''; c.addEventListener('input', () => { escribio = c.value.trim() !== ''; }); }
+      abrirModal({ titulo: t ? 'Cambiar fondo' : 'Abrir turno', cuerpo: h('div', {}, h('p', { class: 'sub' }, 'Es el dinero que dejas en la caja para dar cambio. Si empieza vacía, escribe 0.'), f.el), acciones: [{ texto: 'Cancelar' }, { texto: t ? 'Guardar' : 'Abrir turno', clase: 'primario', onClick: async () => {
+        if (!escribio) { toast('Escribe con cuánto empieza la caja. Si está vacía, pon 0', 'error'); return false; }
+        try { if (t) await cambiarFondo(t.id, f.leer().fondo); else await abrirTurno(elegida, f.leer().fondo, quien); toast(t ? 'Fondo cambiado' : 'Turno abierto', 'ok'); } catch (e) { toast(e.message, 'error'); }
+        await pintar();
+      } }] });
+    }
     async function anotar(clase) {
       const m0 = await motivosCaja(), sale = clase === 'salida', dueno = !ctx.usuario || ctx.usuario.rol === 'dueno'; let cliente = null;
       const opciones = m0[clase].filter((o) => jefe || !reglaMotivo(m0, clase, o).jefe), pide = () => sel.value && reglaMotivo(m0, clase, sel.value).cliente;
