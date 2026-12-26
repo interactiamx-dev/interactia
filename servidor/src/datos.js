@@ -1,8 +1,8 @@
 // Datos compartidos entre los aparatos: catálogo, configuración, clientes, ventas, anticipos y cotizaciones.
 // Cada cosa lleva un número de cambio; un aparato pide "lo que cambió desde el número tal".
 const TABLAS = ['productos', 'categorias', 'proveedores', 'ajustes', 'clientes', 'ventas', 'cuentas', 'movimientos', 'turnos'], CON_SUCURSAL = ['clientes', 'ventas', 'cuentas', 'movimientos', 'turnos'];
-const AJUSTES = ['negocio', 'formas_pago', 'descuentos', 'roles', 'sucursales', 'personal', 'arranque', 'comisiones'];
-const SOLO_DUENO = ['negocio', 'roles', 'arranque', 'comisiones'];
+const AJUSTES = ['negocio', 'formas_pago', 'descuentos', 'roles', 'sucursales', 'personal', 'arranque', 'comisiones', 'motivos_caja'];
+const SOLO_DUENO = ['negocio', 'roles', 'arranque', 'comisiones', 'motivos_caja'];
 const MAX_DOC = 900_000, MAX_DOCS = 300_000, MAX_CAMBIOS = 500, PAGINA = 700_000;
 
 const anulada = (v) => ['reembolsada', 'cancelada'].includes(v.estado);

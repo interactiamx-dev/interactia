@@ -31,7 +31,7 @@ export default {
     }
     const ver = (g) => abrirModal({ titulo: g.nombre, cuerpo: h('div', {},
       h('div', { class: 'lista' }, g.pagos.length ? g.pagos.map((p) => h('div', { class: 'fila-lista estatica' },
-        h('div', { class: 'crece' }, h('strong', {}, `Recibo #${p.folio}`), h('div', { class: 'sub' }, [fmtFecha(p.fecha), p.cliente, sucs.length > 1 && p.sucursal && '📍 ' + p.sucursal, p.meses && `a ${p.meses} meses`].filter(Boolean).join(' · '))),
+        h('div', { class: 'crece' }, h('strong', {}, p.cliente || 'Sin cliente'), h('div', { class: 'sub' }, [fmtFecha(p.fecha), sucs.length > 1 && p.sucursal && '📍 ' + p.sucursal, p.meses && `a ${p.meses} meses`, `recibo ${p.folio}`].filter(Boolean).join(' · '))),
         h('div', { class: 'der' }, h('strong', {}, money(p.monto)), p.comision ? h('div', { class: 'sub' }, 'recibes ' + money(p.recibes)) : null))) : h('p', { class: 'vacio' }, 'Sin pagos en este periodo.')),
       h('section', { class: 'caja' }, g.comision ? [linea('Se cobró', money(g.cobrado)), linea('Comisión de la terminal', '−' + money(g.comision))] : null, linea('Recibes', money(g.recibes), 'grande'))), acciones: [{ texto: 'Cerrar', clase: 'primario' }] });
 

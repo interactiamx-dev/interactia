@@ -133,6 +133,8 @@ test('ventas: cada sucursal lo suyo, costos solo para jefes y ningún pago se pi
   await sinc(T.vend, 0, [tur('t1', 'Bravo')]); await sinc(T.dueno, 0, [tur('t2', 'Centro'), { t: 'ajustes', id: 'comisiones', d: { id: 'comisiones', valor: { x: [] } } }]);
   await sinc(T.vend, 0, [tur('t1', 'Bravo', { cerrado: '2026-12-24T12:00:00Z', contado: 5 })]); await sinc(T.admin, 0, [tur('t1', 'Bravo', { cerrado: '2026-12-24T12:00:00Z', contado: 99 })]);
   const tv = await todo(T.vend), td = await todo(T.dueno); assert.equal(td['turnos/t1'].contado, 5); assert.ok(td['turnos/t2'] && td['ajustes/comisiones']); assert.ok(!tv['ajustes/comisiones'] && !tv['turnos/t2'] && tv['turnos/t1']);
+  const mot = { t: 'ajustes', id: 'motivos_caja', d: { id: 'motivos_caja', valor: { salida: ['Cambio'] } } }; for (const tk of [T.vend, T.admin]) assert.equal((await sinc(tk, 0, [mot])).rechazados.length, 1);
+  await sinc(T.dueno, 0, [mot]); assert.ok((await todo(T.vend))['ajustes/motivos_caja']); // el vendedor las recibe, solo el dueño las cambia
   for (const tk of [T.vend, T.admin]) assert.equal((await sinc(tk, 0, [{ t: 'ajustes', id: 'comisiones', d: { id: 'comisiones', valor: {} } }])).rechazados.length, 1);
   // Clientes: cada sucursal los suyos; el que no tiene se queda con la de su compra; al moverlo, deja de verse
   const cli = (id, x) => ({ t: 'clientes', id, d: { id, nombre: id, creado: '2026-12-24', ...x } }), suyos = async (tk) => { const m = new Map(); let d = 0; for (;;) { const r = await sinc(tk, d); r.cambios.forEach((c) => c.t === 'clientes' && (c.d ? m.set(c.id, c.d.sucursal) : m.delete(c.id))); d = r.v; if (!r.mas) return Object.fromEntries(m); } };

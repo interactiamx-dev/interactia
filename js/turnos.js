@@ -2,9 +2,14 @@
 // El efectivo esperado siempre se calcula de los recibos, así que cuenta lo que cobró cualquier celular de esa sucursal.
 import * as db from './db.js';
 import { calcularCorte } from './calc.js';
-import { uid, hoyISO } from './util.js';
+import { uid, hoyISO, norm } from './util.js';
 
 export const formasEfectivo = (cfg) => new Set((cfg.app.formas_pago_todas || cfg.app.metodos_pago).filter((m) => m.da_cambio).map((m) => m.id));
+
+/** Opciones que se pueden elegir al anotar una entrada o salida. Las cambia el dueño en Configuración → Entradas y salidas. */
+export const MOTIVOS = { entrada: ['Cambio', 'Dinero del dueño', 'Devolución de proveedor', 'Traspaso de otra sucursal'], salida: ['Cambio', 'Distribuidor', 'Tallado', 'Retiro del dueño'] };
+export const motivosCaja = async () => ({ ...MOTIVOS, ...(await db.ajuste('motivos_caja', null)) });
+export const esMotivoNuevo = (lista, t, antes = '') => !lista.some((x) => x !== antes && norm(x) === norm(t));
 
 export async function datosCaja(sucursal) {
   const t = await db.todos('turnos'), suyos = t.filter((x) => x.sucursal === sucursal);
