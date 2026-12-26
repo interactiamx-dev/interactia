@@ -182,6 +182,7 @@ const ICONOS = {
   casa: 'M3 11l9-8 9 8v10a1 1 0 01-1 1h-5v-7H9v7H4a1 1 0 01-1-1z',
   ocultar: 'M17.9 17.9A10.9 10.9 0 0112 19C5 19 1 12 1 12a18.5 18.5 0 015.1-5.9M9.9 4.2A9 9 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.2 3.2M14.1 14.1a3 3 0 11-4.2-4.2M1 1l22 22',
   archivar: 'M21 8v13H3V8M1 3h22v5H1zM10 12h4',
+  aviso: 'M20 11V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2h5M7 8h9M7 12h5M20.5 13.5a1.8 1.8 0 012.5 2.5L17 22l-3 1 1-3z',
   asa: 'M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01',
 };
 /** Icono de línea (se pinta con el color del texto: currentColor). */
