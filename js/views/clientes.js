@@ -282,8 +282,8 @@ export async function elegirClienteRecibo(cfg, o = {}) {
 }
 
 /** Lista para buscar un cliente que ya existe. alElegir(cliente); alCerrar() si no elige ninguno. */
-export async function buscarCliente(alElegir, alCerrar) {
-  const todos = (await misClientes()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+export async function buscarCliente(alElegir, alCerrar, titulo) {
+  const todos = (await misClientes()).sort(titulo ? recientes(await db.todos('ventas')) : (a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   let f = '', elegido = false;
   const lista = h('div', { class: 'lista corta' });
   const pintar = () => {
@@ -294,7 +294,7 @@ export async function buscarCliente(alElegir, alCerrar) {
       : [h('p', { class: 'vacio' }, todos.length ? 'No hay resultados.' : 'Todavía no hay clientes.')]));
   };
   const m = abrirModal({
-    titulo: 'Buscar cliente',
+    titulo: titulo || 'Buscar cliente',
     cuerpo: h('div', {}, h('input', { type: 'search', placeholder: 'Nombre o teléfono…', oninput: (e) => { f = norm(e.target.value); pintar(); } }), lista),
     acciones: [{ texto: 'Cerrar', onClick: () => { if (!elegido) alCerrar?.(); } }],
   });
