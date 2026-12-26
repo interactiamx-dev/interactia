@@ -1,5 +1,5 @@
 // Turno y corte de caja: abrir con el fondo, anotar entradas y salidas de efectivo, contar y cerrar.
-import { abrirTurno, cerrarTurno, corteAhora, datosCaja, moverCaja } from '../turnos.js';
+import { abrirTurno, cerrarTurno, corteAhora, datosCaja, motivosCaja, moverCaja } from '../turnos.js';
 import { esJefe, limiteSucursal } from '../acceso.js';
 import { sincronizar } from '../sinc.js';
 import { h, money, abrirModal, formulario, toast, fmtFecha } from '../util.js';
@@ -48,12 +48,18 @@ export default {
     }
     const hacer = (fn) => async () => { try { await fn(); } catch (e) { toast(e.message, 'error'); } await pintar(); };
 
-    function anotar(clase) {
-      const f = formulario([{ id: 'monto', etiqueta: 'Cantidad', tipo: 'dinero' }, { id: 'motivo', etiqueta: clase === 'salida' ? 'Para qué (ej. garrafón, retiro del dueño)' : 'De dónde (ej. cambio)', tipo: 'texto', requerido: true }]);
-      abrirModal({ titulo: clase === 'salida' ? 'Salida de efectivo' : 'Entrada de efectivo', cuerpo: f.el, acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
-        const v = f.leer(), err = v.monto <= 0 ? 'Escribe la cantidad' : f.validar();
+    async function anotar(clase) {
+      const opciones = (await motivosCaja())[clase], sale = clase === 'salida', dueno = !ctx.usuario || ctx.usuario.rol === 'dueno'; let motivo = null;
+      const f = formulario([{ id: 'monto', etiqueta: 'Cantidad', tipo: 'dinero' }]);
+      const botones = opciones.map((o) => h('button', { type: 'button', class: 'chip-var', 'aria-pressed': 'false', onclick: () => { motivo = o; botones.forEach((b) => { const on = b.textContent === o; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); } }, o));
+      const m = abrirModal({ titulo: sale ? 'Salida de efectivo' : 'Entrada de efectivo', cuerpo: h('div', {},
+        h('p', { class: 'sub' }, sale ? 'Dinero que sale de la caja.' : 'Dinero que metes a la caja y no viene de una venta. Lo que pagan los clientes en efectivo se suma solo.'), f.el,
+        h('p', {}, h('strong', {}, sale ? '¿Para qué?' : '¿De dónde viene?')), botones.length ? h('div', { class: 'chips-var motivos' }, botones) : h('p', { class: 'vacio' }, 'El dueño todavía no agrega opciones.'),
+        dueno ? h('button', { class: 'btn chico', type: 'button', onclick: () => { m.cerrar(); location.hash = 'ajustes/caja'; } }, '✏️ Editar opciones') : null),
+      acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
+        const v = f.leer(), err = v.monto <= 0 ? 'Escribe la cantidad' : motivo ? null : sale ? 'Elige para qué es la salida' : 'Elige de dónde viene el dinero';
         if (err) { toast(err, 'error'); return false; }
-        try { await moverCaja(cfg, elegida, clase, v.monto, v.motivo, quien); } catch (e) { toast(jefe || !/tanto/.test(e.message) ? e.message : 'Revisa la cantidad: no hay tanto efectivo', 'error'); return false; }
+        try { await moverCaja(cfg, elegida, clase, v.monto, motivo, quien); } catch (e) { toast(jefe || !/tanto/.test(e.message) ? e.message : 'Revisa la cantidad: no hay tanto efectivo', 'error'); return false; }
         toast('Anotado', 'ok'); await pintar();
       } }] });
     }

@@ -12,6 +12,7 @@ import { icono, aCentavos, dePesos, uid as nuevoId, hacerReordenable } from '../
 import { esTransferencia, camposTransferencia } from '../transferencia.js';
 import { admiteMeses, comisionForma, tasaForma } from '../calc.js';
 import { conRegla, reglaActual } from '../comisiones.js';
+import { esMotivoNuevo, motivosCaja } from '../turnos.js';
 
 export default {
   id: 'ajustes',
@@ -410,6 +411,26 @@ export default {
       ];
     }
 
+    async function paginaCaja() {
+      const todos = await motivosCaja();
+      const parte = (clase, titulo, texto) => {
+        const lista = todos[clase], guardar = async (l) => { await db.guardarAjuste('motivos_caja', { ...(await motivosCaja()), [clase]: l }); refrescar(); };
+        const editar = (o) => {
+          const f = formulario([{ id: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true }], { nombre: o || '' });
+          abrirModal({ titulo: o ? 'Editar opción' : `Nueva opción de ${clase}`, cuerpo: f.el, acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
+            const n = f.leer().nombre.trim(), err = f.validar() || (n ? esMotivoNuevo(lista, n, o) ? null : 'Esa opción ya está en la lista' : 'Escribe el nombre');
+            if (err) { toast(err, 'error'); return false; }
+            await guardar(o ? lista.map((x) => (x === o ? n : x)) : [...lista, n]);
+          } }] });
+        };
+        const el = h('div', { class: 'lista reordenable', 'data-motivos': clase }, lista.map((o) => { const r = fila(o, null, btnC('Editar', () => editar(o)), btnC('Quitar', async () => { if (await confirmar(`¿Quitar “${o}”? Lo ya anotado no cambia.`, { si: 'Quitar', peligro: true })) await guardar(lista.filter((x) => x !== o)); }, 'peligro')); r.dataset.id = o; r.prepend(h('span', { class: 'asa', title: 'Arrastra para cambiar el orden' }, icono('asa'))); return r; }));
+        hacerReordenable(el, async (ids) => { await guardar(ids); toast('Orden guardado', 'ok'); });
+        return [h('div', { class: 'vista-cab' }, h('h2', {}, titulo), btnC('+ Agregar', () => editar(null))), h('p', { class: 'sub' }, texto), lista.length ? el : h('p', { class: 'vacio' }, 'Sin opciones.')];
+      };
+      return [h('p', { class: 'sub' }, 'Son las únicas opciones que se pueden elegir en Turno y caja. Solo el dueño las cambia.'),
+        ...parte('salida', 'Salidas', 'Para qué se saca dinero de la caja.'), ...parte('entrada', 'Entradas', 'Dinero que se mete a la caja y no viene de una venta. Lo que pagan los clientes se suma solo.')];
+    }
+
     async function paginaDescuentos() {
       let lista = cfg.app.descuentos;
       const guardar = async () => { await db.guardarAjuste('descuentos', lista); cfg.app.descuentos = lista; refrescar(); };
@@ -523,6 +544,7 @@ export default {
     const PAGINAS = {
       proveedores: { titulo: 'Proveedores', icono: '🚚', hacer: paginaProveedores },
       pagos: { titulo: 'Formas de pago', icono: '💳', hacer: paginaFormasPago },
+      ...(!ctx.usuario || ctx.usuario.rol === 'dueno' ? { caja: { titulo: 'Entradas y salidas', icono: '💵', hacer: paginaCaja } } : {}),
       empleados: { titulo: 'Empleados', icono: '🔐', hacer: async () => [secPersonal] },
       general: { titulo: 'General', icono: '🏪', hacer: async () => [secNegocio, secLogo, secLogoTicket, secSucursales, secApariencia, ...(await paginaDescuentos())] },
       avisos: { titulo: 'Notificaciones', icono: '🔔', hacer: paginaAvisos },

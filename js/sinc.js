@@ -6,8 +6,8 @@ import { conexion, pedir } from './servidor.js';
 import { toast } from './util.js';
 import { prepararExistencias, recalcular } from './existencias.js';
 
-const TABLAS = ['productos', 'categorias', 'proveedores', 'ajustes', 'clientes', 'ventas', 'cuentas', 'movimientos', 'turnos'], DEL_DIA = ['clientes', 'ventas', 'cuentas', 'movimientos', 'turnos'], ESQUEMA = 4;
-const AJUSTES = ['negocio', 'formas_pago', 'descuentos', 'roles', 'sucursales', 'personal', 'arranque', 'comisiones'];
+const TABLAS = ['productos', 'categorias', 'proveedores', 'ajustes', 'clientes', 'ventas', 'cuentas', 'movimientos', 'turnos'], DEL_DIA = ['clientes', 'ventas', 'cuentas', 'movimientos', 'turnos'], ESQUEMA = 5;
+const AJUSTES = ['negocio', 'formas_pago', 'descuentos', 'roles', 'sucursales', 'personal', 'arranque', 'comisiones', 'motivos_caja'];
 const PESO = 900_000, CUANTOS = 200;
 // De "cuentas" solo las cotizaciones: los recibos abiertos en el mostrador son de cada aparato
 const compartida = (t, id, d) => TABLAS.includes(t) && (t !== 'ajustes' || AJUSTES.includes(id)) && (t !== 'cuentas' || !d || d.tipo === 'cotizacion');
