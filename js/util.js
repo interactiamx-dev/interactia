@@ -119,10 +119,17 @@ export function formulario(campos, valores = {}) {
     else if (c.tipo === 'area') ent = h('textarea', { rows: 3 }, v ?? '');
     else if (c.tipo === 'dinero') {
       ent = h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', value: conComas(dePesos(v)), placeholder: '0.00' });
+      // Al tocar el campo se quitan los ceros para escribir de una vez; al salir vuelven los centavos
+      ent.addEventListener('focus', () => { if (aCentavos(ent.value) === 0) ent.value = ''; else if (/\.00$/.test(ent.value)) ent.value = ent.value.slice(0, -3); });
       ent.addEventListener('input', () => { ent.value = conComas(ent.value); });
       ent.addEventListener('blur', () => { ent.value = conComas(dePesos(Math.min(aCentavos(ent.value), MAX_PRECIO))); });
     }
     else ent = h('input', { type: { numero: 'number', fecha: 'date' }[c.tipo] || 'text', step: 'any', inputmode: c.tipo === 'numero' ? 'decimal' : null, value: v ?? '', placeholder: c.ayuda || '' });
+    if (c.tipo === 'numero') {
+      let cero = false;
+      ent.addEventListener('focus', () => { cero = ent.value !== '' && Number(ent.value) === 0; if (cero) ent.value = ''; });
+      ent.addEventListener('blur', () => { if (cero && ent.value === '') ent.value = '0'; cero = false; });
+    }
     ctl[c.id] = ent;
     return h('label', { class: 'campo' + (c.tipo === 'si_no' ? ' campo-check' : '') },
       c.tipo === 'si_no' ? [ent, h('span', {}, c.etiqueta)] : [h('span', {}, c.etiqueta + (c.requerido ? ' *' : '')), ent]);

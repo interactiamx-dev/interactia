@@ -9,6 +9,9 @@ let elegida = null;
 const dif = (d) => (d === 0 ? '✅ Cuadra' : d < 0 ? `Faltan ${money(-d)}` : `Sobran ${money(d)}`);
 const linea = (t, v, cls = '') => h('div', { class: 'tot ' + cls }, h('span', {}, t), h('strong', {}, v));
 
+export const filasMovs = (movs, jefe) => movs.map((m) => (jefe ? m : movParaVendedor(m))).map((m) => h('div', { class: 'fila-lista estatica' }, h('div', { class: 'crece' }, h('strong', {}, m.motivo), m.cliente ? h('div', {}, '👤 ' + m.cliente) : null, h('div', { class: 'sub' }, [fmtFecha(m.fecha), m.empleado].filter(Boolean).join(' · '))),
+      h('strong', { class: m.clase === 'salida' ? 'texto-aviso' : 'texto-ok' }, (m.clase === 'salida' ? '−' : '+') + money(m.monto))));
+
 export default {
   id: 'caja',
   async render(root, ctx) {
@@ -22,9 +25,7 @@ export default {
       c.entradas ? linea('+ Entradas', money(c.entradas)) : null, c.salidas ? linea('− Salidas', money(c.salidas)) : null, c.devoluciones ? linea('− Devoluciones en efectivo', money(c.devoluciones)) : null,
       linea('Debe haber en caja', money(c.esperado), 'grande')].filter(Boolean);
     const formas = (c) => [h('h3', {}, `Cobrado en el turno · ${c.recibos} recibo${c.recibos === 1 ? '' : 's'}`), ...(Object.keys(c.porForma).length ? Object.entries(c.porForma).map(([k, v]) => linea(k, money(v))) : [h('p', { class: 'vacio' }, 'Todavía no hay cobros.')])];
-    const listaMovs = (movs) => movs.map((m) => (jefe ? m : movParaVendedor(m))).map((m) => h('div', { class: 'fila-lista estatica' }, h('div', { class: 'crece' }, h('strong', {}, m.motivo), m.cliente ? h('div', {}, '👤 ' + m.cliente) : null, h('div', { class: 'sub' }, [fmtFecha(m.fecha), m.empleado].filter(Boolean).join(' · '))),
-      h('strong', { class: m.clase === 'salida' ? 'texto-aviso' : 'texto-ok' }, (m.clase === 'salida' ? '−' : '+') + money(m.monto))));
-
+    const listaMovs = (movs) => filasMovs(movs, jefe);
     async function pintar() {
       const { abierto, cerrados, movs } = await datosCaja(elegida), partes = [];
       if (sucs.length > 1) partes.push(h('div', { class: 'chips' }, sucs.map((s) => h('button', { type: 'button', class: 'chip' + (s === elegida ? ' activo' : ''), onclick: () => { elegida = s; pintar(); } }, s))));
@@ -60,7 +61,7 @@ export default {
       const m = abrirModal({ titulo: sale ? 'Salida de efectivo' : 'Entrada de efectivo', cuerpo: h('div', {},
         h('p', { class: 'sub' }, sale ? 'Dinero que sale de la caja.' : 'Dinero que metes a la caja y no viene de una venta. Lo que pagan los clientes en efectivo se suma solo.'), f.el,
         opciones.length ? h('label', { class: 'campo' }, h('span', {}, sale ? '¿Para qué?' : '¿De dónde viene?'), sel) : h('p', { class: 'vacio' }, 'El dueño todavía no agrega opciones.'), caja,
-        dueno ? h('button', { class: 'btn chico', type: 'button', onclick: () => { m.cerrar(); location.hash = 'ajustes/caja'; } }, '✏️ Editar opciones') : null),
+        dueno ? h('button', { class: 'btn chico editar-opciones', type: 'button', onclick: () => { m.cerrar(); location.hash = 'ajustes/caja'; } }, '✏️ Editar opciones') : null),
       acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
         const v = f.leer(), err = v.monto <= 0 ? 'Escribe la cantidad' : !sel.value ? (sale ? 'Elige para qué es la salida' : 'Elige de dónde viene el dinero') : pide() && !cliente ? 'Falta elegir el cliente' : null;
         if (err) { toast(err, 'error'); return false; }
