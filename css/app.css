@@ -226,7 +226,7 @@ input.grande { font-size:1.4rem; text-align:right; }
 .modal-titulo-btns { display:flex; align-items:center; gap:.2rem; }
 .fila-2 { display:flex; gap:.8rem; align-items:flex-end; } .fila-2 > .campo { flex:1; }
 .btn-enlace { border:0; background:transparent; color:var(--acento); font-size:1rem; font-weight:600; padding:.6rem .2rem; cursor:pointer; text-align:left; }
-.grad-cab { background:var(--hover); border-radius:12px; padding:.7rem .9rem; margin-bottom:.8rem; }
+.grad-cab { display:flex; align-items:center; gap:.5rem; background:var(--hover); border-radius:12px; padding:.7rem .9rem; margin-bottom:.8rem; }
 .grad-tabla { display:grid; grid-template-columns:2rem repeat(4, minmax(0, 1fr)); gap:.35rem .3rem; align-items:center; margin-top:.8rem; }
 .grad-tit { font-size:.78rem; color:var(--suave); text-align:center; } .grad-ojo { font-size:1rem; }
 .grad-celda { display:flex; min-width:0; } .grad-celda .grad-num { flex:1; min-width:0; width:100%; padding:.55rem .3rem; text-align:center; font-size:1rem; }
@@ -316,3 +316,5 @@ input.grande { font-size:1.4rem; text-align:right; }
 .tk-fila.tk-nota { font-size:.95em; } .regalo { color:var(--acento); font-weight:600; font-size:.85rem; }
 .pregunta-regalo { text-align:center; font-size:1.25rem; font-weight:700; margin:.6rem 0; }
 .nota-aviso { background:var(--aviso-fondo); color:var(--aviso-texto); padding:.6rem .8rem; border-radius:var(--radio); }
+.grad-priv { display:flex; align-items:center; flex:none; } .grad-priv label { display:grid; place-items:center; min-width:40px; min-height:40px; cursor:pointer; } .grad-priv input { width:20px; height:20px; margin:0; accent-color:var(--acento); }
+.aviso-priv h3 { margin:.9rem 0 .2rem; font-size:1rem; } .aviso-priv h3:first-child { margin-top:0; } .aviso-priv p { margin:0; } .aviso-priv .sub { margin-top:1rem; }

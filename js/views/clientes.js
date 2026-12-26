@@ -1,7 +1,7 @@
 import { conexion } from '../servidor.js';
 import { sesion, misClientes, sucursalNueva, eligeSucursal, deSucursal, puedeVerRegistro } from '../acceso.js';
 import * as db from '../db.js';
-import { h, abrirModal, confirmar, formulario, toast, uid, money, fmtFecha, norm, navConfig } from '../util.js';
+import { h, abrirModal, confirmar, formulario, toast, uid, money, fmtFecha, icono, norm, navConfig } from '../util.js';
 
 export function camposCliente(cfg) {
   return [
@@ -36,8 +36,16 @@ export function resumenGraduacion(g) {
   return [ojo('OD', g.od), ojo('OI', g.oi)].filter(Boolean).join('   ');
 }
 
-/** Ventana "Graduación": ojo derecho (OD) y ojo izquierdo (OI). alGuardar(graduacion). */
-export function abrirGraduacion(cfg, nombre, grad, alGuardar, { sinAdicion = false } = {}) {
+/** Aviso de privacidad del negocio, para leerlo en pantalla. */
+export function verPrivacidad(cfg) {
+  const a = cfg.privacidad;
+  abrirModal({ titulo: a.titulo, cuerpo: h('div', { class: 'aviso-priv' }, a.secciones.flatMap(([t, p]) => [h('h3', {}, t), h('p', {}, p)]), h('p', { class: 'sub' }, `Última actualización: ${a.actualizado}.`)), acciones: [{ texto: 'Cerrar', clase: 'primario' }] });
+}
+
+/** Ventana "Graduación": ojo derecho (OD) y ojo izquierdo (OI). alGuardar(graduacion, privacidad): cuándo aceptó el aviso, o null. */
+export function abrirGraduacion(cfg, nombre, grad, alGuardar, { sinAdicion = false, privacidad = null } = {}) {
+  const acepta = h('input', { type: 'checkbox', checked: !!privacidad, 'aria-label': 'El cliente aceptó el aviso de privacidad' });
+  const leerPriv = () => (!cfg.privacidad ? privacidad : !acepta.checked ? null : privacidad || { fecha: new Date().toISOString(), version: cfg.privacidad.version, por: sesion.usuario?.nombre || '' });
   const g = grad || SIN_GRAD();
   const orig = cfg.flujos.clientes_form?.origenes_receta || [{ id: 'nueva', nombre: 'Graduación nueva', ayuda: 'Examen de {negocio}' }];
   const ayudaDe = (id) => (orig.find((o) => o.id === id)?.ayuda || '').replace('{negocio}', cfg.app.negocio.nombre);
@@ -108,7 +116,8 @@ export function abrirGraduacion(cfg, nombre, grad, alGuardar, { sinAdicion = fal
   abrirModal({
     titulo: 'Graduación',
     cuerpo: h('div', {},
-      h('div', { class: 'grad-cab' }, h('strong', {}, nombre || 'Cliente'), h('div', { class: 'sub' }, 'Pendiente de asignar a un lente')),
+      h('div', { class: 'grad-cab' }, h('div', { class: 'crece' }, h('strong', {}, nombre || 'Cliente'), h('div', { class: 'sub' }, 'Pendiente de asignar a un lente')),
+        cfg.privacidad ? h('div', { class: 'grad-priv' }, h('label', {}, acepta), h('button', { class: 'btn-icono acc', type: 'button', title: 'Aviso de privacidad', 'aria-label': 'Leer el aviso de privacidad', onclick: () => verPrivacidad(cfg) }, icono('aviso'))) : null),
       h('label', { class: 'campo' }, h('span', {}, 'Origen de la receta'), origen), ayuda,
       sinAdicion ? h('p', { class: 'sub' }, 'Mica monofocal: no lleva adición.') : null,
       cuadro),
@@ -117,7 +126,7 @@ export function abrirGraduacion(cfg, nombre, grad, alGuardar, { sinAdicion = fal
       { texto: 'Guardar graduación', clase: 'primario', onClick: () => {
         const r = leer();
         if (r.error) { toast(r.error, 'error'); return false; }
-        alGuardar?.(r.grad);
+        alGuardar?.(r.grad, leerPriv());
       } },
     ],
   });
@@ -177,7 +186,7 @@ export async function abrirFormCliente(cfg, cliente, alGuardar, opciones = {}) {
   // ---- Formulario de óptica ----
   const rel = cfg.flujos.clientes_form?.relaciones || ['Esposo(a)', 'Hijo(a)', 'Padre / madre', 'Otro'];
   const base = cliente || { id: uid(), creado: new Date().toISOString() };
-  let grad = base.graduacion || null;
+  let grad = base.graduacion || null, privacidad = base.privacidad || null;
   const nombre = h('input', { type: 'text', value: base.nombre || '', autocomplete: 'off', autocapitalize: 'words', onblur: () => { nombre.value = mayusculas(nombre.value); } });
   const edad = h('input', { type: 'number', inputmode: 'numeric', min: 0, max: 120, value: base.edad ?? '' });
   const tel = h('input', { type: 'tel', inputmode: 'numeric', maxlength: 10, value: base.telefono || '', oninput: (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10); } });
@@ -192,7 +201,7 @@ export async function abrirFormCliente(cfg, cliente, alGuardar, opciones = {}) {
     h('label', { class: 'campo' }, h('span', {}, 'Acompañante'), acomp),
     h('label', { class: 'campo' }, h('span', {}, 'Teléfono del acompañante (opcional)'), telAcomp),
     h('label', { class: 'campo' }, h('span', {}, 'Relación'), relacion));
-  const btnGrad = h('button', { type: 'button', class: 'btn-enlace', onclick: () => abrirGraduacion(cfg, nombre.value.trim(), grad, (g) => { grad = g; pintarGrad(); }, { sinAdicion: !!opciones.sinAdicion }) });
+  const btnGrad = h('button', { type: 'button', class: 'btn-enlace', onclick: () => abrirGraduacion(cfg, nombre.value.trim(), grad, (g, p) => { grad = g; privacidad = p; pintarGrad(); }, { sinAdicion: !!opciones.sinAdicion, privacidad }) });
   const resumen = h('div', { class: 'grad-resumen' });
   const pintarGrad = () => {
     btnGrad.textContent = grad ? 'Editar graduación' : 'Agregar graduación';
@@ -211,7 +220,7 @@ export async function abrirFormCliente(cfg, cliente, alGuardar, opciones = {}) {
     if (conPar.checked && telAcomp.value && telAcomp.value.length !== 10) { telAcomp.focus(); toast('El teléfono del acompañante debe tener 10 dígitos', 'error'); return false; }
     const c = {
       ...base, nombre: n, edad: edad.value === '' ? null : Number(edad.value), telefono: tel.value,
-      diabetes: diab.checked, hipertension: hiper.checked, graduacion: grad, ...sucursalDe(suc, base),
+      diabetes: diab.checked, hipertension: hiper.checked, graduacion: grad, ...(privacidad || base.privacidad ? { privacidad } : {}), ...sucursalDe(suc, base),
       parentesco: conPar.checked ? { acompanante: acomp.value.trim(), telefono: telAcomp.value, relacion: relacion.value } : null,
     };
     await db.guardar('clientes', c);
@@ -333,6 +342,7 @@ export default {
           eligeSucursal() ? h('p', { class: 'sub' }, deSucursal(c)) : null,
           c.edad ? h('p', {}, c.edad + ' años' + (c.diabetes ? ' · Diabetes' : '') + (c.hipertension ? ' · Hipertensión' : '')) : (c.diabetes || c.hipertension ? h('p', {}, [c.diabetes && 'Diabetes', c.hipertension && 'Hipertensión'].filter(Boolean).join(' · ')) : null),
           c.graduacion && resumenGraduacion(c.graduacion) ? h('p', {}, '👓 ', resumenGraduacion(c.graduacion)) : null,
+          c.privacidad ? h('p', { class: 'sub' }, `Aceptó el aviso de privacidad: ${fmtFecha(c.privacidad.fecha)}${c.privacidad.por ? ' · ' + c.privacidad.por : ''}`) : null,
           c.parentesco ? h('p', { class: 'sub' }, 'Acompañante: ' + [c.parentesco.acompanante, c.parentesco.relacion && '(' + c.parentesco.relacion + ')', c.parentesco.telefono].filter(Boolean).join(' ')) : null,
           c.notas ? h('p', { class: 'sub' }, c.notas) : null,
           h('h3', {}, 'Compras'),

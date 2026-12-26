@@ -601,10 +601,10 @@ export default {
       const c = await db.obtener('clientes', carrito.clienteId);
       if (!c || tieneGrad(c.graduacion)) return false;
       const sinAdicion = carrito.lineas.some((l) => /monofocal/i.test(l.nombre));
-      const pedir = () => abrirGraduacion(cfg, c.nombre, c.graduacion || null, async (g) => {
+      const pedir = () => abrirGraduacion(cfg, c.nombre, c.graduacion || null, async (g, privacidad) => {
         if (!tieneGrad(g)) { toast('Captura al menos esfera o cilindro de un ojo', 'error'); return setTimeout(pedir, 50); }
-        await db.guardar('clientes', { ...c, graduacion: g }); toast('Graduación guardada', 'ok'); siguiente?.();
-      }, { sinAdicion });
+        await db.guardar('clientes', { ...c, graduacion: g, ...(privacidad || c.privacidad ? { privacidad } : {}) }); toast('Graduación guardada', 'ok'); siguiente?.();
+      }, { sinAdicion, privacidad: c.privacidad || null });
       pedir();
       return true;
     }

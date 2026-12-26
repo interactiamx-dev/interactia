@@ -9,7 +9,7 @@ async function leer(ruta) {
 }
 
 export async function cargarConfig() {
-  const [app, ui, flujos] = await Promise.all([leer('config/app.json'), leer('config/ui.json'), leer('config/flujos.json')]);
+  const [app, ui, flujos, avisos] = await Promise.all([leer('config/app.json'), leer('config/ui.json'), leer('config/flujos.json'), leer('config/privacidad.json').catch(() => ({}))]);
   const propios = await ajuste('negocio', {});
   app.negocio = { ...app.negocio, ...propios };
   // Formas de pago y descuentos que se editan dentro de la app reemplazan a los del archivo
@@ -23,7 +23,7 @@ export async function cargarConfig() {
   if (rolesPropios && Object.entries(rolesPropios).some(([k, r]) => k !== 'administrador' && /admin/i.test(r?.nombre || ''))) delete ui.roles.administrador;
   if (rolesPropios) ui.roles = { ...ui.roles, ...rolesPropios, dueno: ui.roles.dueno };
   app.sucursales = (await ajuste('sucursales', null)) || [];
-  const cfg = { app, ui, flujos };
+  const cfg = { app, ui, flujos, privacidad: avisos[await ajuste('perfil', '')] || null };
   cfg.t = (clave, defecto) => ui.textos?.[clave] ?? defecto ?? clave;
   return cfg;
 }

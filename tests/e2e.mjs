@@ -354,6 +354,13 @@ try {
   await mg.locator('button:text-is("Guardar graduación")').click();
   assert.ok(await page.locator('.toast.error:has-text("solo se permite")').count());
   await cajas.nth(7).fill('225'); await cajas.nth(7).blur(); assert.equal(await cajas.nth(3).inputValue(), '2.25');
+  // Aviso de privacidad: casilla e icono sin texto; el icono abre el aviso y no se pierde lo capturado
+  if (process.env.FOTOS) await page.screenshot({ path: process.env.FOTOS + '/priv-grad.png' });
+  await mg.locator('button[aria-label="Leer el aviso de privacidad"]').click();
+  const mp = page.locator('.modal:has(h2:text-is("Aviso de privacidad"))'); await mp.locator('text=Tus derechos').waitFor();
+  if (process.env.FOTOS) await page.screenshot({ path: process.env.FOTOS + '/priv-aviso.png' });
+  await mp.locator('.modal-acciones button:text-is("Cerrar")').click(); assert.equal(await cajas.nth(7).inputValue(), '2.25');
+  await mg.locator('.grad-priv input').check();
   await mg.locator('button:text-is("Guardar graduación")').click();
   await mc.locator('.btn-enlace:text-is("Editar graduación")').waitFor();
   await mc.locator('label:has-text("Parentesco") input').check();
@@ -365,6 +372,7 @@ try {
   assert.equal(cli.edad, 35); assert.equal(cli.diabetes, true); assert.equal(cli.graduacion.od.esf, -1.5);
   assert.equal(cli.graduacion.od.cil, -0.75); assert.equal(cli.graduacion.od.eje, 92); assert.equal(cli.graduacion.od.add, 2.25); assert.equal(cli.graduacion.oi.add, 2.25); assert.equal(cli.graduacion.oi.esf, 2);
   assert.equal(cli.parentesco.relacion, 'Hijo(a)');
+  assert.equal(cli.privacidad.version, '2026-12-26'); assert.ok(cli.privacidad.fecha);
   paso('Agregar cliente (óptica): datos, graduación OD/OI, parentesco y se añade al recibo');
   await page.click('.btn:has-text("👤 Luis Lopez")');
   await page.waitForSelector('.modal:has(h2:text-is("Añadir cliente al ticket"))');
