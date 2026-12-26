@@ -57,6 +57,8 @@ export class Datos {
   /** Lo que este puesto puede recibir. undefined = no le toca; null = eliminado. */
   visible(rol, t, d) {
     if (rol !== 'vendedor') return d;
+    // Lo que sacó o metió un jefe a la caja: el vendedor solo ve que fue el administrador (o el dueño) y cuánto
+    if (t === 'turnos' && d?.tipo === 'mov' && d.jefe) { const { cliente, clienteId, empleado, ...m } = d; return { ...m, motivo: d.jefe }; }
     if (CON_SUCURSAL.includes(t) && d) return sinCosto(d);
     if (t === 'proveedores' || (t === 'ajustes' && d?.id === 'comisiones')) return undefined;
     if (t === 'productos' && d) { const { costo, existencia, stock, ...sin } = d; return sin; }
@@ -111,7 +113,7 @@ export class Datos {
       if (!actual && c.d && a.rol !== 'dueno' && CON_SUCURSAL.includes(c.t) && ((c.d.fecha || c.d.creado || '9') < arranque || (fila && ['ventas', 'movimientos', 'turnos'].includes(c.t)))) { rechazados.push({ t: c.t, id: c.id, d: null, motivo: '' }); continue; }
       let d = c.d;
       if (d && actual && c.t === 'movimientos') { corregidos.push({ t: c.t, id: c.id, d: actual }); continue; } // un movimiento ya anotado no se cambia ni se cuenta dos veces
-      if (d && actual && c.t === 'turnos' && (actual.cerrado || actual.tipo === 'mov')) { corregidos.push({ t: c.t, id: c.id, d: actual }); continue; } // un corte hecho ya no se cambia
+      if (d && actual && c.t === 'turnos' && (actual.cerrado || actual.tipo === 'mov')) { corregidos.push({ t: c.t, id: c.id, d: this.visible(a.rol, c.t, actual) }); continue; } // un corte hecho ya no se cambia
       if (d && CON_SUCURSAL.includes(c.t) && a.rol === 'vendedor') d = this.conCostos(d, actual);
       if (d && c.t === 'clientes') {
         // El vendedor no cambia de sucursal a un cliente; el que da de alta es de la suya

@@ -133,6 +133,9 @@ test('ventas: cada sucursal lo suyo, costos solo para jefes y ningún pago se pi
   await sinc(T.vend, 0, [tur('t1', 'Bravo')]); await sinc(T.dueno, 0, [tur('t2', 'Centro'), { t: 'ajustes', id: 'comisiones', d: { id: 'comisiones', valor: { x: [] } } }]);
   await sinc(T.vend, 0, [tur('t1', 'Bravo', { cerrado: '2026-12-24T12:00:00Z', contado: 5 })]); await sinc(T.admin, 0, [tur('t1', 'Bravo', { cerrado: '2026-12-24T12:00:00Z', contado: 99 })]);
   const tv = await todo(T.vend), td = await todo(T.dueno); assert.equal(td['turnos/t1'].contado, 5); assert.ok(td['turnos/t2'] && td['ajustes/comisiones']); assert.ok(!tv['ajustes/comisiones'] && !tv['turnos/t2'] && tv['turnos/t1']);
+  const sal = (id, x) => ({ t: 'turnos', id, d: { id, tipo: 'mov', clase: 'salida', sucursal: 'Bravo', monto: 500, motivo: 'Tallado', cliente: 'Ana', clienteId: 'x', empleado: 'Eli', fecha: '2026-12-24T11:00:00Z', ...x } });
+  await sinc(T.admin, 0, [sal('s1', { jefe: 'Administrador' })]); await sinc(T.vend, 0, [sal('s2', {})]); const sv = await todo(T.vend); assert.deepEqual([sv['turnos/s1'].motivo, sv['turnos/s1'].monto, sv['turnos/s1'].cliente, sv['turnos/s1'].empleado, sv['turnos/s2'].cliente], ['Administrador', 500, undefined, undefined, 'Ana']);
+  await sinc(T.vend, 0, [{ t: 'turnos', id: 's1', d: sv['turnos/s1'] }]); assert.equal((await todo(T.dueno))['turnos/s1'].motivo, 'Tallado'); // el vendedor no borra el detalle
   const mot = { t: 'ajustes', id: 'motivos_caja', d: { id: 'motivos_caja', valor: { salida: ['Cambio'] } } }; for (const tk of [T.vend, T.admin]) assert.equal((await sinc(tk, 0, [mot])).rechazados.length, 1);
   await sinc(T.dueno, 0, [mot]); assert.ok((await todo(T.vend))['ajustes/motivos_caja']); // el vendedor las recibe, solo el dueño las cambia
   for (const tk of [T.vend, T.admin]) assert.equal((await sinc(tk, 0, [{ t: 'ajustes', id: 'comisiones', d: { id: 'comisiones', valor: {} } }])).rechazados.length, 1);

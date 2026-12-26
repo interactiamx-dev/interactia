@@ -12,7 +12,7 @@ import { icono, aCentavos, dePesos, uid as nuevoId, hacerReordenable } from '../
 import { esTransferencia, camposTransferencia } from '../transferencia.js';
 import { admiteMeses, comisionForma, tasaForma } from '../calc.js';
 import { conRegla, reglaActual } from '../comisiones.js';
-import { esMotivoNuevo, motivosCaja } from '../turnos.js';
+import { esMotivoNuevo, motivosCaja, reglaMotivo } from '../turnos.js';
 
 export default {
   id: 'ajustes',
@@ -414,16 +414,16 @@ export default {
     async function paginaCaja() {
       const todos = await motivosCaja();
       const parte = (clase, titulo, texto) => {
-        const lista = todos[clase], guardar = async (l) => { await db.guardarAjuste('motivos_caja', { ...(await motivosCaja()), [clase]: l }); refrescar(); };
+        const lista = todos[clase], guardar = async (l, n, regla) => { const m = await motivosCaja(); await db.guardarAjuste('motivos_caja', { ...m, [clase]: l, ...(n ? { reglas: { ...m.reglas, [clase]: { ...m.reglas?.[clase], [n]: regla } } } : {}) }); refrescar(); };
         const editar = (o) => {
-          const f = formulario([{ id: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true }], { nombre: o || '' });
+          const f = formulario([{ id: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true }, { id: 'cliente', etiqueta: 'Preguntar de qué cliente es', tipo: 'si_no' }, { id: 'jefe', etiqueta: 'Solo la usan dueño y administrador', tipo: 'si_no' }], { nombre: o || '', ...(o ? reglaMotivo(todos, clase, o) : {}) });
           abrirModal({ titulo: o ? 'Editar opción' : `Nueva opción de ${clase}`, cuerpo: f.el, acciones: [{ texto: 'Cancelar' }, { texto: 'Guardar', clase: 'primario', onClick: async () => {
-            const n = f.leer().nombre.trim(), err = f.validar() || (n ? esMotivoNuevo(lista, n, o) ? null : 'Esa opción ya está en la lista' : 'Escribe el nombre');
+            const { nombre, cliente, jefe } = f.leer(), n = nombre.trim(), err = f.validar() || (n ? esMotivoNuevo(lista, n, o) ? null : 'Esa opción ya está en la lista' : 'Escribe el nombre');
             if (err) { toast(err, 'error'); return false; }
-            await guardar(o ? lista.map((x) => (x === o ? n : x)) : [...lista, n]);
+            await guardar(o ? lista.map((x) => (x === o ? n : x)) : [...lista, n], n, { cliente, jefe });
           } }] });
         };
-        const el = h('div', { class: 'lista reordenable', 'data-motivos': clase }, lista.map((o) => { const r = fila(o, null, btnC('Editar', () => editar(o)), btnC('Quitar', async () => { if (await confirmar(`¿Quitar “${o}”? Lo ya anotado no cambia.`, { si: 'Quitar', peligro: true })) await guardar(lista.filter((x) => x !== o)); }, 'peligro')); r.dataset.id = o; r.prepend(h('span', { class: 'asa', title: 'Arrastra para cambiar el orden' }, icono('asa'))); return r; }));
+        const el = h('div', { class: 'lista reordenable', 'data-motivos': clase }, lista.map((o) => { const g = reglaMotivo(todos, clase, o), r = fila(o, [g.cliente && 'Pide cliente', g.jefe && 'Solo dueño y administrador'].filter(Boolean).join(' · '), btnC('Editar', () => editar(o)), btnC('Quitar', async () => { if (await confirmar(`¿Quitar “${o}”? Lo ya anotado no cambia.`, { si: 'Quitar', peligro: true })) await guardar(lista.filter((x) => x !== o)); }, 'peligro')); r.dataset.id = o; r.prepend(h('span', { class: 'asa', title: 'Arrastra para cambiar el orden' }, icono('asa'))); return r; }));
         hacerReordenable(el, async (ids) => { await guardar(ids); toast('Orden guardado', 'ok'); });
         return [h('div', { class: 'vista-cab' }, h('h2', {}, titulo), btnC('+ Agregar', () => editar(null))), h('p', { class: 'sub' }, texto), lista.length ? el : h('p', { class: 'vacio' }, 'Sin opciones.')];
       };
