@@ -211,5 +211,6 @@ export function resumirIngresos(ventas, metodos, a, b) {
   }
   const lista = [...formas.values()]; lista.forEach((g) => g.pagos.sort((x, y) => y.fecha.localeCompare(x.fecha)));
   const total = Object.fromEntries(['cobrado', 'comision', 'recibes'].map((k) => [k, lista.reduce((s, g) => s + g[k], 0) - dev[k]]));
-  return { formas: lista, devoluciones: dev, total };
+  const efectivo = lista.filter((g) => metodos.find((m) => m.nombre === g.nombre)?.da_cambio).reduce((s, g) => s + g.cobrado, 0);
+  return { formas: lista, devoluciones: dev, total, efectivo };
 }
