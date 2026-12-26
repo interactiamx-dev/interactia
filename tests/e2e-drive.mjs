@@ -22,6 +22,11 @@ const tocar = async (n) => { for (let i = 0; i < n; i++) { await page.locator('.
 const abrir = async () => { await page.goto(base + '?perfil=mxoptica'); await page.waitForSelector('.btn-cab.usuario'); };
 try {
   await abrir();
+  // Primera conexión: el ID ya viene con la app, solo se toca Conectar
+  await page.evaluate(() => { window.idUsado = ''; const o = window.google.accounts.oauth2.initTokenClient; window.google.accounts.oauth2.initTokenClient = (x) => { window.idUsado = x.client_id; return o(x); }; window.googleFalla = false; location.hash = '#ajustes/respaldo'; });
+  await page.waitForSelector('text=Sin conectar'); assert.equal(await page.locator('text=ID de cliente').count(), 0); if (process.env.FOTOS) { await page.locator('button:has-text("Conectar con Google Drive")').scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.FOTOS + '/drive-conectar.png' }); }
+  await page.click('button:has-text("Conectar con Google Drive")'); await page.waitForSelector('text=Última copia en Drive'); assert.match(await page.evaluate(() => window.idUsado), /^\d+-\w+\.apps\.googleusercontent\.com$/);
+  paso('se conecta sin escribir el ID');
   await page.evaluate(async () => { const d = await import('/js/db.js'); await d.guardarAjuste('drive_client_id', 'prueba.apps.googleusercontent.com'); await d.guardarAjuste('drive', { conectado: true, ultima: '2026-01-01T00:00:00.000Z' }); });
   await page.reload(); await page.waitForTimeout(3600);
   await tocar(6);

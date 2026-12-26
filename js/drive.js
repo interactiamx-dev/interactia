@@ -9,7 +9,9 @@ import { respaldarArchivo } from './drive_api.js';
 const PERMISO = 'https://www.googleapis.com/auth/drive.file';
 let token = null, vence = 0;
 
-export const leerClienteId = async (cfg) => cfg.app.respaldo?.drive_client_id || (await db.ajuste('drive_client_id', ''));
+/** ID que ya viene con la app para este negocio; si no hay, se usa el que se escribió en pantalla. */
+export const clienteIdFijo = async (cfg) => cfg.app.respaldo?.drive_client_id || cfg.app.respaldo?.drive_client_ids?.[await db.ajuste('perfil', '')] || '';
+export const leerClienteId = async (cfg) => (await clienteIdFijo(cfg)) || (await db.ajuste('drive_client_id', ''));
 export const estadoDrive = () => db.ajuste('drive', { conectado: false, ultima: null });
 
 function cargarGoogle() {
