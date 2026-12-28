@@ -18,6 +18,7 @@ try {
   await page.click('button[aria-label="Editar Marca"]');
   await page.fill('.modal textarea', 'Marca Uno'); await page.click('.modal button:text-is("Guardar")');
   await page.waitForSelector('.fila-pend:has-text("Marca Uno")'); await foto('marca-1');
+  assert.equal(await page.locator('.ejes .chip-var').count(), 0);
   paso('la marca nueva sale como fila "Falta precio y costo"');
   await page.click('.fila-pend .fila-btn');
   const m = page.locator('.modal:has(h2:text-is("Nuevo artículo"))'), campo = (t) => m.locator('label.campo').filter({ has: page.locator('span', { hasText: t }) }).locator('input,select').first();
