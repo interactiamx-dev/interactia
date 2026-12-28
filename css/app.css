@@ -78,6 +78,8 @@ input.grande { font-size:1.4rem; text-align:right; }
 .venta.ver-ticket .venta-ticket { display:flex; position:absolute; inset:0; z-index:5; } .venta.ver-ticket .barra-ticket { display:none; }
 .barra-ticket { position:absolute; left:.7rem; right:.7rem; bottom:.7rem; display:flex; justify-content:space-between; background:var(--principal); color:#fff; border:0; border-radius:var(--radio); padding:.9rem 1.1rem; font-size:1.05rem; cursor:pointer; box-shadow:0 4px 14px #0004; }
 .tk-cab { display:flex; gap:.5rem; padding:.6rem; border-bottom:1px solid var(--borde); align-items:center; } .tk-cab select { width:auto; flex:1; }
+/* Con cliente, su nombre completo (con los dos apellidos) tiene la prioridad: el botón de regresar se encoge */
+.tk-cab.con-cliente .btn.volver { min-height:44px; padding:.4rem .55rem; font-size:.9rem; } .tk-cab.con-cliente .tk-cliente { flex:1; min-width:0; min-height:48px; white-space:normal; line-height:1.25; font-size:1.05rem; font-weight:700; text-align:left; overflow-wrap:anywhere; }
 .tk-lineas { flex:1; overflow:auto; padding:.3rem .6rem; } .tk-l { display:flex; align-items:center; gap:.5rem; padding:.55rem 0; border-bottom:1px solid var(--borde); } .tk-l-info { flex:1; min-width:0; cursor:pointer; }
 .cant { display:flex; align-items:center; gap:.3rem; } .cant button { width:34px; height:34px; border-radius:50%; border:1px solid var(--borde); background:var(--papel); color:var(--texto); font-size:1.2rem; cursor:pointer; line-height:1; } .cant span { min-width:1.6rem; text-align:center; font-weight:700; }
 .tk-l-total { min-width:5rem; text-align:right; }

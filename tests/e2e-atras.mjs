@@ -18,6 +18,13 @@ try {
   assert.ok((await page.locator('.mostrador-cab .volver').boundingBox()).height >= 50);
   await page.click('.barra-ticket'); await page.waitForSelector('.tk-cab .volver'); await foto('atras-2');
   await page.click('.tk-l-info'); assert.equal(await page.locator('.modal input[type=text]').getAttribute('placeholder'), 'Ej. color, de pasta o de metal…'); await foto('nota'); await atras();
+  // Con cliente, el nombre completo cabe y el botón de regresar se encoge
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.evaluate(async () => { const d = await import('/js/db.js'); await d.guardarAjuste('carrito', { ...(await d.ajuste('carrito')), clienteNombre: 'Fernando Prueba Hernández Villanueva' }); });
+  await page.reload(); await page.click('.barra-ticket'); await page.waitForSelector('.tk-cab.con-cliente');
+  const n = page.locator('.tk-cliente'); assert.ok(await n.evaluate((e) => e.scrollWidth <= e.clientWidth)); assert.match(await n.innerText(), /Villanueva/);
+  assert.ok((await page.locator('.tk-cab .volver').boundingBox()).width < (await n.boundingBox()).width); await foto('cliente');
+  await page.click('.tk-cab .volver'); await page.click('.cat-fila:has-text("Accesorios X")'); await page.click('.barra-ticket');
   await page.click('.btn-cab.usuario'); await page.waitForSelector('.modal-fondo');
   // cuatro regresos seguidos, sin tocar la pantalla entre uno y otro
   await atras(); assert.equal(await page.locator('.modal-fondo').count(), 0); assert.ok(await hay('.tk-cab .volver'));
