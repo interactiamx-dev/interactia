@@ -17,6 +17,7 @@ try {
   await page.reload(); await page.click('.cat-fila:has-text("Accesorios X")'); await page.click('text=Estuche'); await foto('atras-1');
   assert.ok((await page.locator('.mostrador-cab .volver').boundingBox()).height >= 50);
   await page.click('.barra-ticket'); await page.waitForSelector('.tk-cab .volver'); await foto('atras-2');
+  await page.click('.tk-l-info'); assert.equal(await page.locator('.modal input[type=text]').getAttribute('placeholder'), 'Ej. color, de pasta o de metal…'); await foto('nota'); await atras();
   await page.click('.btn-cab.usuario'); await page.waitForSelector('.modal-fondo');
   // cuatro regresos seguidos, sin tocar la pantalla entre uno y otro
   await atras(); assert.equal(await page.locator('.modal-fondo').count(), 0); assert.ok(await hay('.tk-cab .volver'));

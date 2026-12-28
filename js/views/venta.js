@@ -54,7 +54,8 @@ export default {
     const fl = cfg.flujos.venta;
     const tp = cfg.app.tipos_pedido;
     carrito ??= (await db.ajuste('carrito', null)) || vacio();
-    const optica = ['optica', 'mxoptica'].includes(await db.ajuste('perfil', ''));
+    const perfil = await db.ajuste('perfil', '');
+    const optica = ['optica', 'mxoptica'].includes(perfil);
     await limpiarCotizaciones();
     if (tp?.activo && !carrito.tipoPedido) carrito.tipoPedido = tp.opciones[0]?.id || null;
 
@@ -367,7 +368,7 @@ export default {
     function editarLinea(l, despues) {
       const cant = h('input', { type: 'number', step: 'any', min: '0', value: l.cantidad, class: 'grande' });
       const precio = h('input', { type: 'number', step: '0.01', value: dePesos(l.precio) });
-      const nota = h('input', { type: 'text', value: l.nota || '', placeholder: 'Ej. sin cebolla, bien cocido…' });
+      const nota = h('input', { type: 'text', value: l.nota || '', placeholder: optica ? 'Ej. color, de pasta o de metal…' : ['taqueria', 'cafeteria', 'restaurante'].includes(perfil) ? 'Ej. sin cebolla, bien cocido…' : 'Ej. color, tamaño u otro detalle…' });
       const abierto = porId.get(l.productoId)?.precioAbierto;
       abrirModal({
         titulo: l.nombre,
