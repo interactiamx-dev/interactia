@@ -311,9 +311,9 @@ export default {
       const n = carrito.lineas.filter((l) => l.precio > 0).reduce((a, l) => a + (l.vendidoPor === 'peso' ? 1 : l.cantidad), 0);
       barraMovil.replaceChildren(h('span', {}, `🧾 Mostrador ${carrito.mostrador || 1} (${num(n)})`), h('strong', {}, money(tot.total)));
       barraMovil.hidden = n === 0;
-      const cab = h('div', { class: 'tk-cab' },
+      const cab = h('div', { class: 'tk-cab' + (carrito.clienteNombre ? ' con-cliente' : '') },
         h('button', { class: 'btn volver ocultar-escritorio', type: 'button', onclick: () => root.firstChild.classList.remove('ver-ticket') }, '← Productos'),
-        h('button', { class: 'btn chico', type: 'button', onclick: elegirCliente }, carrito.clienteNombre ? '👤 ' + carrito.clienteNombre : '👤 Cliente'),
+        h('button', { class: 'btn chico tk-cliente', type: 'button', onclick: elegirCliente }, carrito.clienteNombre ? '👤 ' + carrito.clienteNombre : '👤 Cliente'),
         tp?.activo ? h('select', { 'aria-label': 'Tipo de pedido', onchange: (e) => { carrito.tipoPedido = e.target.value; persistir(); } },
           tp.opciones.map((o) => h('option', { value: o.id, selected: carrito.tipoPedido === o.id }, o.nombre))) : null);
       const lineas = h('div', { class: 'tk-lineas' }, carrito.lineas.length ? carrito.lineas.map((l, i) => {
