@@ -16,7 +16,7 @@ export function clabeValida(texto) {
   return (10 - (suma % 10)) % 10 === Number(d[17]);
 }
 
-function imagenQR(texto) {
+export function imagenQR(texto) {
   qrcode.stringToBytes = (s) => [...new TextEncoder().encode(s)];
   const q = qrcode(0, 'M'); q.addData(texto); q.make();
   return q.createDataURL(8, 32);
@@ -34,13 +34,15 @@ export function abrirTransferencia({ metodo: m, monto }) {
   const datos = [m.titular ? `A nombre de: ${m.titular}` : '', m.banco ? `Banco: ${m.banco}` : '', m.clabe ? `CLABE: ${m.clabe}` : '', m.cuenta ? `Cuenta: ${m.cuenta}` : '', monto ? `Monto: ${money(monto)}` : ''].filter(Boolean).join('\n');
   const dato = (et, v, copia) => v ? h('div', { class: 'tr-dato' }, h('div', { class: 'crece' }, h('div', { class: 'sub' }, et), h('strong', { class: copia ? 'tr-num' : '' }, v)),
     copia ? h('button', { class: 'btn chico', type: 'button', 'aria-label': 'Copiar ' + et, onclick: () => copiar(copia, et + ' copiada') }, 'Copiar') : null) : null;
+  // El QR lleva SOLO el número, sin palabras ni espacios: así el cliente lo copia y lo pega sin errores
+  const numero = soloDigitos(m.clabe || m.cuenta);
   return abrirModal({
     titulo: m.nombre, ancho: '480px',
     cuerpo: h('div', { class: 'transferencia' },
       h('div', { class: 'tr-monto' }, h('span', {}, 'Cantidad a pagar'), h('strong', {}, money(monto))),
       dato('CLABE', m.clabe ? deTres(m.clabe) : '', m.clabe), dato('Banco', m.banco), dato('A nombre de', m.titular), dato('Cuenta', m.cuenta, m.cuenta),
-      h('div', { class: 'tr-qr' }, h('img', { src: m.codi || imagenQR(datos), alt: m.codi ? 'Código QR CoDi' : 'Código QR con los datos de la cuenta' }),
-        h('div', { class: 'sub' }, m.codi ? `CoDi: se escanea con la app del banco. El cliente escribe ${money(monto)}.` : 'Se escanea con la cámara del celular para ver la cantidad y copiar los datos.'),
+      h('div', { class: 'tr-qr' }, h('img', { src: m.codi || imagenQR(numero), alt: m.codi ? 'Código QR CoDi' : `Código QR con el número ${m.clabe ? 'de CLABE' : 'de cuenta'}` }),
+        h('div', { class: 'sub' }, m.codi ? `CoDi: se escanea con la app del banco. El cliente escribe ${money(monto)}.` : `Al escanearlo con la cámara sale solo el número ${m.clabe ? 'de CLABE' : 'de cuenta'}, para copiarlo y pegarlo.`),
         m.codi && monto > 800000 ? h('div', { class: 'sub' }, 'CoDi acepta hasta $8,000 por pago. Para esta cantidad usa la CLABE.') : null)),
     acciones: [{ texto: 'Copiar datos', onClick: () => { copiar(datos, 'Datos copiados'); return false; } }, { texto: 'Listo', clase: 'primario' }],
   });

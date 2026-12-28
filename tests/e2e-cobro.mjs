@@ -68,6 +68,8 @@ try {
   const t = await page.locator('.transferencia').innerText();
   for (const r of [/\$2,691\.20/, /002 010 077 777 777 771/, /BBVA/, /Óptica de Prueba/]) assert.match(t, r);
   assert.equal(await page.locator('.tr-qr img').evaluate((i) => i.complete && i.naturalWidth > 100), true);
+  // El QR trae únicamente los 18 números de la CLABE
+  assert.ok(await page.evaluate(async (c) => (await import('/js/transferencia.js')).imagenQR(c) === document.querySelector('.tr-qr img').src, CLABE));
   await foto('3-transferencia'); await page.click('.modal-acciones .btn:text-is("Listo")');
   await page.click('.ver-cuenta'); await page.waitForSelector('.transferencia'); await page.click('.modal-acciones .btn:text-is("Listo")');
   paso('Transferencia: ventana con cantidad, CLABE en grande y QR; se puede volver a abrir');
