@@ -129,7 +129,7 @@ export default {
       else {
         cabMost.hidden = false;
         if (inicio) cabMost.replaceChildren(h('h1', {}, 'Mostrador'), h('span', { class: 'fecha' }, new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })));
-        else cabMost.replaceChildren(h('button', { class: 'btn chico', type: 'button', onclick: () => { catSel = null; filtro = null; buscar.value = ''; q = ''; pintarProductos(); } }, '← Mostrador'),
+        else cabMost.replaceChildren(h('button', { class: 'btn volver', type: 'button', onclick: () => { catSel = null; filtro = null; buscar.value = ''; q = ''; pintarProductos(); } }, '← Mostrador'),
           h('strong', {}, q ? 'Resultados' : [cats.find((c) => c.id === catSel)?.nombre || '', filtro?.eje, filtro?.valor, filtro?.regalo ? '🎁 de regalo' : ''].filter(Boolean).join(' · ')));
       }
       if (inicio) {
@@ -311,10 +311,10 @@ export default {
       barraMovil.replaceChildren(h('span', {}, `🧾 Mostrador ${carrito.mostrador || 1} (${num(n)})`), h('strong', {}, money(tot.total)));
       barraMovil.hidden = n === 0;
       const cab = h('div', { class: 'tk-cab' },
+        h('button', { class: 'btn volver ocultar-escritorio', type: 'button', onclick: () => root.firstChild.classList.remove('ver-ticket') }, '← Productos'),
         h('button', { class: 'btn chico', type: 'button', onclick: elegirCliente }, carrito.clienteNombre ? '👤 ' + carrito.clienteNombre : '👤 Cliente'),
         tp?.activo ? h('select', { 'aria-label': 'Tipo de pedido', onchange: (e) => { carrito.tipoPedido = e.target.value; persistir(); } },
-          tp.opciones.map((o) => h('option', { value: o.id, selected: carrito.tipoPedido === o.id }, o.nombre))) : null,
-        h('button', { class: 'btn chico ocultar-escritorio', type: 'button', onclick: () => root.firstChild.classList.remove('ver-ticket') }, '← Productos'));
+          tp.opciones.map((o) => h('option', { value: o.id, selected: carrito.tipoPedido === o.id }, o.nombre))) : null);
       const lineas = h('div', { class: 'tk-lineas' }, carrito.lineas.length ? carrito.lineas.map((l, i) => {
         if (l.precio <= 0) return null; // los artículos en $0 (ej. CR-W) son referencia interna: no salen en el ticket
         const s = tot.lineas[i].subtotal;
