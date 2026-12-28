@@ -17,6 +17,7 @@ import inventario from './views/inventario.js';
 import clientes from './views/clientes.js';
 import reportes from './views/reportes.js';
 import ajustes from './views/ajustes.js';
+import { iniciarAtras } from './atras.js';
 import caja from './views/caja.js';
 import ingresos from './views/ingresos.js';
 
@@ -135,13 +136,13 @@ async function iniciar() {
       h('a', { href: '#ajustes/respaldo' }, 'Hacerlo ahora'));
   }
 
-  let vuelta = 0, pintada = 0;
+  let vuelta = 0, pintada = 0, seccion = '';
   async function mostrar(ruta) {
     const mia = ++vuelta;
     let [id, ...resto] = String(ruta || '').split('/');
     ctx.sub = resto.join('/');
     if (!VISTAS[id] || !menu.some((m) => m.id === id)) { ctx.sub = ''; id = menu.some((m) => m.id === cfg.ui.inicio) ? cfg.ui.inicio : menu[0].id; }
-    actual = ruta;
+    actual = ruta; seccion = id;
     const rutaId = (r) => String(r).split('/')[0];
     const enlace = (href, texto, activo, extra = {}) => h('a', { href: '#' + href, class: (activo ? 'activo ' : '') + (extra.clase || ''), 'aria-current': activo ? 'page' : null }, texto);
     const items = menu.filter((m) => !m.oculto).map((m) => {
@@ -162,7 +163,15 @@ async function iniciar() {
     if (mia === vuelta) pintada = mia; else if (pintada === vuelta) return mostrar(actual);
     revisarRespaldo();
   }
-  addEventListener('hashchange', () => mostrar(location.hash.slice(1)));
+  addEventListener('hashchange', () => { const r = location.hash.slice(1); if (r !== actual) mostrar(r); });
+  iniciarAtras({
+    ruta: () => actual,
+    // Lo mismo que hace la flecha de la pantalla; sin flecha, al Mostrador
+    volverA: () => contenido.querySelector('.cab-nav [data-volver]')?.dataset.volver ?? (seccion === (menu.some((m) => m.id === cfg.ui.inicio) ? cfg.ui.inicio : menu[0].id) ? null : cfg.ui.inicio),
+    ir: mostrar,
+    cerrarMenu: () => { const abierto = !nav.hidden; cerrarMenu(false); return abierto; },
+    avisarSalida: () => toast('Regresa otra vez para salir', 'ok'),
+  });
 
   // ---- Acceso por PIN (solo si ya hay personal dado de alta) ----
   let fallosRecuperar = 0, esperaRecuperar = 0;

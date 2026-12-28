@@ -5,7 +5,7 @@ import { sincronizar } from '../sinc.js';
 import { buscarCliente } from './clientes.js';
 import * as db from '../db.js';
 import { resumirIngresos } from '../calc.js';
-import { h, money, abrirModal, formulario, toast, fmtFecha } from '../util.js';
+import { h, money, abrirModal, formulario, toast, fmtFecha, navMostrador } from '../util.js';
 
 let elegida = null;
 const dif = (d) => (d === 0 ? '✅ Cuadra' : d < 0 ? `Faltan ${money(-d)}` : `Sobran ${money(d)}`);
@@ -114,7 +114,7 @@ export default {
       acciones: [{ texto: 'Cerrar', clase: 'primario' }] });
     }
 
-    root.replaceChildren(h('div', { class: 'vista' }, h('div', { class: 'vista-cab' }, h('h1', {}, 'Turno y caja')), cont));
+    root.replaceChildren(h('div', { class: 'vista' }, h('div', { class: 'vista-cab' }, h('h1', {}, 'Turno y caja'), navMostrador()), cont));
     await pintar();
   },
 };

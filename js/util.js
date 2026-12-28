@@ -266,7 +266,9 @@ export function hacerReordenable(lista, alSoltar) {
   lista.addEventListener('pointerup', soltar); lista.addEventListener('pointercancel', soltar);
 }
 
+/** Botón grande para regresar al Mostrador desde las secciones del menú. */
+export const navMostrador = () => h('button', { class: 'btn volver', type: 'button', onclick: () => { location.hash = 'venta'; } }, '← Mostrador');
 /** Flecha para regresar y casita para ir al Mostrador: van arriba a la derecha en cada sección de Configuración. */
 export const navConfig = (volverA = 'ajustes', texto = 'Volver a Configuración') => h('div', { class: 'cab-nav' },
-  h('button', { class: 'btn-icono', type: 'button', 'aria-label': texto, onclick: () => { location.hash = volverA; } }, icono('atras')),
+  h('button', { class: 'btn-icono volver', type: 'button', 'aria-label': texto, 'data-volver': volverA, onclick: () => { location.hash = volverA; } }, icono('atras', 26)),
   h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Ir al Mostrador', onclick: () => { location.hash = 'venta'; } }, icono('casa')));

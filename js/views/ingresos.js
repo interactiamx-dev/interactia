@@ -4,7 +4,7 @@ import { resumirIngresos, rangoPeriodo } from '../calc.js';
 import { esJefe, limiteSucursal } from '../acceso.js';
 import { filasMovs, lineasCorte, verPagos } from './caja.js';
 import { corteAhora, datosCaja } from '../turnos.js';
-import { h, money, fmtFecha } from '../util.js';
+import { h, money, fmtFecha, navMostrador } from '../util.js';
 
 const PERIODOS = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['semana', 'Esta semana'], ['mes', 'Este mes'], ['personalizado', 'Fechas…']];
 const estado = { periodo: 'hoy', desde: '', hasta: '', suc: null };
@@ -40,7 +40,7 @@ export default {
     }
     const ver = (g) => verPagos(g, { comision: jefe, conSucursal: sucs.length > 1 });
 
-    root.replaceChildren(h('div', { class: 'vista' }, h('div', { class: 'vista-cab' }, h('h1', {}, 'Ventas')), filtros, cont));
+    root.replaceChildren(h('div', { class: 'vista' }, h('div', { class: 'vista-cab' }, h('h1', {}, 'Ventas'), navMostrador()), filtros, cont));
     await pintar();
   },
 };

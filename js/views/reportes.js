@@ -5,7 +5,7 @@ import { abrirCobro } from '../cobro.js';
 import { resumirComisiones } from '../comisiones.js';
 import { cargarPersonal, esJefe, puedeVerRegistro } from '../acceso.js';
 import { ticketNodo, imprimirNodo } from '../ticket.js';
-import { h, money, num, abrirModal, confirmar, toast, fmtFecha } from '../util.js';
+import { h, money, num, abrirModal, confirmar, toast, fmtFecha, navMostrador } from '../util.js';
 
 const PERIODOS = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['semana', 'Esta semana'], ['mes', 'Este mes'], ['personalizado', 'Fechas…']];
 let estado = { periodo: 'hoy', desde: '', hasta: '' };
@@ -79,7 +79,7 @@ export default {
       });
     }
 
-    root.replaceChildren(h('div', { class: 'vista' }, h('div', { class: 'vista-cab' }, h('h1', {}, 'Reportes')), filtros, cont));
+    root.replaceChildren(h('div', { class: 'vista' }, h('div', { class: 'vista-cab' }, h('h1', {}, 'Reportes'), navMostrador()), filtros, cont));
     await pintar();
   },
 };
