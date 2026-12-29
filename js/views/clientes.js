@@ -218,6 +218,7 @@ export async function abrirFormCliente(cfg, cliente, alGuardar, opciones = {}) {
   const tel = h('input', { type: 'tel', inputmode: 'numeric', maxlength: 10, value: base.telefono || '', oninput: (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10); } });
   const diab = h('input', { type: 'checkbox', checked: !!base.diabetes });
   const hiper = h('input', { type: 'checkbox', checked: !!base.hipertension });
+  const notas = h('input', { type: 'text', maxlength: 200, value: base.notas || '', autocomplete: 'off', placeholder: 'Cualquier observación del cliente' });
   const par = base.parentesco || {};
   const conPar = h('input', { type: 'checkbox', checked: !!base.parentesco, onchange: () => { bloquePar.hidden = !conPar.checked; } });
   const acomp = h('input', { type: 'text', value: par.acompanante || '', autocomplete: 'off', autocapitalize: 'words', onblur: () => { acomp.value = mayusculas(acomp.value); } });
@@ -246,7 +247,7 @@ export async function abrirFormCliente(cfg, cliente, alGuardar, opciones = {}) {
     if (conPar.checked && telAcomp.value && telAcomp.value.length !== 10) { telAcomp.focus(); toast('El teléfono del acompañante debe tener 10 dígitos', 'error'); return false; }
     const c = {
       ...base, nombre: n, edad: edad.value === '' ? null : Number(edad.value), telefono: tel.value,
-      diabetes: diab.checked, hipertension: hiper.checked, ...conGraduacion(base, grad), ...(privacidad || base.privacidad ? { privacidad } : {}), ...sucursalDe(suc, base),
+      diabetes: diab.checked, hipertension: hiper.checked, notas: notas.value.trim(), ...conGraduacion(base, grad), ...(privacidad || base.privacidad ? { privacidad } : {}), ...sucursalDe(suc, base),
       parentesco: conPar.checked ? { acompanante: acomp.value.trim(), telefono: telAcomp.value, relacion: relacion.value } : null,
     };
     await db.guardar('clientes', c);
@@ -260,6 +261,7 @@ export async function abrirFormCliente(cfg, cliente, alGuardar, opciones = {}) {
       h('label', { class: 'campo' }, h('span', {}, 'Nombre'), nombre),
       h('div', { class: 'fila-2' }, h('label', { class: 'campo', style: { maxWidth: '7rem' } }, h('span', {}, 'Edad'), edad), h('label', { class: 'campo' }, h('span', {}, 'Teléfono'), tel)),
       h('div', { class: 'fila-2' }, chk(diab, 'Diabetes'), chk(hiper, 'Hipertensión')),
+      h('label', { class: 'campo' }, h('span', {}, 'Notas'), notas),
       suc ? h('label', { class: 'campo' }, h('span', {}, 'Sucursal'), suc) : null,
       btnGrad, resumen,
       chk(conPar, 'Parentesco'), bloquePar),
@@ -369,7 +371,7 @@ export default {
           c.edad ? h('p', {}, c.edad + ' años' + (c.diabetes ? ' · Diabetes' : '') + (c.hipertension ? ' · Hipertensión' : '')) : (c.diabetes || c.hipertension ? h('p', {}, [c.diabetes && 'Diabetes', c.hipertension && 'Hipertensión'].filter(Boolean).join(' · ')) : null),
           c.privacidad ? h('p', { class: 'sub' }, `Aceptó el aviso de privacidad: ${fmtFecha(c.privacidad.fecha)}${c.privacidad.por ? ' · ' + c.privacidad.por : ''}`) : null,
           c.parentesco ? h('p', { class: 'sub' }, 'Acompañante: ' + [c.parentesco.acompanante, c.parentesco.relacion && '(' + c.parentesco.relacion + ')', c.parentesco.telefono].filter(Boolean).join(' ')) : null,
-          c.notas ? h('p', { class: 'sub' }, c.notas) : null,
+          c.notas ? h('p', { class: 'sub' }, '📝 ' + c.notas) : null,
           expediente(cfg, c, async () => { m.cerrar(); await cargar(); const n = clientes.find((x) => x.id === c.id); if (n) detalle(n); }),
           h('h3', {}, 'Compras'),
           vs.length ? h('div', { class: 'lista' }, vs.slice(0, 30).map((v) => filaRecibo(cfg, v, () => abrirVenta(cfg, v.id, () => { m.cerrar(); cargar(); }), false))) : h('p', { class: 'vacio' }, 'Aún no ha comprado.')),

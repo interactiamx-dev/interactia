@@ -85,7 +85,7 @@ export async function abrirVenta(cfg, id, alCambiar = () => {}) {
         contactoIconos(c?.telefono, jefe),
         c?.diabetes || c?.hipertension ? h('div', { class: 'ra-et' }, [c.diabetes && 'Diabetes', c.hipertension && 'Hipertensión'].filter(Boolean).join(' · ')) : null),
       par ? h('div', {}, h('div', { class: 'ra-et' }, par.relacion || 'Acompañante'), h('strong', {}, par.acompanante || ''), par.telefono ? h('div', {}, par.telefono) : null) : null),
-      c.notas ? h('p', { class: 'sub' }, c.notas) : null,
+      c.notas ? h('p', { class: 'sub' }, '📝 ' + c.notas) : null,
       expediente(cfg, c, () => { m.cerrar(); alCambiar(); abrirVenta(cfg, id, alCambiar); })) : null,
     h('div', { class: 'ra-lineas' }, [...v.lineas].sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99)).filter((l) => l.precio > 0).map((l) => h('div', { class: 'ra-linea' },
       h('span', {}, (l.cantidad !== 1 ? `${num(l.cantidad)} × ` : '') + l.nombre, l.regalo ? h('div', { class: 'regalo' }, `${l.nombre} de regalo −${money(l.subtotal)}`) : null, l.nota ? h('div', { class: 'sub' }, l.nota) : null), h('span', {}, money(l.subtotal))))),

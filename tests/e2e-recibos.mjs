@@ -41,8 +41,8 @@ try {
   assert.equal(await m.innerText(), completa); await foto('rec-cliente');
   paso('desde Clientes se abre lo mismo');
   // El vendedor actualiza el expediente: teléfono y graduación nueva; la anterior se conserva
-  await m.locator('.btn:text-is("✎ Editar datos")').click(); const ed = page.locator('.modal:has(h2:text-is("Editar cliente"))'); await ed.locator('label:has(span:text-is("Teléfono")) input').fill('2291112233'); await foto('rec-editar'); await ed.locator('.btn:text-is("Guardar")').click();
-  await page.waitForSelector('.modal-recibo:has-text("2291112233")'); await m.locator('.btn:text-is("+ Graduación nueva")').click(); const mg = page.locator('.modal:has(h2:text-is("Graduación"))');
+  await m.locator('.btn:text-is("✎ Editar datos")').click(); const ed = page.locator('.modal:has(h2:text-is("Editar cliente"))'); await ed.locator('label:has(span:text-is("Teléfono")) input').fill('2291112233'); await ed.locator('label:has(span:text-is("Notas")) input').fill('Prefiere armazón ligero'); await foto('rec-editar'); await ed.locator('.btn:text-is("Guardar")').click();
+  await page.waitForSelector('.modal-recibo:has-text("2291112233"):has-text("📝 Prefiere armazón ligero")'); await m.locator('.btn:text-is("+ Graduación nueva")').click(); const mg = page.locator('.modal:has(h2:text-is("Graduación"))');
   const nums = mg.locator('.grad-num'); assert.equal(await nums.nth(0).inputValue(), ''); await mg.locator('.grad-signo').first().click(); await nums.nth(0).fill('2'); await nums.nth(1).fill('1'); await nums.nth(2).fill('10'); await mg.locator('.btn:text-is("Guardar graduación")').click();
   await page.waitForSelector('.modal-recibo:has-text("Graduaciones anteriores (1)")'); await m.locator('summary').click(); assert.match(await m.innerText(), /−2\.00[^]*−1\.25/); await page.waitForSelector('.toast', { state: 'detached' }); await foto('rec-expediente');
   // Corregirla el mismo día no crea otra
