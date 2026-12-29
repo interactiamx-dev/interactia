@@ -36,6 +36,7 @@ try {
   await page.waitForSelector('.toast:has-text("CLABE no es correcta")');
   await c('CLABE').fill(CLABE); assert.equal(await c('CLABE').inputValue(), '002 010 077 777 777 771');
   await foto('1-config'); await page.click('.modal-acciones .primario'); await page.waitForSelector('.modal', { state: 'detached' });
+  await page.waitForSelector('[data-id="tr"]:has-text("Con datos de cuenta")');
   assert.match(await page.locator('[data-id="tr"]').innerText(), /Con datos de cuenta/);
   paso('formas de pago: "transferencia" pide los datos de la cuenta y avisa si la CLABE está mal');
 
