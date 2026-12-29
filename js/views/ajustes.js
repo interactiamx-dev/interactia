@@ -1,7 +1,7 @@
 import * as db from '../db.js';
 import { estadoSinc, sincronizar } from '../sinc.js';
 import { exportarRespaldo, restaurarRespaldo, validarRespaldo, exportarCSV, contarPruebas, limpiarPruebas, cargarEjemplos, cargarCatalogoInicial, diasDesdeRespaldo, VERSION_APP } from '../respaldo.js';
-import { h, abrirModal, confirmar, formulario, toast, fmtFecha, norm, pedirValor, navConfig, money } from '../util.js';
+import { h, abrirModal, confirmar, formulario, toast, fmtFecha, norm, pedirValor, navConfig, money, varios } from '../util.js';
 import { cargarPersonal, guardarPersonal, crearEmpleado, etiquetaSucursal, nuevoCodigoRecuperacion, guardarPregunta, leerPregunta, hashPin, nuevaSal } from '../acceso.js';
 import { modoTema } from '../config.js';
 import { reducirLogo } from '../perfil.js';
@@ -343,7 +343,7 @@ export default {
           [['claro', 'Claro'], ['oscuro', 'Oscuro'], ['auto', 'Automático']].map(([v, t]) => h('option', { value: v, selected: modoTema(cfg.ui) === v }, t))));
     const secCatalogoInicial = seccion('📦 Catálogo inicial', 'Carga los artículos de ejemplo de tu tipo de negocio. No duplica lo que ya exista, así que puedes volver a pulsarlo cuando se agreguen artículos nuevos al archivo.',
         h('button', { class: 'btn primario', type: 'button', onclick: async () => {
-          try { const r = await cargarCatalogoInicial(); toast(`Listo: ${r.categorias} categoría(s) y ${r.productos} producto(s) nuevos`, 'ok'); }
+          try { const r = await cargarCatalogoInicial(); toast(`Listo: ${varios(r.categorias, 'categoría')} y ${varios(r.productos, 'producto')} sin repetir`, 'ok'); }
           catch (e) { toast(e.message, 'error'); }
         } }, 'Cargar catálogo inicial'));
     const secEjemplos = seccion('🧪 Datos de ejemplo', 'Carga productos y clientes de prueba para practicar. Puedes borrarlos después desde Catálogo.',
@@ -458,7 +458,7 @@ export default {
     async function paginaProveedores() {
       const tipos = cfg.app.proveedores?.tipos?.length ? cfg.app.proveedores.tipos : ['Proveedores'];
       let tipo = tipos[0];
-      const cont = h('div', {});
+      const cont = h('div', { class: 'pila' });
       async function pintar() {
         const todos = await db.todos('proveedores');
         const vis = todos.filter((x) => (x.tipo || tipos[0]) === tipo).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));

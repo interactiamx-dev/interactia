@@ -50,6 +50,8 @@ export const sello = () => {
   const d = new Date(), p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;
 };
+/** varios(1, 'artículo') → «1 artículo»; varios(3, 'artículo') → «3 artículos» */
+export const varios = (n, cosa) => `${n} ${cosa}${n === 1 ? '' : 's'}`;
 export const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 export function toast(msg, tipo = 'info') {

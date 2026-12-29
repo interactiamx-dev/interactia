@@ -1,5 +1,5 @@
 import { cargarConfig, aplicarTema } from './config.js';
-import { configurarMoneda, h, toast, abrirModal, icono } from './util.js';
+import { configurarMoneda, h, toast, abrirModal, icono, varios } from './util.js';
 import { elegirClienteRecibo } from './views/clientes.js';
 import { ponerClienteEnRecibo, reciboConMonofocal, clienteDelRecibo, reciboRequiereCliente, nombreClienteRecibo } from './views/venta.js';
 import { sesion, cargarPersonal, guardarPersonal, pedirAcceso, puedeVer, codigoValido, hashPin, nuevaSal, leerPregunta, respuestaValida, etiquetaSucursal } from './acceso.js';
@@ -61,7 +61,7 @@ async function iniciar() {
   } }, icono('usuario', 24));
   app.replaceChildren(h('div', { class: 'marco' },
     h('header', { class: 'cab' }, btnMenu, h('strong', { class: 'marca' }, cfg.app.negocio.logo ? h('img', { src: cfg.app.negocio.logo, alt: cfg.app.negocio.nombre }) : cfg.app.negocio.nombre), h('div', { class: 'cab-der' }, btnUsuario), nav),
-    franja, aviso, avisoDrive, avisoPagos, contenido));
+    franja, h('div', { class: 'avisos-top' }, aviso, avisoDrive, avisoPagos), contenido));
 
   const ctx = { cfg, get usuario() { return usuario; }, recargar: () => mostrar(actual), esOscuro, alternarTema: () => tema.cambiar(esOscuro() ? 'claro' : 'oscuro') };
   let actual = null;
@@ -132,8 +132,8 @@ async function iniciar() {
     const noEsDueno = hayEmpleados && usuario?.rol !== 'dueno';
     if (noEsDueno || !hayDatos || (dias !== null && dias < cada)) { aviso.hidden = true; return; }
     aviso.hidden = false;
-    aviso.replaceChildren('💾 ' + (dias === null ? 'Aún no has hecho un respaldo.' : `Hace ${dias} días que no haces un respaldo.`) + ' ',
-      h('a', { href: '#ajustes/respaldo' }, 'Hacerlo ahora'));
+    aviso.replaceChildren('💾 ' + (dias === null ? 'Aún no has hecho un respaldo.' : `Hace ${varios(dias, 'día')} que no haces un respaldo.`) + ' ',
+      h('a', { href: '#ajustes/respaldo', class: 'toque' }, 'Hacerlo ahora'));
   }
 
   let vuelta = 0, pintada = 0, seccion = '';
@@ -155,7 +155,7 @@ async function iniciar() {
       det.addEventListener('click', (e) => { if (e.target.closest('summary')) e.stopPropagation(); });
       return det;
     });
-    items.push(h('button', { type: 'button', class: 'menu-accion', onclick: () => { cerrarMenu(false); bloquear(); } }, cfg.t('menu.cambiar_perfil', cfg.ui.menu_cambiar_perfil || 'Cambiar perfil de prueba')));
+    items.push(h('button', { type: 'button', class: 'menu-accion', onclick: () => { cerrarMenu(false); bloquear(); } }, cfg.t('menu.cambiar_perfil', cfg.ui.menu_cambiar_perfil || '🔒 Cambiar de persona')));
     nav.replaceChildren(...items);
     try { await VISTAS[id].render(contenido, ctx); }
     catch (e) { console.error(e); contenido.replaceChildren(h('div', { class: 'vista' }, h('h1', {}, 'Algo salió mal'), h('p', {}, e.message))); toast('Error: ' + e.message, 'error'); }

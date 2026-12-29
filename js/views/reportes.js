@@ -49,7 +49,7 @@ export default {
         h('div', { class: 'tarjetas' },
           tar('Ventas netas', money(r.netas), 'destacada'),
           tar('Ventas brutas', money(r.brutas)), tar('Descuentos', money(r.descuentos)), r.regalos ? tar('De ellos, regalos', money(r.regalos)) : null, tar('Reembolsos', money(r.reembolsos)),
-          r.comisiones ? tar('Cobró la terminal', money(r.comisiones)) : null, tar('Utilidad', money(r.utilidad)), tar('Ventas', r.numVentas), tar('Ticket promedio', money(r.ticketPromedio)), tar('Impuestos incluidos/cobrados', money(r.impuestos))),
+          r.comisiones ? tar('Terminal (a tu cargo)', money(r.comisiones)) : null, tar('Utilidad', money(r.utilidad)), tar('Ventas', r.numVentas), tar('Ticket promedio', money(r.ticketPromedio)), tar('Impuestos incluidos/cobrados', money(r.impuestos))),
         comis.length ? h('section', { class: 'caja' }, h('h3', {}, '💰 Comisiones'), h('div', { class: 'lista' }, comis.map((c) => h('button', { class: 'fila-lista', type: 'button', onclick: () => verComision(c) },
           h('div', { class: 'crece' }, h('strong', {}, c.nombre), h('div', { class: 'sub' }, `${c.ventas} venta${c.ventas === 1 ? '' : 's'} · vendió ${money(c.vendido)}`)), h('strong', {}, money(c.comision)))))) : null,
         h('section', { class: 'caja' }, h('h3', {}, 'Lo más vendido'),

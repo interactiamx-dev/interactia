@@ -189,7 +189,7 @@ export const comisionForma = (m) => (m?.comision != null ? Number(m.comision) ||
 export const tasaForma = (m) => Math.round(comisionForma(m) * IVA_TERMINAL * 1e4) / 1e4;
 /** Centavos que descuenta la terminal de un pago. A meses ya incluye todo; `tasa` es la que había al cobrar. */
 export function comisionPago(p, metodos = []) {
-  const tasa = p.plazo?.meses ? p.plazo.comision : p.tasa ?? tasaForma(metodos.find((m) => m.id === p.metodo) || { nombre: p.nombre });
+  const tasa = p.plazo?.meses ? p.plazo.comision || 0 : p.tasa ?? tasaForma(metodos.find((m) => m.id === p.metodo) || { nombre: p.nombre });
   return Math.round(((p.monto || 0) * tasa) / 100);
 }
 /** Dinero que entró entre a y b (Date) por forma de pago: lo cobrado, lo que quita la terminal y lo que se recibe. Cada pago cuenta el día que se hizo. */

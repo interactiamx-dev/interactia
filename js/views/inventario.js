@@ -11,7 +11,7 @@ export default {
     const sucs = (cfg.app.sucursales || []).map((x) => x.nombre), varias = sucs.length > 1;
     const nom = (s) => s || 'Sin asignar', hay = (p) => (suc === null ? p.existencia || 0 : p.stock?.[suc] || 0);
     const lugares = () => (productos.some((p) => p.stock?.['']) ? [...sucs, ''] : sucs);
-    const cont = h('div', {});
+    const cont = h('div', { class: 'pila' });
 
     async function cargar() {
       await db.transaccion(['productos', 'movimientos'], (tx) => recalcular(tx), { silencio: true });
@@ -38,13 +38,13 @@ export default {
 
     function vistaExistencias(seguidos) {
       const vis = seguidos.filter((p) => (!soloBajo || hay(p) <= (p.minimo || 0)) && (!q || norm(p.nombre + (p.sku || '')).includes(q))).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-      return h('div', {},
+      return h('div', { class: 'pila' },
         h('div', { class: 'fila-form' },
           h('input', { type: 'search', placeholder: 'Buscar…', value: q, oninput: (e) => { q = norm(e.target.value); const pos = e.target.selectionStart; pintar(); const n = cont.querySelector('input[type=search]'); n.focus(); n.setSelectionRange(pos, pos); } }),
           h('label', { class: 'campo-check' }, h('input', { type: 'checkbox', checked: soloBajo, onchange: (e) => { soloBajo = e.target.checked; pintar(); } }), h('span', {}, 'Solo stock bajo'))),
         h('div', { class: 'lista' }, vis.length ? vis.map((p) => {
           const bajo = hay(p) <= (p.minimo || 0);
-          return h('div', { class: 'fila-lista' },
+          return h('div', { class: 'fila-lista estatica' },
             h('div', { class: 'crece' }, h('strong', {}, p.nombre), h('div', { class: 'sub' }, `Costo ${money(p.costo || 0)} · Mínimo ${num(p.minimo || 0)}`), varias && suc === null ? h('div', { class: 'sub' }, '📍 ' + lugares().map((s) => `${nom(s)}: ${num(p.stock?.[s] || 0)}`).join(' · ')) : null),
             h('strong', { class: bajo ? 'texto-aviso' : '' }, num(hay(p)) + (bajo ? ' ⚠️' : '')),
             h('button', { class: 'btn chico', type: 'button', onclick: () => ajustar(p) }, 'Ajustar'),
