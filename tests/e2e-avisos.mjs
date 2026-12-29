@@ -89,8 +89,8 @@ try {
   assert.deepEqual(l.map((x) => x.t), ['Cliente Uno']); assert.ok(!l[0].wa); assert.deepEqual(l[0].a, []); assert.match(l[0].b, /Paga hoy: \$200\.00\nSaldo: \$500\.00/);
   const [ta, wa] = await lista('.pend-btn.ant'); assert.match(ta, /Uno/); assert.doesNotMatch(ta, /Dos|Gus/); assert.equal(wa, 0);
   const [tc] = await lista('.pend-btn.cot'); assert.match(tc, /Cot x/); assert.doesNotMatch(tc, /Cot y/);
-  await page.evaluate(() => { location.hash = '#reportes'; }); await page.waitForSelector('text=Ventas netas');
-  const rep = await page.locator('.vista').innerText(); assert.match(rep, /Cliente Uno/); assert.doesNotMatch(rep, /Cliente Dos|Cliente Gus|Utilidad/);
+  await page.evaluate(() => { location.hash = '#reportes'; }); await page.waitForSelector('h1:text-is("Recibos")'); await page.waitForSelector('.vista .fila-lista:has-text("Cliente Uno")');
+  const rep = await page.locator('.vista').innerText(); assert.match(rep, /Cliente Uno/); assert.doesNotMatch(rep, /Cliente Dos|Cliente Gus|Utilidad|Resumen|Ventas netas|más vendido|Ticket promedio|Impuestos/);
   if (process.env.FOTOS) { await page.evaluate(() => { location.hash = '#venta'; }); await page.click('.pend-btn.ant'); await page.waitForTimeout(300); await page.screenshot({ path: process.env.FOTOS + '/rol-vendedor.png' }); await entrar('1111'); await page.click('.pend-btn.ant'); await page.waitForTimeout(300); await page.screenshot({ path: process.env.FOTOS + '/rol-dueno.png' }); }
   // Al vender: el vendedor no tiene WhatsApp ni Compartir; el dueño sí
   await page.evaluate(async () => { const d = await import('/js/db.js'); await d.guardar('categorias', { id: 'k', nombre: 'Accesorios', orden: 1 }); await d.guardar('productos', { id: 'p', nombre: 'Estuche QA', precio: 5000, costo: 0, activo: true, categoriaId: 'k' }); });

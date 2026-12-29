@@ -1,4 +1,5 @@
 import { conexion } from '../servidor.js';
+import { abrirVenta, filaRecibo } from '../venta_completa.js';
 import { sesion, misClientes, sucursalNueva, eligeSucursal, deSucursal, puedeVerRegistro } from '../acceso.js';
 import * as db from '../db.js';
 import { h, abrirModal, confirmar, formulario, toast, uid, money, fmtFecha, icono, norm, navConfig } from '../util.js';
@@ -335,7 +336,7 @@ export default {
     }
     function detalle(c) {
       const vs = ventas.filter((v) => v.clienteId === c.id).sort((a, b) => b.fecha.localeCompare(a.fecha));
-      abrirModal({
+      const m = abrirModal({
         titulo: c.nombre,
         cuerpo: h('div', {},
           h('p', {}, [c.telefono && '📞 ' + c.telefono, c.email && '✉️ ' + c.email].filter(Boolean).join('   ') || 'Sin datos de contacto'),
@@ -346,9 +347,7 @@ export default {
           c.parentesco ? h('p', { class: 'sub' }, 'Acompañante: ' + [c.parentesco.acompanante, c.parentesco.relacion && '(' + c.parentesco.relacion + ')', c.parentesco.telefono].filter(Boolean).join(' ')) : null,
           c.notas ? h('p', { class: 'sub' }, c.notas) : null,
           h('h3', {}, 'Compras'),
-          vs.length ? h('div', { class: 'lista' }, vs.slice(0, 30).map((v) => h('div', { class: 'fila-lista estatica' },
-            h('div', {}, `Recibo #${v.folio}`, h('div', { class: 'sub' }, [fmtFecha(v.fecha), eligeSucursal() && v.sucursal].filter(Boolean).join(' · ') + (v.estado !== 'completada' ? ' · ' + v.estado : ''))),
-            h('strong', {}, money(v.total))))) : h('p', { class: 'vacio' }, 'Aún no ha comprado.')),
+          vs.length ? h('div', { class: 'lista' }, vs.slice(0, 30).map((v) => filaRecibo(cfg, v, () => abrirVenta(cfg, v.id, () => { m.cerrar(); cargar(); }), false))) : h('p', { class: 'vacio' }, 'Aún no ha comprado.')),
         acciones: [
           conexion()?.rol === 'vendedor' ? null : { texto: 'Eliminar', clase: 'peligro', onClick: async () => {
             if (!(await confirmar(`¿Eliminar a ${c.nombre}? Sus recibos se conservan.`, { si: 'Eliminar', peligro: true }))) return false;

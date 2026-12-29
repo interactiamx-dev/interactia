@@ -53,8 +53,8 @@ try {
   await page.click('.btn:text-is("− Salida")'); await campo('Cantidad').fill('9000'); await page.selectOption('.modal select', 'Garrafón'); await boton('Guardar'); await page.waitForSelector('.toast.error'); await boton('Cancelar');
   paso('turno: fondo, cobros en efectivo, anticipo y salida dan lo que debe haber');
 
-  await ir('reportes', 'Reportes'); await page.waitForSelector('.fila-lista:has-text("Ana"):has-text("2 ventas"):has-text("$150.00")'); await page.waitForSelector('.fila-lista:has-text("Eli"):has-text("$50.00")');
-  await page.click('.fila-lista:has-text("Ana"):has-text("2 ventas")'); await page.waitForSelector('.modal:has-text("Total a pagar"):has-text("$150.00")'); await page.waitForSelector('.toast', { state: 'detached' }); await foto('comisiones'); await boton('Cerrar');
+  await ir('reportes', 'Recibos'); await page.click('.btn:has-text("Resumen y comisiones")'); await page.waitForSelector('.fila-lista:has-text("Ana"):has-text("2 ventas"):has-text("$150.00")'); await page.waitForSelector('.fila-lista:has-text("Eli"):has-text("$50.00")');
+  await page.click('.fila-lista:has-text("Ana"):has-text("2 ventas")'); await page.waitForSelector('.modal:has-text("Total a pagar"):has-text("$150.00")'); await page.waitForSelector('.toast', { state: 'detached' }); await foto('comisiones'); await boton('Cerrar'); await boton('Cerrar');
   paso('reporte de comisiones: el anticipo sin liquidar todavía no cuenta');
 
   await ir('ajustes/pagos', 'Formas de pago'); await page.locator('.fila-lista', { hasText: 'Tarjeta' }).locator('.btn:text-is("Editar")').click(); await campo('Comisión que te cobra').fill('3.5'); await boton('Guardar'); await page.waitForSelector('.fila-lista:has-text("Te cobra 3.5 % + IVA (4.06 %)")');
@@ -78,7 +78,7 @@ try {
   await page.click('.btn:text-is("− Salida")'); await page.waitForSelector('.modal select'); assert.ok(!(await page.locator('.modal select option').allInnerTexts()).some((x) => /Retiro/.test(x))); await boton('Cancelar'); await foto('vendedor');
   await page.click('.btn:text-is("Cerrar turno y hacer corte")'); await page.waitForSelector('.modal:has-text("Debe haber en caja"):has-text("$3,800.00")'); await boton('Cerrar turno'); await page.waitForSelector('.toast.error'); await campo('Efectivo que contaste').fill('3750'); await boton('Cerrar turno');
   await page.waitForSelector('.modal:has-text("Faltan $50.00"):has-text("Cerró Ana")'); await page.waitForSelector('.toast', { state: 'detached' }); await foto('corte'); await boton('Cerrar'); await page.waitForSelector('text=Caja cerrada'); await page.waitForSelector('.fila-lista:has-text("Faltan $50.00")');
-  await ir('reportes', 'Reportes'); await page.waitForSelector('h3:text-is("Recibos")'); assert.equal(await page.locator('text=Comisiones').count(), 0);
+  await ir('reportes', 'Recibos'); await page.waitForSelector('.vista .fila-lista:has-text("Recibo #")'); assert.equal(await page.locator('text=/comisiones/i').count(), 0);
   await ir('caja', 'Turno y caja'); await page.click('.vista-caja .btn:text-is("Abrir turno")'); await campo('¿Con cuánto').fill('0'); await boton('Abrir turno'); await page.waitForSelector('text=Turno abierto'); assert.equal(await page.locator('text=Cambiar fondo').count(), 0);
   paso('el vendedor ve lo que debe haber, lo cobrado por forma de pago y la diferencia al cerrar; no ve comisiones');
   assert.deepEqual(errores, []); console.log('\nTODO BIEN (caja)');

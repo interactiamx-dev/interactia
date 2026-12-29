@@ -91,15 +91,17 @@ try {
 
   // Reporte
   await ir('reportes');
+  await page.click('.btn:has-text("Resumen y comisiones")');
   await page.waitForSelector('.tarjeta.destacada');
   assert.match(await page.locator('.tarjeta.destacada').innerText(), /211\.50|235\.00/);
   const netas = await page.locator('.tarjeta.destacada strong').innerText();
+  await page.click('.modal-acciones .btn:text-is("Cerrar")');
   paso('reporte de hoy: ventas netas ' + netas);
 
   // Reembolso devuelve stock
   await page.click('.fila-lista:has-text("Recibo #1")');
-  await page.click('.modal-acciones >> text=Reembolsar');
-  await page.click('.modal-acciones >> text=Reembolsar >> nth=-1').catch(() => {});
+  await page.click('.recibo-actual .btn:text-is("Reembolsar")');
+  await page.click('.modal-acciones .btn:text-is("Reembolsar")');
   await page.waitForSelector('.toast.ok');
   paso('reembolso hecho');
 

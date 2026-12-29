@@ -5,11 +5,12 @@ import { visualArticulo } from '../imagen.js';
 import { totalesTicket, evaluarPagos, sugerenciasEfectivo } from '../calc.js';
 import { registrarVenta, cobrarSaldo, guardarCotizacion, cotizacionComoRecibo, limpiarCotizaciones } from '../servicios.js';
 import { reciboActual, abrirCobro } from '../cobro.js';
-import { ticketNodo, imprimirNodo, textoRecibo, ticketImagen } from '../ticket.js';
+import { enviarTicket, pedirWhatsApp, pideEnvio } from '../venta_completa.js';
+import { ticketNodo, imprimirNodo } from '../ticket.js';
 import { elegirClienteRecibo, abrirGraduacion } from './clientes.js';
 import { enlaceWhatsApp } from '../recordatorios.js';
 import { esJefe, puedeVerRegistro } from '../acceso.js';
-import { conexion, veRecibos, abrirRecibos, porEnviar, pedirEnvio } from '../servidor.js';
+import { veRecibos, abrirRecibos, porEnviar } from '../servidor.js';
 import { h, money, num, uid, norm, icono, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias, enBoton, esRegalable } from '../util.js';
 
 const vacio = () => ({ lineas: [], descuento: null, clienteId: null, clienteNombre: '', tipoPedido: null, nota: '', cuentaId: null, cuentaNombre: '', iva: false, plazo: null, sucursalId: null, mostrador: 1 });
@@ -643,45 +644,16 @@ export default {
       root.firstChild.classList.remove('ver-ticket'); pintarChips(); pintarProductos(); pintarTicket();
     }
     function mostrarRecibo(venta) {
-      const texto = textoRecibo(venta, cfg);
-      const nodo = ticketNodo(venta, cfg);
-      const nombre = `recibo-${venta.folio}.png`, jefe = esJefe(cfg, ctx.usuario);
-      /** Manda el ticket como imagen. En el celular abre el menú de compartir (ahí se elige WhatsApp u otra app). */
-      async function enviarImagen(titulo, aWhatsApp) {
-        let archivo = null;
-        try { archivo = new File([await ticketImagen(nodo)], nombre, { type: 'image/png' }); } catch { /* sin imagen: se manda texto */ }
-        try {
-          if (archivo && navigator.canShare?.({ files: [archivo] })) { await navigator.share({ files: [archivo], title: titulo, text: `${cfg.app.negocio.nombre} · Recibo #${venta.folio}` }); return; }
-          if (!archivo && navigator.share) { await navigator.share({ title: titulo, text: texto }); return; }
-        } catch (e) { if (e?.name === 'AbortError') return; }
-        // Computadora: se guarda la imagen para adjuntarla
-        if (archivo) { const a = h('a', { href: URL.createObjectURL(archivo), download: nombre }); document.body.append(a); a.click(); a.remove(); toast('Imagen del ticket guardada: adjúntala en el chat', 'ok'); }
-        else { await navigator.clipboard?.writeText(texto); toast('Recibo copiado: pégalo donde quieras', 'ok'); }
-        if (aWhatsApp) {
-          const c = venta.clienteId ? await db.obtener('clientes', venta.clienteId) : null;
-          const tel = String(c?.telefono || '').replace(/\D/g, '').slice(-10);
-          window.open(`https://wa.me/${tel ? '52' + tel : ''}`, '_blank', 'noopener');
-        }
-      }
-      const pideEnvio = conexion() && conexion().rol !== 'administrador';
-      async function pedirWhatsApp() {
-        const c = venta.clienteId ? await db.obtener('clientes', venta.clienteId) : null, tel = String(c?.telefono || '').replace(/\D/g, '').slice(-10);
-        if (tel.length !== 10) { toast('El cliente no tiene teléfono registrado', 'error'); return false; }
-        try {
-          const llego = await pedirEnvio({ ...venta, clienteNombre: c.nombre }, tel, await ticketImagen(nodo));
-          toast(llego ? 'Listo: el administrador lo enviará por WhatsApp' : 'Sin internet: se pedirá solo al volver la conexión', llego ? 'ok' : 'aviso');
-        } catch (e) { toast(e.message, 'error'); return false; }
-        irAInicio();
-      }
+      const nodo = ticketNodo(venta, cfg), jefe = esJefe(cfg, ctx.usuario);
       abrirModal({
         titulo: venta.estado === 'pendiente' ? 'Anticipo registrado ✅' : 'Venta registrada ✅',
         cuerpo: h('div', {}, venta.cambio ? h('div', { class: 'cobro-total cambio' }, 'Cambio', h('strong', {}, money(venta.cambio))) : null, nodo),
         // El vendedor no manda nada al cliente: su equipo no tiene el número del negocio
         acciones: [
           // Con servidor, solo el aparato del administrador abre WhatsApp; los demás le piden el envío
-          pideEnvio ? { texto: 'Pedir WhatsApp', onClick: pedirWhatsApp } : jefe && { texto: 'WhatsApp', onClick: async () => { await enviarImagen(`Recibo #${venta.folio}`, true); irAInicio(); } },
+          pideEnvio() ? { texto: 'Pedir WhatsApp', onClick: async () => { if (await pedirWhatsApp(cfg, venta) === false) return false; irAInicio(); } } : jefe && { texto: 'WhatsApp', onClick: async () => { await enviarTicket(cfg, venta, true); irAInicio(); } },
           { texto: '🖨 Imprimir', onClick: () => { imprimirNodo(ticketNodo(venta, cfg)); irAInicio(); } },
-          jefe ? { texto: 'Compartir', clase: 'primario', onClick: async () => { await enviarImagen(`Recibo #${venta.folio}`, false); irAInicio(); } } : { texto: 'Listo', clase: 'primario', onClick: () => irAInicio() },
+          jefe ? { texto: 'Compartir', clase: 'primario', onClick: async () => { await enviarTicket(cfg, venta, false); irAInicio(); } } : { texto: 'Listo', clase: 'primario', onClick: () => irAInicio() },
         ].filter(Boolean),
       });
     }

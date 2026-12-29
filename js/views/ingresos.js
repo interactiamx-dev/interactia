@@ -8,6 +8,8 @@ import { h, money, fmtFecha, navMostrador } from '../util.js';
 
 const PERIODOS = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['semana', 'Esta semana'], ['mes', 'Este mes'], ['personalizado', 'Fechas…']];
 const estado = { periodo: 'hoy', desde: '', hasta: '', suc: null };
+// Al entrar siempre abre en Hoy (es para el corte); si solo se refrescan los datos, se queda en lo que estaba
+addEventListener('hashchange', () => { estado.periodo = 'hoy'; });
 const linea = (t, v, cls = '') => h('div', { class: 'tot ' + cls }, h('span', {}, t), h('strong', {}, v));
 
 export default {
