@@ -2,8 +2,8 @@
 import * as db from './db.js';
 import { anularVenta, cobrarSaldo } from './servicios.js';
 import { abrirCobro, contactoIconos } from './cobro.js';
-import { tablaGraduacion } from './views/clientes.js';
-import { ticketNodo, imprimirNodo, textoRecibo, ticketImagen, nombrePago, etiquetaRecargo } from './ticket.js';
+import { expediente } from './views/clientes.js';
+import { ticketNodo, imprimirNodo, enlacePapel, textoRecibo, ticketImagen, nombrePago, etiquetaRecargo } from './ticket.js';
 import { sesion, esJefe, puedeVerRegistro } from './acceso.js';
 import { conexion, pedirEnvio } from './servidor.js';
 import { h, money, num, abrirModal, confirmar, toast, fmtFecha } from './util.js';
@@ -36,14 +36,14 @@ export async function pedirWhatsApp(cfg, venta) {
   if (tel.length !== 10) { toast('El cliente no tiene teléfono registrado', 'error'); return false; }
   try {
     const llego = await pedirEnvio({ ...venta, clienteNombre: c.nombre }, tel, await ticketImagen(ticketNodo(venta, cfg)));
-    toast(llego ? 'Listo: el administrador lo enviará por WhatsApp' : 'Sin internet: se pedirá solo al volver la conexión', llego ? 'ok' : 'aviso');
+    toast(llego ? 'Listo: el administrador o el dueño lo enviará por WhatsApp' : 'Sin internet: se pedirá solo al volver la conexión', llego ? 'ok' : 'aviso');
   } catch (e) { toast(e.message, 'error'); return false; }
 }
 
 function abrirTicket(cfg, v) {
   const sigue = (f) => async () => { await f(); return false; }; // el ticket se queda abierto
   // El vendedor no manda nada al cliente: su equipo no tiene el número del negocio
-  abrirModal({ titulo: `Ticket #${v.folio}`, cuerpo: ticketNodo(v, cfg), acciones: [
+  abrirModal({ titulo: `Ticket #${v.folio}`, cuerpo: h('div', {}, ticketNodo(v, cfg), enlacePapel()), acciones: [
     pideEnvio() ? { texto: 'Pedir WhatsApp', clase: 'primario', onClick: sigue(() => pedirWhatsApp(cfg, v)) } : jefeAqui(cfg) && { texto: 'WhatsApp', onClick: sigue(() => enviarTicket(cfg, v, true)) },
     jefeAqui(cfg) && { texto: 'Compartir', clase: pideEnvio() ? '' : 'primario', onClick: sigue(() => enviarTicket(cfg, v, false)) },
     { texto: '🖨 Imprimir', onClick: sigue(() => imprimirNodo(ticketNodo(v, cfg))) },
@@ -73,24 +73,25 @@ export async function abrirVenta(cfg, id, alCambiar = () => {}) {
     try { await anularVenta(v.id, tipo); } catch (e) { return toast(e.message, 'error'); }
     toast(listo, 'ok'); m.cerrar(); alCambiar();
   };
-  const descuento = v.descuento - (v.regalos || 0), tabla = tablaGraduacion(c?.graduacion);
+  const descuento = v.descuento - (v.regalos || 0), otroNombre = c?.nombre || v.clienteNombre || v.cuentaNombre;
 
   const cuerpo = h('div', { class: 'recibo-actual' },
     v.sobrepago ? h('p', { class: 'nota-aviso' }, `⚠️ Este saldo se cobró en dos celulares a la vez. Sobran ${money(v.sobrepago)}: revisa si hay que devolverlos.`) : null,
-    h('div', { class: 'ra-suc' }, v.sucursal ? h('div', { class: 'ra-suc-sel' }, '📍 ' + v.sucursal) : null, h('div', { class: 'sub' }, [fmtFecha(v.fecha), v.empleado && 'Vendió ' + v.empleado].filter(Boolean).join(' · ')),
+    h('div', { class: 'ra-suc' }, v.sucursal ? h('div', { class: 'ra-suc-sel' }, '📍 ' + v.sucursal) : null, h('div', { class: 'sub' }, [`Recibo #${v.folio}`, fmtFecha(v.fecha), v.empleado && 'Vendió ' + v.empleado].filter(Boolean).join(' · ')),
       v.estado === 'completada' ? null : h('strong', { class: 'texto-aviso' }, { pendiente: 'ANTICIPO', reembolsada: 'REEMBOLSADO', cancelada: 'CANCELADO' }[v.estado])),
-    h('div', { class: 'ra-cliente' }, h('div', { class: 'ra-cols' },
-      h('div', {}, h('div', { class: 'ra-et' }, 'Cliente'), h('strong', {}, c?.nombre || nombreDe(v)),
+    c ? h('div', { class: 'ra-cliente' }, h('div', { class: 'ra-cols' },
+      h('div', {},
         c?.edad ? h('div', {}, c.edad + ' años') : null,
         contactoIconos(c?.telefono, jefe),
         c?.diabetes || c?.hipertension ? h('div', { class: 'ra-et' }, [c.diabetes && 'Diabetes', c.hipertension && 'Hipertensión'].filter(Boolean).join(' · ')) : null),
       par ? h('div', {}, h('div', { class: 'ra-et' }, par.relacion || 'Acompañante'), h('strong', {}, par.acompanante || ''), par.telefono ? h('div', {}, par.telefono) : null) : null),
-      c?.notas ? h('p', { class: 'sub' }, c.notas) : null),
-    tabla ? [h('div', { class: 'ra-et', style: { margin: '.6rem 1rem 0' } }, 'Graduación actual del cliente'), tabla] : null,
+      c.notas ? h('p', { class: 'sub' }, '📝 ' + c.notas) : null,
+      expediente(cfg, c, () => { m.cerrar(); alCambiar(); abrirVenta(cfg, id, alCambiar); })) : null,
     h('div', { class: 'ra-lineas' }, [...v.lineas].sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99)).filter((l) => l.precio > 0).map((l) => h('div', { class: 'ra-linea' },
       h('span', {}, (l.cantidad !== 1 ? `${num(l.cantidad)} × ` : '') + l.nombre, l.regalo ? h('div', { class: 'regalo' }, `${l.nombre} de regalo −${money(l.subtotal)}`) : null, l.nota ? h('div', { class: 'sub' }, l.nota) : null), h('span', {}, money(l.subtotal))))),
     h('div', { class: 'ra-totales' },
       descuento ? sub('Descuento', '−' + money(descuento)) : null,
+      (v.impuestos || []).filter((x) => x.modo !== 'incluido' && x.monto).map((x) => sub(`${x.nombre} ${x.tasa}%`, '+' + money(x.monto))),
       v.recargo ? sub(etiquetaRecargo(v), '+' + money(v.recargo)) : null,
       h('div', { class: 'ra-total' }, h('span', {}, 'Total'), h('strong', {}, money(v.total))),
       v.pagos.map((p) => sub(`${nombrePago(p)} · ${fmtFecha(p.fecha || v.fecha)}`, money(p.monto))),
@@ -104,7 +105,7 @@ export async function abrirVenta(cfg, id, alCambiar = () => {}) {
         h('button', { class: 'btn peligro', type: 'button', onclick: () => anular('reembolsada', `El cliente devolvió todo el recibo #${v.folio}. Se regresan los productos al inventario. ¿Reembolsar?`, 'Reembolsar', 'Recibo reembolsado. Entrega el dinero al cliente.') }, 'Reembolsar'),
         h('button', { class: 'btn peligro', type: 'button', onclick: () => anular('cancelada', `Cancelar el recibo #${v.folio} lo quita de los reportes (para errores o pruebas). No se puede deshacer. ¿Cancelar?`, 'Cancelar recibo', 'Recibo cancelado') }, 'Cancelar recibo'))) : null);
 
-  const m = abrirModal({ titulo: `Recibo #${v.folio}`, cuerpo, acciones: [
+  const m = abrirModal({ titulo: otroNombre || `Recibo #${v.folio}`, cuerpo, acciones: [
     { texto: 'Cerrar' },
     { texto: '🧾 Ver ticket', clase: v.estado === 'pendiente' ? '' : 'primario', onClick: () => { abrirTicket(cfg, v); return false; } },
     v.estado === 'pendiente' ? { texto: 'Cobrar saldo', clase: 'primario', onClick: () => {

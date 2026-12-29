@@ -23,7 +23,7 @@ export async function cargarConfig() {
   if (rolesPropios && Object.entries(rolesPropios).some(([k, r]) => k !== 'administrador' && /admin/i.test(r?.nombre || ''))) delete ui.roles.administrador;
   if (rolesPropios) ui.roles = { ...ui.roles, ...rolesPropios, dueno: ui.roles.dueno };
   app.sucursales = (await ajuste('sucursales', null)) || [];
-  const cfg = { app, ui, flujos, privacidad: avisos[await ajuste('perfil', '')] || null };
+  const perfil = await ajuste('perfil', ''), cfg = { app, ui, flujos, perfil, privacidad: avisos[perfil] || null };
   cfg.t = (clave, defecto) => ui.textos?.[clave] ?? defecto ?? clave;
   return cfg;
 }

@@ -54,6 +54,9 @@ export class Negocio extends DurableObject {
     try {
       const u = new URL(req.url), t = u.pathname.match(/^\/t\/([\w-]{32})(\.png)?$/);
       if (t && ['GET', 'HEAD'].includes(req.method)) return this.ticket(t[1], !!t[2], u);
+      // Desde la notificación no hay clave a la mano: el enlace (imposible de adivinar) basta para marcarlo como enviado
+      const te = req.method === 'POST' && u.pathname.match(/^\/t\/([\w-]{32})\/enviado$/);
+      if (te) { this.marcarEnviado('ticket', te[1]); return new Response(null, { status: 204 }); }
       exige(Number(req.headers.get('Content-Length') || 0) < 1.6e6, 'Demasiado grande', 413);
       const r = await this.ruta(req, `${req.method} ${u.pathname}`, u);
       return Response.json(r ?? { ok: true }, { headers: { 'Cache-Control': 'no-store' } });
@@ -129,7 +132,7 @@ export class Negocio extends DurableObject {
       }
     }
     const env = r.match(/^POST \/recibos\/([\w-]{12})\/enviado$/);
-    if (env) { await this.quien(req, 'dueno', 'administrador'); this.sql.exec("UPDATE recibos SET enviado=?, cliente='', telefono='' WHERE id=? AND enviado IS NULL", Date.now(), env[1]); return; }
+    if (env) { const a = await this.quien(req, 'dueno', 'administrador'); this.marcarEnviado('id', env[1], a.id); return; }
     const prueba = r.match(/^POST \/aparatos\/([\w-]{12})\/probar$/);
     if (prueba) {
       await this.quien(req, 'dueno'); const a = this.uno('SELECT id, sus FROM aparatos WHERE id=?', prueba[1]);
@@ -154,15 +157,21 @@ export class Negocio extends DurableObject {
     exige(this.uno('SELECT COUNT(*) n FROM recibos').n < 2000, 'Hay demasiados recibos guardados', 429);
     const f = { id: azar(9), ticket: azar(24), folio, total: b.total, cliente, telefono: tel, sucursal: String(b.sucursal || '').slice(0, 60), empleado: String(b.empleado || a.nombre).slice(0, 60) };
     this.sql.exec('INSERT INTO recibos VALUES (?,?,?,?,?,?,?,?,?,?,NULL,?)', f.id, clave, f.ticket, folio, b.total, cliente, tel, f.sucursal, f.empleado, Date.now(), img.buffer);
-    // Avisa al administrador; si no hay ninguno con avisos activos, al dueño
-    const con = (rol) => this.sql.exec('SELECT id, sus FROM aparatos WHERE rol=? AND sus IS NOT NULL', rol).toArray();
-    let para = con('administrador'); if (!para.length) para = con('dueno');
-    const avisados = await this.avisar(para, { tipo: 'recibo', id: f.id, cliente, telefono: tel, folio, total: b.total, sucursal: f.sucursal, empleado: f.empleado, negocio: this.conf('negocio'), enlace: `${u.origin}/t/${f.ticket}` });
+    // Avisa al administrador y al dueño: lo manda cualquiera de los dos
+    const avisados = await this.avisar(this.jefes(a.id), { tipo: 'recibo', id: f.id, cliente, telefono: tel, folio, total: b.total, sucursal: f.sucursal, empleado: f.empleado, negocio: this.conf('negocio'), enlace: `${u.origin}/t/${f.ticket}` });
     return { id: f.id, avisados };
+  }
+  /** Aparatos del dueño y del administrador que reciben avisos, menos el que lo hizo. */
+  jefes(menos = '') { return this.sql.exec("SELECT id, sus FROM aparatos WHERE rol IN ('dueno','administrador') AND sus IS NOT NULL AND id<>?", menos).toArray(); }
+  /** Uno lo mandó: se borran los datos del cliente y a los demás se les quita de la lista y de la notificación. */
+  marcarEnviado(campo, valor, de = '') {
+    const f = this.uno(`SELECT id FROM recibos WHERE ${campo === 'id' ? 'id' : 'ticket'}=? AND enviado IS NULL`, valor); if (!f) return;
+    this.sql.exec("UPDATE recibos SET enviado=?, cliente='', telefono='' WHERE id=?", Date.now(), f.id);
+    this.ctx.waitUntil(this.avisar(this.jefes(de), { tipo: 'recibo-enviado', id: f.id }));
   }
   /** Cada venta le llega al dueño y al administrador, menos al aparato que la hizo. Muchas juntas (volvió el internet) van en un solo aviso. */
   async avisarVentas(a, avisos) {
-    const para = this.sql.exec("SELECT id, sus FROM aparatos WHERE rol IN ('dueno','administrador') AND sus IS NOT NULL AND id<>?", a.id).toArray();
+    const para = this.jefes(a.id);
     if (!para.length) return;
     if (avisos.length > 3) return this.avisar(para, { tipo: 'ventas', n: avisos.length, monto: avisos.reduce((s, x) => s + x.monto, 0), sucursal: [...new Set(avisos.map((x) => x.sucursal).filter(Boolean))].join(' y '), id: avisos[0].id });
     for (const x of avisos) await this.avisar(para, x);

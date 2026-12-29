@@ -1,5 +1,5 @@
 // Permite usar Interactia sin internet: guarda una copia de la aplicación en el equipo.
-const VERSION = 'interactia-v0.9.76';
+const VERSION = 'interactia-v0.9.77';
 const BASE = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/db.js', 'js/config.js', 'js/calc.js', 'js/util.js', 'js/servicios.js', 'js/ticket.js', 'js/venta_completa.js', 'js/acceso.js', 'js/respaldo.js', 'js/perfil.js', 'js/imagen.js', 'js/drive.js', 'js/sinc.js', 'js/existencias.js', 'js/turnos.js', 'js/comisiones.js', 'js/atras.js', 'js/views/caja.js', 'js/views/ingresos.js', 'js/drive_api.js', 'js/cobro.js', 'js/transferencia.js', 'js/qr.js', 'js/recordatorios.js', 'js/aviso_pagos.js', 'js/servidor.js', 'js/variantes.js',
@@ -45,8 +45,8 @@ self.addEventListener('periodicsync', (e) => {
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data.json(); } catch { /* vacío */ }
   e.waitUntil((async () => {
-    if (d.tipo === 'recibo') {
-      await self.AvisoPagos.mostrarRecibo(self.registration, d);
+    if (d.tipo === 'recibo' || d.tipo === 'recibo-enviado') {
+      await self.AvisoPagos[d.tipo === 'recibo' ? 'mostrarRecibo' : 'reciboEnviado'](self.registration, d);
       for (const v of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) v.postMessage('recibo-nuevo');
     } else if (d.tipo === 'venta' || d.tipo === 'ventas') {
       await self.AvisoPagos.mostrarVenta(self.registration, d);
@@ -59,7 +59,13 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const wa = e.notification.data?.wa;
   e.waitUntil((async () => {
-    if (e.action === 'wa' && wa) return self.clients.openWindow(wa);
+    if (e.action === 'wa' && wa) {
+      // Al abrir WhatsApp queda como enviado: se quita de la lista y al otro (dueño o administrador)
+      const enlace = e.notification.data.enlace, marca = enlace && fetch(enlace + '/enviado', { method: 'POST', mode: 'no-cors', keepalive: true }).catch(() => {});
+      await self.clients.openWindow(wa); await marca;
+      for (const v of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) v.postMessage('recibo-nuevo');
+      return;
+    }
     const v = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))[0];
     const que = e.notification.data?.recibos ? 'recibos' : e.notification.data?.ventas ? 'ventas' : 'pagos';
     if (v) { v.postMessage('ver-' + que); return v.focus(); }

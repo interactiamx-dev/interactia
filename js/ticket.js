@@ -1,5 +1,5 @@
 // Recibo (ticket) en pantalla y para imprimir.
-import { h, money, fmtFecha, num } from './util.js';
+import { h, money, fmtFecha, num, abrirModal } from './util.js';
 
 export function ticketNodo(v, cfg) {
   const n = cfg.app.negocio;
@@ -52,10 +52,30 @@ export function ticketNodo(v, cfg) {
     h('div', { class: 'tk-centro' }, v.cotizacion ? '' : n.pie_ticket || ''));
 }
 
-export function imprimirNodo(nodo) {
+// Papel de la impresora de tickets de este aparato: 58 u 80 mm. Se pregunta la primera vez que se imprime.
+const PAPEL = 'interactia_papel', papel = () => (['58', '80'].includes(localStorage.getItem(PAPEL)) ? Number(localStorage.getItem(PAPEL)) : null);
+const rotulo = () => (papel() ? `🖨 Papel: ${papel()} mm · Cambiar` : '🖨 Elegir papel: 58 u 80 mm');
+export const elegirPapel = () => new Promise((res) => {
+  let hecho = false; const fin = (mm) => { if (!hecho) { hecho = true; if (mm) { localStorage.setItem(PAPEL, mm); document.querySelectorAll('.tk-papel button').forEach((b) => { b.textContent = rotulo(); }); } res(mm); } };
+  const m = abrirModal({ titulo: 'Papel de tu impresora', cuerpo: h('div', { class: 'lista' }, h('p', { class: 'sub' }, 'Mide el ancho del rollo. Se guarda en este aparato y puedes cambiarlo en “Ver ticket”.'),
+    [[58, 'Rollo angosto'], [80, 'Rollo ancho']].map(([mm, t]) => h('button', { class: 'fila-lista' + (papel() === mm ? ' actual' : ''), type: 'button', onclick: () => { fin(mm); m.cerrar(); } }, h('div', { class: 'crece' }, h('strong', {}, `${mm} mm`), h('div', { class: 'sub' }, t))))), acciones: [{ texto: 'Cancelar', onClick: () => fin(null) }] });
+  new MutationObserver((_, o) => { if (!m.el.isConnected) { o.disconnect(); fin(null); } }).observe(document.body, { childList: true }); // la × o el gesto de regresar
+});
+/** Renglón "Papel: 58 mm · Cambiar". */
+export function enlacePapel() {
+  return h('div', { class: 'tk-papel' }, h('button', { class: 'btn-enlace', type: 'button', onclick: () => elegirPapel() }, rotulo()));
+}
+
+/** Imprime el ticket en una hoja del ancho del rollo y del largo justo del ticket. */
+export async function imprimirNodo(nodo) {
+  const mm = papel() || await elegirPapel(); if (!mm) return;
   let zona = document.getElementById('zona-impresion');
   if (!zona) { zona = h('div', { id: 'zona-impresion' }); document.body.append(zona); }
-  zona.replaceChildren(nodo.cloneNode(true));
+  zona.replaceChildren(nodo.cloneNode(true)); zona.className = `papel-${mm} midiendo`;
+  await Promise.all([...zona.querySelectorAll('img')].map((i) => i.decode?.().catch(() => {})));
+  const largo = Math.ceil(zona.getBoundingClientRect().height * 25.4 / 96) + 1; zona.className = `papel-${mm}`;
+  let hoja = document.getElementById('hoja-ticket'); if (!hoja) { hoja = h('style', { id: 'hoja-ticket' }); document.head.append(hoja); }
+  hoja.textContent = `@page { size: ${mm}mm ${Math.max(largo, mm + 1)}mm; margin: 0; }`; // más larga que ancha, para que no salga acostada
   document.body.classList.add('imprimiendo');
   const limpiar = () => { document.body.classList.remove('imprimiendo'); zona.replaceChildren(); };
   window.addEventListener('afterprint', limpiar, { once: true });

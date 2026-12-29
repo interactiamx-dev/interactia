@@ -55,13 +55,13 @@ try {
   paso('el dueño puede mandar un aviso de prueba a cada aparato');
 
   await ana.vender(); await ana.foto('vendedor'); assert.equal(await ana.locator('.modal .btn:text-is("WhatsApp"), .modal .btn:text-is("Compartir")').count(), 0);
-  await ana.click('.modal .btn:text-is("Pedir WhatsApp")'); await ana.waitForSelector('text=el administrador lo enviará por WhatsApp');
-  await hasta(async () => llegaron.length >= 3); assert.deepEqual([...llegaron].sort(), ['Adi', 'Adi', 'Gus']); // la venta a los dos; el envío solo al administrador
+  await ana.click('.modal .btn:text-is("Pedir WhatsApp")'); await ana.waitForSelector('text=el administrador o el dueño lo enviará por WhatsApp');
+  await hasta(async () => llegaron.length >= 4); assert.deepEqual([...llegaron].sort(), ['Adi', 'Adi', 'Gus', 'Gus']); // la venta y el envío, a los dos
   assert.equal(await ana.locator('.pend-btn.enviar').count(), 0);
   await ana.evaluate(() => { location.hash = '#reportes'; }); await ana.click('.vista .fila-lista'); await ana.click('.modal .btn:text-is("🧾 Ver ticket")'); await ana.waitForSelector('.modal .ticket');
   assert.deepEqual(await ana.locator('.modal').last().locator('.modal-acciones .btn').allInnerTexts(), ['Pedir WhatsApp', '🖨 Imprimir', 'Cerrar']); await ana.foto('ticket-vendedor');
   await ana.locator('.modal').last().locator('.btn:text-is("Cerrar")').click(); await ana.locator('.modal').last().locator('.btn:text-is("Cerrar")').click(); await ana.evaluate(() => { location.hash = '#venta'; });
-  paso('el vendedor pide el envío y el aviso le llega solo al administrador');
+  paso('el vendedor pide el envío y el aviso le llega al administrador y al dueño');
 
   // Llega el aviso al celular del administrador (como lo entrega Android)
   const [r] = await adi.evaluate(async () => { const s = await import('/js/servidor.js'); await s.refrescarRecibos(); return s.porEnviar; });
@@ -78,21 +78,31 @@ try {
   if (process.env.FOTOS) { const t = await adi.context().newPage(); await t.goto(r.enlace); await t.screenshot({ path: process.env.FOTOS + '/srv-ticket.png' }); await t.close(); await adi.bringToFront(); }
 
   await adi.evaluate(() => { location.hash = '#venta'; }); await adi.click('.pend-btn.enviar'); await adi.waitForSelector('.por-enviar:has-text("Ale Prueba")'); await adi.foto('lista');
+  await gus.evaluate(() => { location.hash = '#venta'; }); await gus.evaluate(async () => (await import('/js/servidor.js')).refrescarRecibos()); await gus.click('.pend-btn.enviar'); await gus.waitForSelector('.por-enviar:has-text("Ale Prueba")');
   await adi.click('.por-enviar .btn:text-is("Ver ticket")'); assert.equal(await adi.evaluate(() => window.abierto), r.enlace);
   await adi.evaluate(() => document.querySelector('.menu-accion').click()); await adi.waitForSelector('.pin'); assert.equal(await adi.locator('.modal-fondo').count(), 0);
   for (const n of '2222') await adi.click(`.pin-teclado button[aria-label="${n}"]`); await adi.waitForSelector('.pin', { state: 'detached' }); await adi.click('.pend-btn.enviar');
   paso('al bloquearse no queda ninguna ventana encima del PIN; Ver ticket abre el recibo');
   await adi.click('.por-enviar .btn:text-is("Enviar WhatsApp")'); assert.match(await adi.evaluate(() => window.abierto), /^https:\/\/wa\.me\/522290000000/);
-  await adi.click('.por-enviar .btn:text-is("Ya lo envié")'); await adi.waitForSelector('text=No hay recibos por enviar'); assert.equal((await avisos()).length, 0); await adi.click('.modal .btn:text-is("Cerrar")');
+  await adi.waitForSelector('.por-enviar:has-text("✓ Enviado")'); await adi.waitForFunction(() => !document.querySelector('.pend-btn.enviar')); assert.ok(await hasta(async () => (await avisos()).length === 0)); await adi.foto('enviado');
+  // Al dueño se le quita (el aviso del servidor despierta a su app)
+  await gus.evaluate(async () => (await import('/js/servidor.js')).refrescarRecibos()); await gus.waitForSelector('text=No hay recibos por enviar'); await gus.click('.modal .btn:text-is("Cerrar")');
+  await adi.click('.modal .btn:text-is("Cerrar")');
   assert.equal(await adi.locator('.pend-btn.enviar').count(), 0);
-  paso('Recibos por enviar: se manda, se marca y desaparecen la fila y la notificación');
+  paso('Recibos por enviar: al tocar Enviar WhatsApp se quita del administrador y del dueño');
+  // En el celular del otro: la notificación pierde el botón
+  await cdp.send('ServiceWorker.deliverPushMessage', { origin: base, registrationId: reg, data: JSON.stringify({ tipo: 'recibo', negocio: 'MX Óptica', ...r, id: 'otroRecibo12' }) }); assert.ok(await hasta(async () => (await avisos()).length === 1));
+  await cdp.send('ServiceWorker.deliverPushMessage', { origin: base, registrationId: reg, data: JSON.stringify({ tipo: 'recibo-enviado', id: 'otroRecibo12' }) });
+  assert.ok(await hasta(async () => (await avisos())[0]?.t === '✓ Ya se envió · Ale Prueba')); assert.deepEqual((await avisos()).map((x) => [x.a, x.wa]), [[[], undefined]]);
+  await adi.evaluate(async () => { for (const x of await (await navigator.serviceWorker.ready).getNotifications()) x.close(); }); llegaron.length = 0;
+  paso('si el otro ya lo mandó, la notificación dice "Ya se envió" y se queda sin botón');
 
   // Sin internet
-  await ana.context().setOffline(true); await ana.vender(); await ana.click('.modal .btn:text-is("Pedir WhatsApp")'); await ana.waitForSelector('text=Sin internet'); assert.equal(llegaron.length, 3);
-  await ana.context().setOffline(false); assert.ok(await hasta(() => llegaron.length === 6)); assert.equal(await ana.evaluate(async () => (await (await import('/js/db.js')).ajuste('cola_recibos', [])).length), 0);
+  await ana.context().setOffline(true); await ana.vender(); await ana.click('.modal .btn:text-is("Pedir WhatsApp")'); await ana.waitForSelector('text=Sin internet'); assert.equal(llegaron.length, 0);
+  await ana.context().setOffline(false); assert.ok(await hasta(() => llegaron.length === 4)); assert.equal(await ana.evaluate(async () => (await (await import('/js/db.js')).ajuste('cola_recibos', [])).length), 0);
   paso('sin internet la solicitud se guarda y sale sola al volver, sin duplicarse');
 
-  await gus.vender(); await gus.click('.modal .btn:text-is("Pedir WhatsApp")'); assert.ok(await hasta(() => llegaron.length === 8)); assert.deepEqual(llegaron.slice(6), ['Adi', 'Adi']); // su propia venta no le avisa a él
+  await gus.vender(); await gus.click('.modal .btn:text-is("Pedir WhatsApp")'); assert.ok(await hasta(() => llegaron.length === 6)); assert.deepEqual(llegaron.slice(4), ['Adi', 'Adi']); // su propia venta no le avisa a él
   await adi.vender(); assert.equal(await adi.locator('.modal .btn:text-is("WhatsApp")').count(), 1); assert.equal(await adi.locator('.modal .btn:text-is("Pedir WhatsApp")').count(), 0);
   paso('el dueño también lo pide; el administrador lo manda directo');
 

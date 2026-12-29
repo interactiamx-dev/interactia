@@ -104,13 +104,15 @@ input.grande { font-size:1.4rem; text-align:right; }
 
 /* Ticket */
 .ticket { font:13px/1.35 ui-monospace,Menlo,Consolas,monospace; background:#fff; border:1px dashed var(--borde); padding:.8rem; max-width:340px; margin:.5rem auto; color:#000; }
-.ticket hr { border:0; border-top:1px dashed #888; margin:.4rem 0; } .tk-fila { display:flex; justify-content:space-between; gap:.6rem; } .tk-fila span:first-child { word-break:break-word; }
+.ticket hr { border:0; border-top:1px dashed #888; margin:.4rem 0; } .tk-fila { display:flex; justify-content:space-between; gap:.6rem; } .tk-fila span:first-child { overflow-wrap:break-word; } .tk-fila strong { text-align:right; }
 .tk-centro { text-align:center; } .tk-total { font-weight:800; font-size:1.1em; } .tk-nota { color:#444; padding-left:1rem; } .tk-estado { text-align:center; font-weight:800; border:2px solid #000; margin:.3rem 0; }
-#zona-impresion { display:none; }
+#zona-impresion { display:none; } #zona-impresion.midiendo { display:block; position:absolute; left:-9999px; top:0; } .tk-papel { text-align:center; }
+/* El rollo de 58 mm imprime 48 mm; el de 80 mm, 72 mm */
+#zona-impresion { box-sizing:border-box; padding:2mm 0 4mm; } #zona-impresion.papel-58 { width:58mm; } #zona-impresion.papel-80 { width:80mm; } #zona-impresion .ticket { border:0; max-width:none; margin:0 auto; padding:0; }
+#zona-impresion.papel-58 .ticket { width:48mm; font-size:9px; } #zona-impresion.papel-80 .ticket { width:72mm; font-size:13px; } #zona-impresion.papel-58 .tk-logo { max-width:80%; }
 @media print {
   body.imprimiendo #app, body.imprimiendo .modal-fondo, body.imprimiendo #toasts { display:none !important; }
-  body.imprimiendo #zona-impresion { display:block; } body.imprimiendo .ticket { border:0; max-width:none; width:72mm; margin:0; padding:0; }
-  @page { margin:4mm; }
+  body.imprimiendo #zona-impresion { display:block; } body.imprimiendo, html:has(body.imprimiendo) { height:auto; min-height:0; margin:0; padding:0; background:#fff; overflow:visible; }
 }
 .cuadricula .vacio { grid-column:1/-1; }
 
@@ -321,3 +323,4 @@ input.grande { font-size:1.4rem; text-align:right; }
 .nota-aviso { background:var(--aviso-fondo); color:var(--aviso-texto); padding:.6rem .8rem; border-radius:var(--radio); }
 .grad-priv { display:flex; align-items:center; flex:none; } .grad-priv label { display:grid; place-items:center; min-width:40px; min-height:40px; cursor:pointer; } .grad-priv input { width:20px; height:20px; margin:0; accent-color:var(--acento); }
 .aviso-priv h3 { margin:.9rem 0 .2rem; font-size:1rem; } .aviso-priv h3:first-child { margin-top:0; } .aviso-priv p { margin:0; } .aviso-priv .sub { margin-top:1rem; }
+.expediente { margin-top:.6rem; } .expediente .ra-grad-tabla { width:100%; margin:.3rem 0 .6rem; } .expediente details { margin:.4rem 0 .6rem; } .expediente summary { cursor:pointer; padding:.5rem 0; font-weight:600; color:var(--acento); }
