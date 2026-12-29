@@ -6,8 +6,8 @@ import { totalesTicket, evaluarPagos, sugerenciasEfectivo } from '../calc.js';
 import { registrarVenta, cobrarSaldo, guardarCotizacion, cotizacionComoRecibo, limpiarCotizaciones } from '../servicios.js';
 import { reciboActual, abrirCobro } from '../cobro.js';
 import { enviarTicket, pedirWhatsApp, pideEnvio } from '../venta_completa.js';
-import { ticketNodo, imprimirNodo } from '../ticket.js';
-import { elegirClienteRecibo, abrirGraduacion } from './clientes.js';
+import { ticketNodo, imprimirNodo, enlacePapel } from '../ticket.js';
+import { elegirClienteRecibo, abrirGraduacion, conGraduacion } from './clientes.js';
 import { enlaceWhatsApp } from '../recordatorios.js';
 import { esJefe, puedeVerRegistro } from '../acceso.js';
 import { veRecibos, abrirRecibos, porEnviar } from '../servidor.js';
@@ -605,7 +605,7 @@ export default {
       const sinAdicion = carrito.lineas.some((l) => /monofocal/i.test(l.nombre));
       const pedir = () => abrirGraduacion(cfg, c.nombre, c.graduacion || null, async (g, privacidad) => {
         if (!tieneGrad(g)) { toast('Captura al menos esfera o cilindro de un ojo', 'error'); return setTimeout(pedir, 50); }
-        await db.guardar('clientes', { ...c, graduacion: g, ...(privacidad || c.privacidad ? { privacidad } : {}) }); toast('Graduación guardada', 'ok'); siguiente?.();
+        await db.guardar('clientes', { ...c, ...conGraduacion(c, g), ...(privacidad || c.privacidad ? { privacidad } : {}) }); toast('Graduación guardada', 'ok'); siguiente?.();
       }, { sinAdicion, privacidad: c.privacidad || null });
       pedir();
       return true;
@@ -647,10 +647,10 @@ export default {
       const nodo = ticketNodo(venta, cfg), jefe = esJefe(cfg, ctx.usuario);
       abrirModal({
         titulo: venta.estado === 'pendiente' ? 'Anticipo registrado ✅' : 'Venta registrada ✅',
-        cuerpo: h('div', {}, venta.cambio ? h('div', { class: 'cobro-total cambio' }, 'Cambio', h('strong', {}, money(venta.cambio))) : null, nodo),
+        cuerpo: h('div', {}, venta.cambio ? h('div', { class: 'cobro-total cambio' }, 'Cambio', h('strong', {}, money(venta.cambio))) : null, nodo, enlacePapel()),
         // El vendedor no manda nada al cliente: su equipo no tiene el número del negocio
         acciones: [
-          // Con servidor, solo el aparato del administrador abre WhatsApp; los demás le piden el envío
+          // Con servidor, solo el aparato del administrador abre WhatsApp aquí mismo; los demás piden el envío
           pideEnvio() ? { texto: 'Pedir WhatsApp', onClick: async () => { if (await pedirWhatsApp(cfg, venta) === false) return false; irAInicio(); } } : jefe && { texto: 'WhatsApp', onClick: async () => { await enviarTicket(cfg, venta, true); irAInicio(); } },
           { texto: '🖨 Imprimir', onClick: () => { imprimirNodo(ticketNodo(venta, cfg)); irAInicio(); } },
           jefe ? { texto: 'Compartir', clase: 'primario', onClick: async () => { await enviarTicket(cfg, venta, false); irAInicio(); } } : { texto: 'Listo', clase: 'primario', onClick: () => irAInicio() },

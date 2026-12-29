@@ -91,17 +91,28 @@ export let porEnviar = [];
 export async function refrescarRecibos() { porEnviar = await pedir('GET', '/recibos'); dispatchEvent(new Event('recibos-por-enviar')); }
 export async function abrirRecibos(cfg) {
   try { await refrescarRecibos(); } catch (e) { toast(e.message, 'error'); return; }
-  const abiertos = new Set(), cuerpo = h('div', { class: 'lista' });
-  const pintar = () => cuerpo.replaceChildren(...(porEnviar.length ? porEnviar.map((r) => h('div', { class: 'fila-lista estatica por-enviar' },
-    h('div', { class: 'crece' }, h('strong', {}, r.cliente), h('div', { class: 'sub' }, `Recibo #${r.folio} · ${money(r.total)}`), h('div', { class: 'sub' }, [r.sucursal, r.empleado, fmtFecha(r.creado)].filter(Boolean).join(' · '))),
-    h('div', { class: 'aviso-btns' },
-      h('button', { class: 'btn chico', type: 'button', onclick: () => window.open(r.enlace, '_blank', 'noopener') }, 'Ver ticket'),
-      h('button', { class: 'btn chico' + (abiertos.has(r.id) ? '' : ' primario'), type: 'button', onclick: () => { window.open(A.enlaceRecibo({ ...r, negocio: cfg.app.negocio.nombre }), '_blank', 'noopener'); abiertos.add(r.id); pintar(); } }, 'Enviar WhatsApp'),
-      h('button', { class: 'btn chico' + (abiertos.has(r.id) ? ' primario' : ''), type: 'button', onclick: async (e) => {
-        e.target.disabled = true;
-        try { await pedir('POST', `/recibos/${r.id}/enviado`); porEnviar = porEnviar.filter((x) => x.id !== r.id); (await navigator.serviceWorker?.ready)?.getNotifications({ tag: 'recibo-' + r.id }).then((l) => l.forEach((n) => n.close())); dispatchEvent(new Event('recibos-por-enviar')); } catch (er) { toast(er.message, 'error'); }
-        pintar();
-      } }, 'Ya lo envié')))) : [h('p', { class: 'vacio' }, 'No hay recibos por enviar.')]));
+  // Al tocar "Enviar WhatsApp" queda como enviado y se le quita al otro (dueño o administrador)
+  const hechos = new Map(), cuerpo = h('div', { class: 'lista' });
+  const enviar = async (r) => {
+    window.open(A.enlaceRecibo({ ...r, negocio: cfg.app.negocio.nombre }), '_blank', 'noopener');
+    if (hechos.has(r.id)) return;
+    hechos.set(r.id, r); pintar();
+    try {
+      await pedir('POST', `/recibos/${r.id}/enviado`); porEnviar = porEnviar.filter((x) => x.id !== r.id);
+      (await navigator.serviceWorker?.ready)?.getNotifications({ tag: 'recibo-' + r.id }).then((l) => l.forEach((n) => n.close())); dispatchEvent(new Event('recibos-por-enviar'));
+    } catch (er) { hechos.delete(r.id); pintar(); toast(er.message, 'error'); }
+  };
+  const pintar = () => {
+    const lista = [...hechos.values(), ...porEnviar.filter((r) => !hechos.has(r.id))];
+    cuerpo.replaceChildren(...(lista.length ? lista.map((r) => h('div', { class: 'fila-lista estatica por-enviar' },
+      h('div', { class: 'crece' }, h('strong', {}, r.cliente), h('div', { class: 'sub' }, `Recibo #${r.folio} · ${money(r.total)}`), h('div', { class: 'sub' }, [r.sucursal, r.empleado, fmtFecha(r.creado)].filter(Boolean).join(' · '))),
+      h('div', { class: 'aviso-btns' },
+        hechos.has(r.id) ? h('strong', { class: 'texto-ok' }, '✓ Enviado') : h('button', { class: 'btn chico', type: 'button', onclick: () => window.open(r.enlace, '_blank', 'noopener') }, 'Ver ticket'),
+        h('button', { class: 'btn chico' + (hechos.has(r.id) ? '' : ' primario'), type: 'button', onclick: () => enviar(r) }, hechos.has(r.id) ? 'Abrir otra vez' : 'Enviar WhatsApp')))) : [h('p', { class: 'vacio' }, 'No hay recibos por enviar.')]));
+  };
+  // Si el otro lo manda mientras la lista está abierta, desaparece de aquí
+  const alCambiar = () => { if (cuerpo.isConnected) pintar(); else removeEventListener('recibos-por-enviar', alCambiar); };
+  addEventListener('recibos-por-enviar', alCambiar);
   pintar(); abrirModal({ titulo: 'Recibos por enviar', cuerpo, acciones: [{ texto: 'Cerrar' }] });
 }
 

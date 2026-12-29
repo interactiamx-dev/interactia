@@ -5,7 +5,7 @@ import { esJefe } from './acceso.js';
 import { h, money, abrirModal, toast, aCentavos, importe, comasAlEscribir, icono } from './util.js';
 import { esTransferencia, abrirTransferencia } from './transferencia.js';
 import { evaluarPagos, totalConPlazo, recargoPlazo, admiteMeses } from './calc.js';
-import { abrirFormCliente, abrirGraduacion, tablaGraduacion } from './views/clientes.js';
+import { abrirFormCliente, abrirGraduacion, tablaGraduacion, conGraduacion } from './views/clientes.js';
 
 /** Icono de calendario con signo de pesos (pagos a meses). */
 export function iconoPlazos(tam = 24) {
@@ -61,7 +61,7 @@ export async function reciboActual(api) {
     const par = cliente?.parentesco;
     const sinAdicion = car().lineas.some((l) => /monofocal/i.test(l.nombre));
     const editarCliente = () => abrirFormCliente(cfg, cliente, async (c) => { car().clienteNombre = c.nombre; api.persistir(); api.cambio(); pintar(); }, { texto: 'Guardar', sinAdicion });
-    const editarGrad = () => abrirGraduacion(cfg, cliente.nombre, cliente.graduacion || null, async (g) => { await db.guardar('clientes', { ...cliente, graduacion: g }); toast('Graduación guardada', 'ok'); pintar(); }, { sinAdicion });
+    const editarGrad = () => abrirGraduacion(cfg, cliente.nombre, cliente.graduacion || null, async (g, privacidad) => { await db.guardar('clientes', { ...cliente, ...conGraduacion(cliente, g), ...(privacidad || cliente.privacidad ? { privacidad } : {}) }); toast('Graduación guardada', 'ok'); pintar(); }, { sinAdicion, privacidad: cliente.privacidad || null });
     const clienteBloque = h('div', { class: 'ra-cliente' + (cliente ? ' ra-tocable' : ''), role: cliente ? 'button' : null, tabindex: cliente ? 0 : null, 'aria-label': cliente ? 'Editar datos del paciente' : null, onclick: cliente ? editarCliente : null },
       cliente
         ? h('div', { class: 'ra-cols' },

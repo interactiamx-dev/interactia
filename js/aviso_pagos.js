@@ -32,8 +32,13 @@ self.AvisoPagos = (() => {
     return reg.showNotification(`Enviar recibo · ${r.cliente}`, {
       body: `Recibo #${r.folio}: ${dinero(r.total)}\n${[r.sucursal, r.empleado].filter(Boolean).join(' · ')}`,
       icon: 'icons/whatsapp.png', badge: 'icons/campana.png', tag: 'recibo-' + r.id, lang: 'es', vibrate: [200, 80, 200], requireInteraction: true,
-      data: { jefe: true, recibos: true, wa: enlaceRecibo(r) }, actions: [{ action: 'wa', title: 'Enviar WhatsApp', icon: 'icons/whatsapp.png' }],
+      data: { jefe: true, recibos: true, wa: enlaceRecibo(r), enlace: r.enlace }, actions: [{ action: 'wa', title: 'Enviar WhatsApp', icon: 'icons/whatsapp.png' }],
     });
+  }
+  /** Otro ya lo mandó: la notificación se queda sin botón, y sin sonar. Si ya no estaba, no se muestra nada. */
+  async function reciboEnviado(reg, r) {
+    const [n] = await reg.getNotifications({ tag: 'recibo-' + r.id }); if (!n) return;
+    return reg.showNotification(n.title.replace('Enviar recibo', '✓ Ya se envió'), { body: n.body, icon: 'icons/whatsapp.png', badge: 'icons/campana.png', tag: 'recibo-' + r.id, lang: 'es', silent: true, data: { jefe: true, recibos: true } });
   }
   /** Se vendió algo en otro celular: monto grande y, debajo, sucursal y quién vendió. Sin datos del cliente. */
   function mostrarVenta(reg, x) {
@@ -81,5 +86,5 @@ self.AvisoPagos = (() => {
       return n;
     } finally { d.close(); }
   }
-  return { programados, enlaceRecibo, mostrarRecibo, mostrarVenta, vencidos, enlace, mostrar, avisar, aPagar, hoy };
+  return { programados, enlaceRecibo, mostrarRecibo, reciboEnviado, mostrarVenta, vencidos, enlace, mostrar, avisar, aPagar, hoy };
 })();

@@ -37,6 +37,31 @@ export function resumenGraduacion(g) {
   return [ojo('OD', g.od), ojo('OI', g.oi)].filter(Boolean).join('   ');
 }
 
+/** Pone una graduación al cliente. Lo capturado el mismo día es corrección; si la que tenía es de otro día, se queda en su expediente. */
+export function conGraduacion(c, g) {
+  const vieja = c.graduacion, ojos = (x) => JSON.stringify(['od', 'oi'].map((o) => ['esf', 'cil', 'eje', 'add'].map((k) => x?.[o]?.[k] ?? null)));
+  if (!g || !lineasGraduacion(vieja).length) return { graduacion: g || vieja || null };
+  if (ojos(vieja) === ojos(g)) return { graduacion: { ...g, fecha: vieja.fecha || g.fecha } };
+  const dia = (x) => (x.fecha ? new Date(x.fecha).toDateString() : '');
+  return dia(vieja) === dia(g) ? { graduacion: g } : { graduacion: g, graduaciones: [vieja, ...(c.graduaciones || [])] };
+}
+/** Expediente del cliente: graduación actual con su fecha, las anteriores y los botones para actualizarlo (cualquier puesto). */
+export function expediente(cfg, c, alCambiar) {
+  const dia = (g) => (g?.fecha ? new Date(g.fecha).toLocaleDateString('es-MX', { dateStyle: 'medium' }) : 'sin fecha'), tabla = lineasGraduacion(c.graduacion).length ? tablaGraduacion(c.graduacion) : null, optica = !!tabla || ['optica', 'mxoptica'].includes(cfg.perfil);
+  const nueva = () => abrirGraduacion(cfg, c.nombre, null, async (g, privacidad) => {
+    if (!lineasGraduacion(g).length) { toast('Captura al menos un ojo', 'error'); return; }
+    const hoy = (await db.obtener('clientes', c.id)) || c; // lo más reciente, por si cambió en otro celular
+    await db.guardar('clientes', { ...hoy, ...conGraduacion(hoy, g), ...(privacidad || hoy.privacidad ? { privacidad } : {}) }); toast('Graduación guardada en su expediente', 'ok'); alCambiar();
+  }, { privacidad: c.privacidad || null });
+  const viejas = (c.graduaciones || []).filter((g) => lineasGraduacion(g).length);
+  return h('div', { class: 'expediente' },
+    tabla ? [h('div', { class: 'ra-et' }, `Graduación actual · ${dia(c.graduacion)}`), tabla] : null,
+    viejas.length ? h('details', {}, h('summary', {}, `Graduaciones anteriores (${viejas.length})`), viejas.map((g) => [h('div', { class: 'ra-et' }, dia(g)), tablaGraduacion(g)])) : null,
+    h('div', { class: 'fila-form' },
+      h('button', { class: 'btn chico', type: 'button', onclick: async () => abrirFormCliente(cfg, (await db.obtener('clientes', c.id)) || c, alCambiar, { edita: true }) }, '✎ Editar datos'),
+      optica ? h('button', { class: 'btn chico', type: 'button', onclick: nueva }, '+ Graduación nueva') : null));
+}
+
 /** Aviso de privacidad del negocio, para leerlo en pantalla. */
 export function verPrivacidad(cfg) {
   const a = cfg.privacidad;
@@ -221,7 +246,7 @@ export async function abrirFormCliente(cfg, cliente, alGuardar, opciones = {}) {
     if (conPar.checked && telAcomp.value && telAcomp.value.length !== 10) { telAcomp.focus(); toast('El teléfono del acompañante debe tener 10 dígitos', 'error'); return false; }
     const c = {
       ...base, nombre: n, edad: edad.value === '' ? null : Number(edad.value), telefono: tel.value,
-      diabetes: diab.checked, hipertension: hiper.checked, graduacion: grad, ...(privacidad || base.privacidad ? { privacidad } : {}), ...sucursalDe(suc, base),
+      diabetes: diab.checked, hipertension: hiper.checked, ...conGraduacion(base, grad), ...(privacidad || base.privacidad ? { privacidad } : {}), ...sucursalDe(suc, base),
       parentesco: conPar.checked ? { acompanante: acomp.value.trim(), telefono: telAcomp.value, relacion: relacion.value } : null,
     };
     await db.guardar('clientes', c);
@@ -230,7 +255,7 @@ export async function abrirFormCliente(cfg, cliente, alGuardar, opciones = {}) {
   }
 
   const modalCli = abrirModal({
-    titulo: 'Agregar cliente', accionTitulo: buscar,
+    titulo: opciones.edita ? 'Editar cliente' : 'Agregar cliente', accionTitulo: opciones.edita ? null : buscar,
     cuerpo: h('div', { class: 'formulario' },
       h('label', { class: 'campo' }, h('span', {}, 'Nombre'), nombre),
       h('div', { class: 'fila-2' }, h('label', { class: 'campo', style: { maxWidth: '7rem' } }, h('span', {}, 'Edad'), edad), h('label', { class: 'campo' }, h('span', {}, 'Teléfono'), tel)),
@@ -342,10 +367,10 @@ export default {
           h('p', {}, [c.telefono && '📞 ' + c.telefono, c.email && '✉️ ' + c.email].filter(Boolean).join('   ') || 'Sin datos de contacto'),
           eligeSucursal() ? h('p', { class: 'sub' }, deSucursal(c)) : null,
           c.edad ? h('p', {}, c.edad + ' años' + (c.diabetes ? ' · Diabetes' : '') + (c.hipertension ? ' · Hipertensión' : '')) : (c.diabetes || c.hipertension ? h('p', {}, [c.diabetes && 'Diabetes', c.hipertension && 'Hipertensión'].filter(Boolean).join(' · ')) : null),
-          c.graduacion && resumenGraduacion(c.graduacion) ? h('p', {}, '👓 ', resumenGraduacion(c.graduacion)) : null,
           c.privacidad ? h('p', { class: 'sub' }, `Aceptó el aviso de privacidad: ${fmtFecha(c.privacidad.fecha)}${c.privacidad.por ? ' · ' + c.privacidad.por : ''}`) : null,
           c.parentesco ? h('p', { class: 'sub' }, 'Acompañante: ' + [c.parentesco.acompanante, c.parentesco.relacion && '(' + c.parentesco.relacion + ')', c.parentesco.telefono].filter(Boolean).join(' ')) : null,
           c.notas ? h('p', { class: 'sub' }, c.notas) : null,
+          expediente(cfg, c, async () => { m.cerrar(); await cargar(); const n = clientes.find((x) => x.id === c.id); if (n) detalle(n); }),
           h('h3', {}, 'Compras'),
           vs.length ? h('div', { class: 'lista' }, vs.slice(0, 30).map((v) => filaRecibo(cfg, v, () => abrirVenta(cfg, v.id, () => { m.cerrar(); cargar(); }), false))) : h('p', { class: 'vacio' }, 'Aún no ha comprado.')),
         acciones: [
@@ -353,7 +378,7 @@ export default {
             if (!(await confirmar(`¿Eliminar a ${c.nombre}? Sus recibos se conservan.`, { si: 'Eliminar', peligro: true }))) return false;
             await db.borrar('clientes', c.id); toast('Cliente eliminado'); cargar();
           } },
-          { texto: 'Editar', clase: 'primario', onClick: () => { setTimeout(() => abrirFormCliente(cfg, c, cargar)); } },
+          { texto: 'Cerrar', clase: 'primario' },
         ].filter(Boolean),
       });
     }
