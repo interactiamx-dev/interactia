@@ -165,6 +165,6 @@ export async function ticketImagen(nodo) {
 }
 
 // Pagos a meses: cada pago lleva su plazo. Los recibos anteriores lo guardaban en toda la venta (v.plazos).
-const nombrePago = (p) => p.nombre + (p.plazo ? ` a ${p.plazo.meses} meses` : '');
+export const nombrePago = (p) => p.nombre + (p.plazo ? ` a ${p.plazo.meses} meses` : '');
 const mensualidad = (p) => Math.ceil(p.monto / p.plazo.meses);
-const etiquetaRecargo = (v) => (v.plazos?.meses ? `Pago a ${v.plazos.meses} meses` : 'Comisión por pago a meses');
+export const etiquetaRecargo = (v) => (v.plazos?.meses ? `Pago a ${v.plazos.meses} meses` : 'Comisión por pago a meses');

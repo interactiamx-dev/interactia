@@ -58,6 +58,9 @@ try {
   await ana.click('.modal .btn:text-is("Pedir WhatsApp")'); await ana.waitForSelector('text=el administrador lo enviará por WhatsApp');
   await hasta(async () => llegaron.length >= 3); assert.deepEqual([...llegaron].sort(), ['Adi', 'Adi', 'Gus']); // la venta a los dos; el envío solo al administrador
   assert.equal(await ana.locator('.pend-btn.enviar').count(), 0);
+  await ana.evaluate(() => { location.hash = '#reportes'; }); await ana.click('.vista .fila-lista'); await ana.click('.modal .btn:text-is("🧾 Ver ticket")'); await ana.waitForSelector('.modal .ticket');
+  assert.deepEqual(await ana.locator('.modal').last().locator('.modal-acciones .btn').allInnerTexts(), ['Pedir WhatsApp', '🖨 Imprimir', 'Cerrar']); await ana.foto('ticket-vendedor');
+  await ana.locator('.modal').last().locator('.btn:text-is("Cerrar")').click(); await ana.locator('.modal').last().locator('.btn:text-is("Cerrar")').click(); await ana.evaluate(() => { location.hash = '#venta'; });
   paso('el vendedor pide el envío y el aviso le llega solo al administrador');
 
   // Llega el aviso al celular del administrador (como lo entrega Android)

@@ -52,7 +52,7 @@ try {
   assert.deepEqual((await ana.ventas()).map((v) => v.folio), ['B-1']); assert.deepEqual((await bet.ventas()).map((v) => v.folio), ['C-1']);
   paso('venden a la vez sin internet: folios distintos, el dueño ve todo con costos y cada vendedor solo su sucursal');
 
-  await gus.evaluate(() => { location.hash = '#reportes'; }); await gus.waitForSelector('.fila-lista:has-text("Recibo #B-1"):has-text("Plaza Bravo")'); await gus.waitForSelector('text=$150.00'); await foto(gus, 'reporte');
+  await gus.evaluate(() => { location.hash = '#reportes'; }); await gus.waitForSelector('.fila-lista:has-text("Recibo #B-1"):has-text("Plaza Bravo")'); await gus.click('.btn:has-text("Resumen y comisiones")'); await gus.waitForSelector('.modal .tarjeta:has-text("$150.00")'); await foto(gus, 'reporte'); await gus.click('.modal-acciones .btn:text-is("Cerrar")');
   paso('el reporte del dueño suma las ventas de los tres celulares');
 
   await ana.db('guardar', 'clientes', { id: 'c1', nombre: 'Cli', telefono: '2290000000', creado: new Date().toISOString() }); await todos(); await todos(); assert.equal((await bet.db('todos', 'clientes')).length, 0); assert.equal((await gus.db('todos', 'clientes'))[0].sucursal, 'Plaza Bravo'); assert.equal((await ana.db('todos', 'clientes'))[0].sucursal, 'Plaza Bravo');

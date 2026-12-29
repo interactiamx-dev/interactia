@@ -73,6 +73,7 @@ export class Datos {
   rechazo(rol, t, id, d) {
     if (t === 'ventas' && !d) return rol === 'dueno' ? null : 'Las ventas no se borran: cancélalas';
     if (t === 'movimientos' && rol !== 'dueno' && (!d || d.tipo === 'base')) return ' ';
+    if (t === 'movimientos' && rol === 'vendedor' && ['reembolso', 'cancelacion'].includes(d.tipo)) return ' ';
     if (t === 'turnos' && !d && rol !== 'dueno') return 'Los turnos no se borran';
     if (t === 'clientes' && !d && rol === 'vendedor') return 'Solo el dueño o el administrador puede eliminar clientes';
     if (CON_SUCURSAL.includes(t)) return null;
@@ -120,7 +121,10 @@ export class Datos {
         const suya = a.rol === 'vendedor' ? actual?.sucursal || d.sucursal || (alcance === '*' ? '' : alcance) : d.sucursal ?? actual?.sucursal;
         if (suya && suya !== d.sucursal) { d = { ...d, sucursal: suya }; corregidos.push({ t: c.t, id: c.id, d }); }
       }
-      if (d && c.t === 'ventas' && actual) { const f = fusionarVenta(actual, d); if (f !== d) { d = f; corregidos.push({ t: c.t, id: c.id, d: this.visible(a.rol, c.t, f) }); } }
+      // Reembolsar o cancelar es del dueño y del administrador: si lo manda un vendedor, el recibo sigue vigente
+      const indebida = d && c.t === 'ventas' && a.rol === 'vendedor' && anulada(d) && !(actual && anulada(actual));
+      if (indebida) { const { fechaAnulacion, ...r } = d; d = { ...r, estado: d.saldo > 0 ? 'pendiente' : 'completada' }; if (!actual) corregidos.push({ t: c.t, id: c.id, d: this.visible(a.rol, c.t, d) }); }
+      if (d && c.t === 'ventas' && actual) { const f = fusionarVenta(actual, d); if (f !== d || indebida) { d = f; corregidos.push({ t: c.t, id: c.id, d: this.visible(a.rol, c.t, f) }); } }
       const datos = d && JSON.stringify(d), motivo = this.rechazo(a.rol, c.t, c.id, c.d);
       // Demasiado grande: no se comparte, pero el aparato lo conserva
       if (!motivo && datos?.length > MAX_DOC) { rechazados.push({ t: c.t, id: c.id, conservar: true, motivo: 'Una imagen es demasiado grande para compartirla' }); continue; }

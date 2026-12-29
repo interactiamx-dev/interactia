@@ -123,6 +123,12 @@ test('ventas: cada sucursal lo suyo, costos solo para jefes y ningún pago se pi
   // Una versión vieja que solo movió las fechas no deshace el cobro; una cancelación no se deshace
   await sinc(T.vend, 0, [venta('va', 'Bravo', { programados: [{ fecha: '2027-02-02' }] })]); assert.equal((await de(T.dueno)).m.get('va').estado, 'completada');
   await sinc(T.admin, 0, [venta('vc', 'Bravo', { estado: 'cancelada' })]); await sinc(T.vend, 0, [{ ...cobro('tres'), id: 'vc', d: { ...cobro('tres').d, id: 'vc' } }]); const vc = (await de(T.dueno)).m.get('vc'); assert.equal(vc.estado, 'cancelada'); assert.equal(vc.pagos.length, 2);
+  // Un vendedor no puede reembolsar ni cancelar: el recibo sigue vigente, con sus pagos, y la pieza no regresa
+  await sinc(T.dueno, 0, [venta('vd', 'Bravo')]);
+  const no = await sinc(T.vend, 0, [venta('vd', 'Bravo', { estado: 'reembolsada', fechaAnulacion: '2026-12-25T10:00:00Z' }), { t: 'movimientos', id: 'vd-x-p1', d: { id: 'vd-x-p1', productoId: 'p1', cantidad: 1, sucursal: 'Bravo', tipo: 'reembolso', fecha: '2026-12-25T10:00:00Z' } }]);
+  assert.deepEqual(no.rechazados.map((r) => [r.id, r.d]), [['vd-x-p1', null]]); assert.equal(no.cambios.filter((y) => y.id === 'vd').at(-1).d.estado, 'pendiente');
+  const vd = (await de(T.dueno)).m.get('vd'); assert.deepEqual([vd.estado, vd.saldo, 'fechaAnulacion' in vd], ['pendiente', 700, false]);
+  await sinc(T.admin, 0, [venta('vd', 'Bravo', { estado: 'cancelada' })]); assert.equal((await de(T.vend)).m.get('vd').estado, 'cancelada');
   // Inventario: movimientos por sucursal, sin repetir ni cambiar uno ya anotado
   const mov = (id, sucursal, cantidad, tipo = 'venta') => ({ t: 'movimientos', id, d: { id, productoId: 'p1', cantidad, sucursal, tipo, fecha: '2026-12-24T10:00:00Z' } }), inv = async (tk) => { const m = {}; let d = 0; for (;;) { const r = await sinc(tk, d); r.cambios.forEach((c) => c.t === 'movimientos' && c.d && (m[c.id] = c.d.cantidad)); d = r.v; if (!r.mas) return m; } };
   await sinc(T.dueno, 0, [mov('base-p1', '', 10, 'base'), mov('i1', 'Centro', 4)]); assert.deepEqual(await inv(T.vend), { 'base-p1': 10 });

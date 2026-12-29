@@ -38,10 +38,10 @@ try {
   await atras(); await page.waitForSelector('h1:text-is("Configuración")'); assert.equal(await hash(), '#ajustes');
   await atras(); await page.waitForSelector('.mostrador-cab h1'); assert.equal(await hash(), '#venta');
   paso('Respaldo → Configuración → Mostrador, y cierra el menú');
-  await page.evaluate(() => { location.hash = 'reportes'; }); await page.waitForSelector('h1:text-is("Reportes")'); await foto('atras-4');
-  await page.reload(); await page.waitForSelector('h1:text-is("Reportes")'); await page.click('h1'); await atras(); await page.waitForSelector('.mostrador-cab h1');
+  await page.evaluate(() => { location.hash = 'reportes'; }); await page.waitForSelector('h1:text-is("Recibos")'); await foto('atras-4');
+  await page.reload(); await page.waitForSelector('h1:text-is("Recibos")'); await page.click('h1'); await atras(); await page.waitForSelector('.mostrador-cab h1');
   await page.evaluate(() => { location.hash = 'reportes'; }); await page.click('button:text-is("← Mostrador")'); await page.waitForSelector('.mostrador-cab h1');
-  paso('Reportes → Mostrador con el gesto y con el botón');
+  paso('Recibos → Mostrador con el gesto y con el botón');
   await page.evaluate(async () => { const a = await import('/js/acceso.js'); await a.guardarPersonal([await a.crearEmpleado([], { nombre: 'Gus', rol: 'dueno', pin: '1111' })]); });
   await page.reload(); await page.waitForSelector('.pin'); await atras(); assert.ok(await hay('.pin'));
   paso('el gesto no se salta el PIN');
