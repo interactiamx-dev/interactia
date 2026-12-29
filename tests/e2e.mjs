@@ -372,7 +372,7 @@ try {
   assert.equal(cli.edad, 35); assert.equal(cli.diabetes, true); assert.equal(cli.graduacion.od.esf, -1.5);
   assert.equal(cli.graduacion.od.cil, -0.75); assert.equal(cli.graduacion.od.eje, 92); assert.equal(cli.graduacion.od.add, 2.25); assert.equal(cli.graduacion.oi.add, 2.25); assert.equal(cli.graduacion.oi.esf, 2);
   assert.equal(cli.parentesco.relacion, 'Hijo(a)');
-  assert.equal(cli.privacidad.version, '2026-12-26'); assert.ok(cli.privacidad.fecha);
+  assert.equal(cli.privacidad.version, '2026-12-28'); assert.ok(cli.privacidad.fecha);
   paso('Agregar cliente (óptica): datos, graduación OD/OI, parentesco y se añade al recibo');
   await page.click('.btn:has-text("👤 Luis Lopez")');
   await page.waitForSelector('.modal:has(h2:text-is("Añadir cliente al ticket"))');
