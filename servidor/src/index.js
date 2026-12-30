@@ -128,7 +128,7 @@ export class Negocio extends DurableObject {
       case 'POST /recibos': return this.recibir(await this.quien(req), await leer(), u);
       case 'GET /recibos': {
         await this.quien(req, 'dueno', 'administrador');
-        return this.sql.exec('SELECT id, ticket, folio, total, cliente, telefono, sucursal, empleado, creado FROM recibos WHERE enviado IS NULL ORDER BY creado').toArray().map(({ ticket, ...x }) => ({ ...x, enlace: `${u.origin}/t/${ticket}` }));
+        return this.sql.exec('SELECT id, ticket, folio, total, cliente, telefono, sucursal, empleado, creado FROM recibos WHERE enviado IS NULL ORDER BY creado').toArray().map(({ ticket, ...x }) => ({ ...x, enlace: `${u.origin}/t/${ticket}`, hayAdmin: this.hayAdmin() }));
       }
     }
     const env = r.match(/^POST \/recibos\/([\w-]{12})\/enviado$/);
@@ -157,17 +157,18 @@ export class Negocio extends DurableObject {
     exige(this.uno('SELECT COUNT(*) n FROM recibos').n < 2000, 'Hay demasiados recibos guardados', 429);
     const f = { id: azar(9), ticket: azar(24), folio, total: b.total, cliente, telefono: tel, sucursal: String(b.sucursal || '').slice(0, 60), empleado: String(b.empleado || a.nombre).slice(0, 60) };
     this.sql.exec('INSERT INTO recibos VALUES (?,?,?,?,?,?,?,?,?,?,NULL,?)', f.id, clave, f.ticket, folio, b.total, cliente, tel, f.sucursal, f.empleado, Date.now(), img.buffer);
-    // Avisa al administrador y al dueño: lo manda cualquiera de los dos
-    const avisados = await this.avisar(this.jefes(a.id), { tipo: 'recibo', id: f.id, cliente, telefono: tel, folio, total: b.total, sucursal: f.sucursal, empleado: f.empleado, negocio: this.conf('negocio'), enlace: `${u.origin}/t/${f.ticket}` });
+    // Lo manda el administrador; al dueño solo se le informa (si el negocio no tiene administrador, lo manda el dueño)
+    const avisados = await this.avisar(this.jefes(a.id), { tipo: 'recibo', id: f.id, cliente, telefono: tel, folio, total: b.total, sucursal: f.sucursal, empleado: f.empleado, negocio: this.conf('negocio'), enlace: `${u.origin}/t/${f.ticket}` }, this.hayAdmin() && { tipo: 'recibo', informativo: true, id: f.id, cliente, folio, total: b.total, sucursal: f.sucursal, empleado: f.empleado });
     return { id: f.id, avisados };
   }
   /** Aparatos del dueño y del administrador que reciben avisos, menos el que lo hizo. */
-  jefes(menos = '') { return this.sql.exec("SELECT id, sus FROM aparatos WHERE rol IN ('dueno','administrador') AND sus IS NOT NULL AND id<>?", menos).toArray(); }
+  jefes(menos = '') { return this.sql.exec("SELECT id, rol, sus FROM aparatos WHERE rol IN ('dueno','administrador') AND sus IS NOT NULL AND id<>?", menos).toArray(); }
+  hayAdmin() { return !!this.uno("SELECT 1 FROM aparatos WHERE rol='administrador'"); }
   /** Uno lo mandó: se borran los datos del cliente y a los demás se les quita de la lista y de la notificación. */
   marcarEnviado(campo, valor, de = '') {
-    const f = this.uno(`SELECT id FROM recibos WHERE ${campo === 'id' ? 'id' : 'ticket'}=? AND enviado IS NULL`, valor); if (!f) return;
+    const f = this.uno(`SELECT id, cliente, folio, total, sucursal, empleado FROM recibos WHERE ${campo === 'id' ? 'id' : 'ticket'}=? AND enviado IS NULL`, valor); if (!f) return;
     this.sql.exec("UPDATE recibos SET enviado=?, cliente='', telefono='' WHERE id=?", Date.now(), f.id);
-    this.ctx.waitUntil(this.avisar(this.jefes(de), { tipo: 'recibo-enviado', id: f.id }));
+    this.ctx.waitUntil(this.avisar(this.jefes(de), { tipo: 'recibo-enviado', id: f.id }, this.hayAdmin() && { tipo: 'recibo-enviado', informativo: true, ...f }));
   }
   /** Cada venta le llega al dueño y al administrador, menos al aparato que la hizo. Muchas juntas (volvió el internet) van en un solo aviso. */
   async avisarVentas(a, avisos) {
@@ -176,11 +177,12 @@ export class Negocio extends DurableObject {
     if (avisos.length > 3) return this.avisar(para, { tipo: 'ventas', n: avisos.length, monto: avisos.reduce((s, x) => s + x.monto, 0), sucursal: [...new Set(avisos.map((x) => x.sucursal).filter(Boolean))].join(' y '), id: avisos[0].id });
     for (const x of avisos) await this.avisar(para, x);
   }
-  async avisar(aparatos, datos) {
+  /** `alDueno`: lo que se le manda a los aparatos del dueño en lugar de `datos`. */
+  async avisar(aparatos, datos, alDueno = null) {
     const claves = await this.claves(); let n = 0;
     await Promise.all(aparatos.map(async (a) => {
       try {
-        const e = await enviar(JSON.parse(a.sus), datos, claves, this.env.ORIGENES.split(',')[0]);
+        const e = await enviar(JSON.parse(a.sus), a.rol === 'dueno' && alDueno || datos, claves, this.env.ORIGENES.split(',')[0]);
         if (e === 404 || e === 410) this.sql.exec('UPDATE aparatos SET sus=NULL WHERE id=? AND sus=?', a.id, a.sus); else if (e < 300) n++; else console.warn('aviso', e);
       } catch (e) { console.warn('aviso', e.message); }
     }));

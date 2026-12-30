@@ -2,7 +2,7 @@
 // La clave de este aparato vive en localStorage, así no se va dentro de los respaldos.
 import * as db from './db.js';
 import { h, money, uid, abrirModal, toast, fmtFecha } from './util.js';
-import { esJefe, limiteSucursal } from './acceso.js';
+import { esJefe, limiteSucursal, sesion } from './acceso.js';
 import './aviso_pagos.js';
 
 const CLAVE = 'interactia_servidor', A = self.AvisoPagos;
@@ -86,12 +86,15 @@ function enviarCola() {
   })().finally(() => { enviando = null; });
 }
 
-// ---------- Recibos por enviar (administrador y dueño) ----------
+// ---------- Recibos por enviar: los manda el administrador; el dueño solo ve si ya se enviaron ----------
+/** true = quien está en la app solo se informa. Sin administrador conectado, el dueño sí los manda. */
+export const soloInforma = () => sesion.usuario?.rol === 'dueno' && porEnviar.some((r) => r.hayAdmin);
 export let porEnviar = [];
 export async function refrescarRecibos() { porEnviar = await pedir('GET', '/recibos'); dispatchEvent(new Event('recibos-por-enviar')); }
 export async function abrirRecibos(cfg) {
   try { await refrescarRecibos(); } catch (e) { toast(e.message, 'error'); return; }
   // Al tocar "Enviar WhatsApp" queda como enviado y se le quita al otro (dueño o administrador)
+  const informa = soloInforma(), vistos = new Map(porEnviar.map((r) => [r.id, r]));
   const hechos = new Map(), cuerpo = h('div', { class: 'lista' });
   const enviar = async (r) => {
     window.open(A.enlaceRecibo({ ...r, negocio: cfg.app.negocio.nombre }), '_blank', 'noopener');
@@ -103,6 +106,12 @@ export async function abrirRecibos(cfg) {
     } catch (er) { hechos.delete(r.id); pintar(); toast(er.message, 'error'); }
   };
   const pintar = () => {
+    if (informa) {
+      porEnviar.forEach((r) => vistos.set(r.id, r)); const faltan = new Set(porEnviar.map((r) => r.id));
+      return cuerpo.replaceChildren(...[...vistos.values()].map((r) => h('div', { class: 'fila-lista estatica' },
+        h('div', { class: 'crece' }, h('strong', {}, r.cliente), h('div', { class: 'sub' }, `Recibo #${r.folio} · ${money(r.total)}`), h('div', { class: 'sub' }, [r.sucursal, r.empleado, fmtFecha(r.creado)].filter(Boolean).join(' · '))),
+        faltan.has(r.id) ? h('strong', { class: 'texto-aviso' }, 'No enviado') : h('strong', { class: 'texto-ok' }, '✓ Enviado'))));
+    }
     const lista = [...hechos.values(), ...porEnviar.filter((r) => !hechos.has(r.id))];
     cuerpo.replaceChildren(...(lista.length ? lista.map((r) => h('div', { class: 'fila-lista estatica por-enviar' },
       h('div', { class: 'crece' }, h('strong', {}, r.cliente), h('div', { class: 'sub' }, `Recibo #${r.folio} · ${money(r.total)}`), h('div', { class: 'sub' }, [r.sucursal, r.empleado, fmtFecha(r.creado)].filter(Boolean).join(' · '))),
@@ -113,7 +122,7 @@ export async function abrirRecibos(cfg) {
   // Si el otro lo manda mientras la lista está abierta, desaparece de aquí
   const alCambiar = () => { if (cuerpo.isConnected) pintar(); else removeEventListener('recibos-por-enviar', alCambiar); };
   addEventListener('recibos-por-enviar', alCambiar);
-  pintar(); abrirModal({ titulo: 'Recibos por enviar', cuerpo, acciones: [{ texto: 'Cerrar' }] });
+  pintar(); abrirModal({ titulo: informa ? 'Envío de recibos' : 'Recibos por enviar', cuerpo, acciones: [{ texto: 'Cerrar' }] });
 }
 
 /** Al abrir la app, al volver a ella o al volver el internet. Nunca interrumpe la venta: si falla, lo intenta después. */
