@@ -2,11 +2,11 @@ import { existenciaEn } from '../existencias.js';
 import * as db from '../db.js';
 import { elegirVariante } from '../variantes.js';
 import { visualArticulo } from '../imagen.js';
-import { totalesTicket, evaluarPagos, sugerenciasEfectivo } from '../calc.js';
+import { totalesTicket, evaluarPagos, sugerenciasEfectivo, montoPromo } from '../calc.js';
 import { registrarVenta, cobrarSaldo, guardarCotizacion, cotizacionComoRecibo, limpiarCotizaciones } from '../servicios.js';
 import { reciboActual, abrirCobro } from '../cobro.js';
 import { enviarTicket, pedirWhatsApp, pideEnvio } from '../venta_completa.js';
-import { ticketNodo, imprimirNodo, enlacePapel } from '../ticket.js';
+import { ticketNodo, imprimirNodo, enlacePapel, textoRebaja } from '../ticket.js';
 import { elegirClienteRecibo, abrirGraduacion, conGraduacion } from './clientes.js';
 import { enlaceWhatsApp } from '../recordatorios.js';
 import { esJefe, puedeVerRegistro } from '../acceso.js';
@@ -206,6 +206,8 @@ export default {
     function alternar(p) {
       const puesta = carrito.lineas.find((l) => l.productoId === p.id), r = respuestaRegalo(p);
       if (puesta && r !== undefined && regalable(p) && !!puesta.regalo !== r) { if (r) puesta.regalo = true; else delete puesta.regalo; cambio(); return; }
+      // Corrigiendo el recibo: tocar el mismo artículo deja poner o quitar su descuento
+      if (edicion && puesta && conPromo(p) && !puesta.regalo) { ofrecerDescuento(p, puesta.precio, puesta.promo).then((x) => { if (x === null) return; if (x) puesta.promo = x; else delete puesta.promo; cambio(); }); return; }
       if (enCarrito(p.id)) { carrito.lineas = carrito.lineas.filter((l) => l.productoId !== p.id); cambio(); return; }
       if (edicion && !/tratamiento/i.test(p.grupo || '')) {
         carrito.lineas = carrito.lineas.filter((l) => { const o = porId.get(l.productoId); return !(o && o.id !== p.id && o.categoriaId === p.categoriaId && (o.grupo || '') === (p.grupo || '')); });
@@ -229,6 +231,23 @@ export default {
       banner.replaceChildren(h('span', {}, '✏️ Editando el recibo: elige el artículo nuevo'),
         h('button', { class: 'btn chico primario', type: 'button', onclick: () => { edicion = false; pintarBanner(); reciboActual(api); } }, 'Listo, ver recibo'));
     }
+    // Descuento propio del artículo (se pone en Catálogo): el vendedor decide si lo da. Sin marcar la casilla se cobra el precio normal.
+    const conPromo = (p) => p?.descuento > 0;
+    const casillaPromo = (pct, marcada, alCambiar) => {
+      const c = h('input', { type: 'checkbox', checked: marcada, onchange: () => alCambiar?.() });
+      return { c, el: h('label', { class: 'campo campo-check promo-casilla' }, c, h('span', {}, `Aplicar ${pct} % de descuento`)) };
+    };
+    const ofrecerDescuento = (p, precio, actual = 0) => new Promise((ok) => {
+      const pct = p.descuento, baja = montoPromo({ promo: pct }, precio), total = h('strong', {});
+      const pintar = () => { total.textContent = money(cas.c.checked ? precio - baja : precio); }, cas = casillaPromo(pct, !!actual, pintar); pintar();
+      const m = abrirModal({ titulo: p.nombre, cuerpo: h('div', { class: 'promo' },
+        h('p', { class: 'promo-msg' }, `🏷️ Tiene ${pct} % de descuento`),
+        h('div', { class: 'tot' }, h('span', {}, 'Precio normal'), h('span', {}, money(precio))),
+        h('div', { class: 'tot' }, h('span', {}, 'Con descuento'), h('span', {}, `${money(precio - baja)} (ahorra ${money(baja)})`)),
+        cas.el, h('div', { class: 'tot grande' }, h('span', {}, 'Se cobra'), total)),
+      acciones: [{ texto: 'Cancelar', onClick: () => ok(null) }, { texto: actual || enCarrito(p.id) ? 'Guardar' : 'Agregar', clase: 'primario', onClick: () => ok(cas.c.checked ? pct : 0) }] });
+      m.el.addEventListener('click', (e) => { if (e.target === m.el || e.target.closest('[aria-label="Cerrar"]')) ok(null); });
+    });
     async function agregar(p) {
       let cantidad = 1, precio = p.precio, sufijo = (p.variante ? ` · ${p.variante}` : '');
       if (p.variantes) { const x = await elegirVariante(p); if (!x) return; sufijo += ' · ' + x; }
@@ -250,9 +269,11 @@ export default {
         regalo = respuestaRegalo(p) ?? await preguntarRegalo(p.nombre);
         if (regalo === null) return; // cerró la ventana: no se agrega
       }
-      const ya = !p.precioAbierto && p.vendidoPor !== 'peso' && carrito.lineas.find((l) => l.productoId === p.id && !l.nota && l.precio === precio && !!l.regalo === regalo && l.nombre === p.nombre + sufijo);
+      const promo = regalo || !conPromo(p) || !precio ? 0 : await ofrecerDescuento(p, precio);
+      if (promo === null) return; // cerró la ventana: no se agrega
+      const ya = !p.precioAbierto && p.vendidoPor !== 'peso' && carrito.lineas.find((l) => l.productoId === p.id && !l.nota && l.precio === precio && !!l.regalo === regalo && (l.promo || 0) === promo && l.nombre === p.nombre + sufijo);
       if (ya) ya.cantidad += cantidad;
-      else carrito.lineas.push({ id: uid(), productoId: p.id, nombre: p.nombre + sufijo, cantidad, precio, costo: p.costo || 0, vendidoPor: p.vendidoPor || 'pieza', gravable: !!p.impuesto, conCantidad: !!p.conCantidad, nota: '', ...(regalo ? { regalo: true } : {}) });
+      else carrito.lineas.push({ id: uid(), productoId: p.id, nombre: p.nombre + sufijo, cantidad, precio, costo: p.costo || 0, vendidoPor: p.vendidoPor || 'pieza', gravable: !!p.impuesto, conCantidad: !!p.conCantidad, nota: '', ...(regalo ? { regalo: true } : {}), ...(promo ? { promo } : {}) });
       cambio();
     }
     function revisarExistencia(p, extra) {
@@ -299,7 +320,7 @@ export default {
 
     // Cotización abierta en el ticket: se avisa y se ofrece Guardar o Cerrar
     let cotBase = null;
-    const llaveCot = () => JSON.stringify([carrito.lineas.map((l) => [l.productoId, l.nombre, l.cantidad, l.precio, !!l.regalo]), carrito.descuento, carrito.iva, carrito.clienteId, carrito.plazo]);
+    const llaveCot = () => JSON.stringify([carrito.lineas.map((l) => [l.productoId, l.nombre, l.cantidad, l.precio, !!l.regalo, l.promo || 0]), carrito.descuento, carrito.iva, carrito.clienteId, carrito.plazo]);
     const marcarCotAbierta = () => { cotBase = { id: carrito.cuentaId, llave: llaveCot() }; };
     async function cerrarCotizacion() {
       const sinCambios = cotBase && cotBase.id === carrito.cuentaId && cotBase.llave === llaveCot();
@@ -323,7 +344,7 @@ export default {
         const fila = h('div', { class: 'tk-l' },
           h('div', { class: 'tk-l-info', onclick: () => editarLinea(l) },
             h('strong', {}, l.nombre), h('div', { class: 'sub' }, `${num(l.cantidad)}${l.vendidoPor === 'peso' ? ' kg/l' : ''} × ${money(l.precio)}`),
-            l.regalo ? h('div', { class: 'sub regalo' }, `${l.nombre} de regalo −${money(s)}`) : null,
+            textoRebaja(l, s),
             l.nota ? h('div', { class: 'sub nota' }, '↳ ' + l.nota) : null),
           l.vendidoPor === 'peso' || !l.conCantidad ? null : h('div', { class: 'cant' },
             h('button', { type: 'button', 'aria-label': 'Quitar uno', onclick: () => cantidad(l, -1) }, '−'),
@@ -370,12 +391,13 @@ export default {
       const cant = h('input', { type: 'number', step: 'any', min: '0', value: l.cantidad, class: 'grande' });
       const precio = h('input', { type: 'number', step: '0.01', value: dePesos(l.precio) });
       const nota = h('input', { type: 'text', value: l.nota || '', placeholder: optica ? 'Ej. color, de pasta o de metal…' : ['taqueria', 'cafeteria', 'restaurante'].includes(perfil) ? 'Ej. sin cebolla, bien cocido…' : 'Ej. color, tamaño u otro detalle…' });
-      const abierto = porId.get(l.productoId)?.precioAbierto;
+      const abierto = porId.get(l.productoId)?.precioAbierto, pct = l.regalo ? 0 : l.promo || porId.get(l.productoId)?.descuento || 0, promo = pct > 0 ? casillaPromo(pct, !!l.promo) : null;
       abrirModal({
         titulo: l.nombre,
         cuerpo: h('div', { class: 'formulario' },
           h('label', { class: 'campo' }, h('span', {}, 'Cantidad'), cant),
           abierto ? h('label', { class: 'campo' }, h('span', {}, 'Precio ($)'), precio) : null,
+          promo?.el,
           fl.permitir_notas_en_linea ? h('label', { class: 'campo' }, h('span', {}, 'Nota'), nota) : null),
         acciones: [
           { texto: 'Quitar del ticket', clase: 'peligro', onClick: () => { carrito.lineas = carrito.lineas.filter((x) => x !== l); cambio(); despues?.(); } },
@@ -384,6 +406,7 @@ export default {
             if (!(c > 0)) { toast('La cantidad debe ser mayor a cero', 'error'); return false; }
             l.cantidad = c; l.nota = nota.value.trim();
             if (abierto) l.precio = aCentavos(precio.value);
+            if (promo?.c.checked) l.promo = pct; else delete l.promo;
             cambio(); despues?.();
           } },
         ],
@@ -571,7 +594,7 @@ export default {
         clienteId: v.clienteId || null, clienteNombre: v.clienteNombre || '', sucursalId: carrito.sucursalId || null,
         iva: (v.impuestos || []).some((i) => i.monto > 0), anticipoRecargo: v.recargo || 0,
         descuento: v.descuentoInfo ? { ...v.descuentoInfo } : null, tipoPedido: v.tipoPedido || null, nota: v.nota || '',
-        lineas: v.lineas.map((l) => ({ id: uid(), productoId: l.productoId, nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, costo: l.costo || 0, vendidoPor: l.vendidoPor || 'pieza', gravable: true, conCantidad: false, nota: l.nota || '', ...(l.regalo ? { regalo: true } : {}) })) };
+        lineas: v.lineas.map((l) => ({ id: uid(), productoId: l.productoId, nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, costo: l.costo || 0, vendidoPor: l.vendidoPor || 'pieza', gravable: true, conCantidad: false, nota: l.nota || '', ...(l.regalo ? { regalo: true } : {}), ...(l.promo ? { promo: l.promo } : {}) })) };
       await refrescarCuentas(); cambio(); pintarPend();
       reciboActual(api);
     }
