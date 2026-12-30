@@ -522,7 +522,7 @@ export default {
       pend.replaceChildren(
         h('button', { class: 'btn pend-btn ant', type: 'button', onclick: abrirAnticipos }, 'Anticipos', h('span', { class: 'pend-n' }, String(na))),
         h('button', { class: 'btn pend-btn cot', type: 'button', onclick: abrirCotizaciones }, 'Cotizaciones', h('span', { class: 'pend-n' }, String(nc))),
-        ...(veRecibos(cfg, ctx.usuario) && porEnviar.length ? [h('button', { class: 'btn pend-btn enviar', type: 'button', onclick: () => abrirRecibos(cfg) }, 'Recibos por enviar', h('span', { class: 'pend-n' }, String(porEnviar.length)))] : []));
+        ...(veRecibos(cfg, ctx.usuario) && porEnviar.length ? [h('button', { class: 'btn pend-btn enviar', type: 'button', 'aria-label': `Recibos por enviar: ${porEnviar.length}`, onclick: () => abrirRecibos(cfg) }, 'Enviar', h('span', { class: 'pend-n' }, String(porEnviar.length)))] : []));
     }
     // Precio o artículo nuevo desde otro celular: se refresca aquí mismo, sin perder la categoría ni lo del recibo
     const alLlegarDatos = async () => {
