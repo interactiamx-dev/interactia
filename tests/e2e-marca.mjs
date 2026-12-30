@@ -43,10 +43,11 @@ try {
   await agrega('Cancelar'); assert.equal(await page.locator('.prod.elegido').count(), 0);
   await tocar(); await agrega('Agregar'); await total('$900.00'); await tocar(); await page.waitForFunction(() => !document.querySelector('.prod.elegido'));
   await tocar(); await cas.check(); assert.match(await mp.innerText(), /Se cobra\s*\$765\.00/); await foto('promo-3-aplicado'); await agrega('Agregar'); await total('$765.00');
+  const boton = async (re) => { await page.waitForFunction((r) => new RegExp(r).test(document.querySelector('.prod.elegido .prod-precio')?.innerText), re.source); }; await boton(/^\$900\.00\s*\$765\.00$/); await foto('promo-5-mostrador');
   paso('al tocar el armazón sale el mensaje; sin casilla se cobra normal y con casilla baja');
   await page.click('.barra-ticket'); await page.waitForSelector('.tk-l:has-text("Descuento 15 % −$135.00")'); assert.match(await page.innerText('.tk-l-total'), /^\$900\.00\s*\$765\.00$/); assert.equal(await page.innerText('.tk-l-total s'), '$900.00'); await foto('promo-4-recibo');
-  await page.click('.tk-l-info'); const el = page.locator('.modal .promo-casilla input'); assert.equal(await el.isChecked(), true); await el.uncheck(); await page.click('.modal button:text-is("Guardar")'); await total('$900.00');
-  await page.click('.tk-l-info'); await el.check(); await page.click('.modal button:text-is("Guardar")'); await total('$765.00');
+  await page.click('.tk-l-info'); const el = page.locator('.modal .promo-casilla input'); assert.equal(await el.isChecked(), true); await el.uncheck(); await page.click('.modal button:text-is("Guardar")'); await total('$900.00'); await boton(/^\$900\.00$/);
+  await page.click('.tk-l-info'); await el.check(); await page.click('.modal button:text-is("Guardar")'); await total('$765.00'); await boton(/^\$900\.00\s*\$765\.00$/);
   paso('en el recibo se puede poner o quitar después');
   const v = await page.evaluate(async () => {
     const [d, c, s, t, k] = await Promise.all(['db', 'config', 'servicios', 'ticket', 'calc'].map((m) => import(`/js/${m}.js`))), cfg = await c.cargarConfig(), car = await d.ajuste('carrito');
