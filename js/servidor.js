@@ -108,6 +108,9 @@ export async function abrirRecibos(cfg) {
   const pintar = () => {
     if (informa) {
       porEnviar.forEach((r) => vistos.set(r.id, r)); const faltan = new Set(porEnviar.map((r) => r.id));
+      // Lo ya enviado se queda unos segundos como «Enviado» y se quita
+      for (const id of vistos.keys()) if (!faltan.has(id) && !hechos.has(id)) { hechos.set(id, true); setTimeout(() => { vistos.delete(id); if (cuerpo.isConnected) pintar(); }, 6000); }
+      if (!vistos.size) return cuerpo.replaceChildren(h('p', { class: 'vacio' }, 'Todos los recibos ya se enviaron.'));
       return cuerpo.replaceChildren(...[...vistos.values()].map((r) => h('div', { class: 'fila-lista estatica' },
         h('div', { class: 'crece' }, h('strong', {}, r.cliente), h('div', { class: 'sub' }, `Recibo #${r.folio} · ${money(r.total)}`), h('div', { class: 'sub' }, [r.sucursal, r.empleado, fmtFecha(r.creado)].filter(Boolean).join(' · '))),
         faltan.has(r.id) ? h('strong', { class: 'texto-aviso' }, 'No enviado') : h('strong', { class: 'texto-ok' }, '✓ Enviado'))));

@@ -86,15 +86,16 @@ try {
   await adi.click('.por-enviar .btn:text-is("Enviar WhatsApp")'); assert.match(await adi.evaluate(() => window.abierto), /^https:\/\/wa\.me\/522290000000/);
   await adi.waitForSelector('.por-enviar:has-text("✓ Enviado")'); await adi.waitForFunction(() => !document.querySelector('.pend-btn.enviar')); assert.ok(await hasta(async () => (await avisos()).length === 0)); await adi.foto('enviado');
   // Al dueño se le quita (el aviso del servidor despierta a su app)
-  await gus.evaluate(async () => (await import('/js/servidor.js')).refrescarRecibos()); await gus.waitForSelector('.modal .fila-lista:has-text("Ale Prueba"):has-text("✓ Enviado")'); await gus.foto('dueno-enviado'); await gus.click('.modal .btn:text-is("Cerrar")'); assert.equal(await gus.locator('.pend-btn.enviar').count(), 0);
+  await gus.evaluate(async () => (await import('/js/servidor.js')).refrescarRecibos()); await gus.waitForSelector('.modal .fila-lista:has-text("Ale Prueba"):has-text("✓ Enviado")'); await gus.foto('dueno-enviado'); await gus.waitForSelector('text=Todos los recibos ya se enviaron'); await gus.click('.modal .btn:text-is("Cerrar")'); assert.equal(await gus.locator('.pend-btn.enviar').count(), 0);
   await adi.click('.modal .btn:text-is("Cerrar")');
   assert.equal(await adi.locator('.pend-btn.enviar').count(), 0);
   paso('Recibos por enviar: al tocar Enviar WhatsApp se quita del administrador; al dueño, que solo se informa, le cambia a Enviado');
   // Avisos del dueño: «No enviado» y luego «✓ Enviado», sin botones ni teléfono
   { const inf = { informativo: true, id: 'informa12345', cliente: 'Ale Prueba', folio: 'C-9', total: 5000, sucursal: 'Plaza Bravo', empleado: 'Ana' };
     for (const [tipo, t] of [['recibo', 'No enviado · Ale Prueba'], ['recibo-enviado', '✓ Enviado · Ale Prueba']]) { await cdp.send('ServiceWorker.deliverPushMessage', { origin: base, registrationId: reg, data: JSON.stringify({ tipo, ...inf }) }); assert.ok(await hasta(async () => (await avisos()).some((x) => x.t === t)), t); const l = await avisos(); assert.deepEqual([l.length, l[0].a, l[0].wa], [1, [], undefined]); }
-    await adi.evaluate(async () => { for (const x of await (await navigator.serviceWorker.ready).getNotifications()) x.close(); }); await hasta(async () => (await avisos()).length === 0); }
-  paso('aviso del dueño: No enviado y luego Enviado, sin botón');
+    assert.ok(await hasta(async () => (await avisos()).length === 0), 'el aviso de Enviado se elimina solo'); }
+  assert.equal(await ana.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).length), 0); assert.equal(await ana.locator('.pend-btn.enviar').count(), 0);
+  paso('aviso del dueño: No enviado, luego Enviado y se elimina solo; al vendedor no le queda nada');
   // En el celular del otro: la notificación pierde el botón
   await cdp.send('ServiceWorker.deliverPushMessage', { origin: base, registrationId: reg, data: JSON.stringify({ tipo: 'recibo', negocio: 'MX Óptica', ...r, id: 'otroRecibo12' }) }); assert.ok(await hasta(async () => (await avisos()).length === 1));
   await cdp.send('ServiceWorker.deliverPushMessage', { origin: base, registrationId: reg, data: JSON.stringify({ tipo: 'recibo-enviado', id: 'otroRecibo12' }) });

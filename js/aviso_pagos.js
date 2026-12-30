@@ -40,7 +40,13 @@ self.AvisoPagos = (() => {
   }
   /** Otro ya lo mandó: la notificación se queda sin botón, y sin sonar. Si ya no estaba, no se muestra nada. */
   async function reciboEnviado(reg, r) {
-    if (r.informativo) return reg.showNotification(`✓ Enviado · ${r.cliente}`, { body: cuerpoRecibo(r), icon: 'icons/whatsapp.png', badge: 'icons/campana.png', tag: 'recibo-' + r.id, renotify: true, lang: 'es', vibrate: [120, 60, 120], data: { jefe: true, recibos: true } });
+    if (r.informativo) {
+      // Al dueño le dice «Enviado» unos segundos y se elimina solo
+      const tag = 'recibo-' + r.id;
+      await reg.showNotification(`✓ Enviado · ${r.cliente}`, { body: cuerpoRecibo(r), icon: 'icons/whatsapp.png', badge: 'icons/campana.png', tag, renotify: true, lang: 'es', vibrate: [120, 60, 120], data: { jefe: true, recibos: true } });
+      await new Promise((ok) => setTimeout(ok, 6000));
+      return (await reg.getNotifications({ tag })).forEach((n) => n.close());
+    }
     const [n] = await reg.getNotifications({ tag: 'recibo-' + r.id }); if (!n) return;
     return reg.showNotification(n.title.replace('Enviar recibo', '✓ Ya se envió'), { body: n.body, icon: 'icons/whatsapp.png', badge: 'icons/campana.png', tag: 'recibo-' + r.id, lang: 'es', silent: true, data: { jefe: true, recibos: true } });
   }
