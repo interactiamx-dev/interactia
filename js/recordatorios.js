@@ -1,7 +1,7 @@
 // Recordatorios de pagos de anticipos: desde las 10 am llega una notificación por cada pago del día, con botón de WhatsApp.
 // Sin servidor: sale con la app abierta o en segundo plano; con la app cerrada, cuando Android despierta a la app (ver sw.js).
 import * as db from './db.js';
-import { h, money, abrirModal, toast } from './util.js';
+import { h, money, abrirModal, toast, varios } from './util.js';
 import { esJefe, limiteSucursal } from './acceso.js';
 import './aviso_pagos.js';
 
@@ -78,7 +78,7 @@ export async function revisarRecordatorios(cfg, usuario, avisoEl) {
   }
   const lista = new Date().getHours() >= 10 ? await pagosVencidos(cfg, usuario) : [];
   if (!lista.length) { avisoEl.hidden = true; return; }
-  avisoEl.replaceChildren(h('div', {}, `🔔 Hoy hay ${lista.length} pago(s) de anticipo por cobrar.`), h('div', { class: 'aviso-btns' },
+  avisoEl.replaceChildren(h('div', {}, `🔔 Hoy hay ${varios(lista.length, 'pago')} de anticipo por cobrar.`), h('div', { class: 'aviso-btns' },
     estado === 'no' ? h('button', { class: 'btn chico primario', type: 'button', onclick: async () => {
       try { await activarAvisos(cfg, usuario); await revisarRecordatorios(cfg, usuario, avisoEl); toast('Notificaciones activadas', 'ok'); } catch (e) { toast(e.message, 'error'); await revisarRecordatorios(cfg, usuario, avisoEl); }
     } }, 'Activar notificaciones') : null,

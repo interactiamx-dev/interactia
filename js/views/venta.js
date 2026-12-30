@@ -11,7 +11,7 @@ import { elegirClienteRecibo, abrirGraduacion, conGraduacion } from './clientes.
 import { enlaceWhatsApp } from '../recordatorios.js';
 import { esJefe, puedeVerRegistro } from '../acceso.js';
 import { veRecibos, abrirRecibos, porEnviar } from '../servidor.js';
-import { h, money, num, uid, norm, icono, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias, enBoton, esRegalable } from '../util.js';
+import { h, money, num, uid, norm, icono, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias, enBoton, esRegalable, varios } from '../util.js';
 
 const vacio = () => ({ lineas: [], descuento: null, clienteId: null, clienteNombre: '', tipoPedido: null, nota: '', cuentaId: null, cuentaNombre: '', iva: false, plazo: null, sucursalId: null, mostrador: 1 });
 let carrito = null; // el ticket en curso se conserva aunque cambies de pantalla
@@ -470,7 +470,7 @@ export default {
         cuerpo: cs.length ? h('div', { class: 'lista' }, cs.map((c) => {
           const tot = totalesTicket(c, cfg.app.impuestos).total;
           return h('div', { class: 'fila-lista' },
-            h('button', { class: 'fila-btn', type: 'button', onclick: () => cargarCuenta(c, m.cerrar) }, h('strong', {}, tituloDe(c)), h('div', { class: 'sub' }, `${c.lineas.length} artículo(s) · ${fmtFecha(c.fecha)}${c.tipo === 'cotizacion' ? ' · vigencia hasta ' + new Date(c.venceVigencia).toLocaleDateString('es-MX') : ''}${deQuien(c)}`)),
+            h('button', { class: 'fila-btn', type: 'button', onclick: () => cargarCuenta(c, m.cerrar) }, h('strong', {}, tituloDe(c)), h('div', { class: 'sub' }, `${varios(c.lineas.length, 'artículo')} · ${fmtFecha(c.fecha)}${c.tipo === 'cotizacion' ? ' · vigencia hasta ' + new Date(c.venceVigencia).toLocaleDateString('es-MX') : ''}${deQuien(c)}`)),
             h('strong', {}, money(tot)),
             h('button', { class: 'btn-icono', type: 'button', 'aria-label': 'Eliminar', onclick: async () => {
               if (!(await confirmar(`¿Eliminar “${tituloDe(c)}”?`, { si: 'Eliminar', peligro: true }))) return;
@@ -491,7 +491,7 @@ export default {
         carrito = { ...vacio(), ...quitarMarcas(c) };
         await refrescarCuentas(); cerrar(); cambio();
       };
-      const resumen = (c) => `${c.cuentaNombre || 'Sin cliente'} · ${c.lineas.filter((l) => l.precio > 0).length} artículo(s)`;
+      const resumen = (c) => `${c.cuentaNombre || 'Sin cliente'} · ${varios(c.lineas.filter((l) => l.precio > 0).length, 'artículo')}`;
       const filas = [{ n: carrito.mostrador || 1, actual: true }, ...otros.map((c) => ({ n: c.mostrador || 1, c }))].sort((a, b) => a.n - b.n);
       const m = abrirModal({
         titulo: 'Mostradores adicionales',
@@ -522,7 +522,7 @@ export default {
       pend.replaceChildren(
         h('button', { class: 'btn pend-btn ant', type: 'button', onclick: abrirAnticipos }, 'Anticipos', h('span', { class: 'pend-n' }, String(na))),
         h('button', { class: 'btn pend-btn cot', type: 'button', onclick: abrirCotizaciones }, 'Cotizaciones', h('span', { class: 'pend-n' }, String(nc))),
-        ...(veRecibos(cfg, ctx.usuario) && porEnviar.length ? [h('button', { class: 'btn pend-btn enviar', type: 'button', onclick: () => abrirRecibos(cfg) }, 'Recibos por enviar', h('span', { class: 'pend-n' }, String(porEnviar.length)))] : []));
+        ...(veRecibos(cfg, ctx.usuario) && porEnviar.length ? [h('button', { class: 'btn pend-btn enviar', type: 'button', 'aria-label': `Recibos por enviar: ${porEnviar.length}`, onclick: () => abrirRecibos(cfg) }, 'Enviar', h('span', { class: 'pend-n' }, String(porEnviar.length)))] : []));
     }
     // Precio o artículo nuevo desde otro celular: se refresca aquí mismo, sin perder la categoría ni lo del recibo
     const alLlegarDatos = async () => {

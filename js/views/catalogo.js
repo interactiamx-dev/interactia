@@ -2,7 +2,7 @@ import * as db from '../db.js';
 import { mover } from '../existencias.js';
 import { editorVariantes } from '../variantes.js';
 import { editorImagen, visualArticulo } from '../imagen.js';
-import { h, money, num, abrirModal, confirmar, pedirValor, formulario, toast, uid, norm, icono, ordenarCategorias, enBoton, esRegalable, navConfig } from '../util.js';
+import { h, money, num, abrirModal, confirmar, pedirValor, formulario, toast, uid, norm, icono, ordenarCategorias, enBoton, esRegalable, navConfig, varios } from '../util.js';
 
 const COLORES = ['#007D90', '#164C59', '#2f9e8f', '#5b7fa6', '#8a6d3b', '#e8590c', '#d6336c', '#7048e8'];
 
@@ -29,7 +29,7 @@ export default {
       const lista = h('div', { class: 'lista-cat' }, categorias.map((c) => h('div', { class: 'fila-cat', 'data-id': c.id },
         h('span', { class: 'asa', 'aria-label': `Mover ${c.nombre}`, title: 'Arrastra para cambiar el orden' }, icono('asa')),
         h('span', { class: 'punto', style: { background: c.color } }),
-        h('div', { class: 'crece' }, h('strong', {}, c.nombre), h('div', { class: 'sub' }, `${contar(c.id)} artículo(s)`)),
+        h('div', { class: 'crece' }, h('strong', {}, c.nombre), h('div', { class: 'sub' }, varios(contar(c.id), 'artículo'))),
         accion('ver', `Ver artículos de ${c.nombre}`, () => ir('catalogo/' + c.id)),
         accion('editar', `Editar ${c.nombre}`, () => formCat(c)),
         accion('copiar', `Copiar ${c.nombre}`, () => copiarCat(c)),
@@ -38,7 +38,7 @@ export default {
       return [
         h('div', { class: 'vista-cab' }, h('h2', {}, 'Categorías'), h('button', { class: 'btn', type: 'button', onclick: () => formCat(null) }, icono('mas', 18), ' Categoría')),
         categorias.length ? lista : h('p', { class: 'vacio' }, 'Aún no hay categorías. Toca “Agregar”, o carga tu catálogo inicial en Configuración → Opciones de la demo.'),
-        sinCat ? h('button', { class: 'fila-lista', type: 'button', onclick: () => ir('catalogo/_sin') }, h('div', { class: 'crece' }, h('strong', {}, 'Sin categoría'), h('div', { class: 'sub' }, `${sinCat} artículo(s)`)), h('span', { class: 'flecha' }, '›')) : null,
+        sinCat ? h('button', { class: 'fila-lista', type: 'button', onclick: () => ir('catalogo/_sin') }, h('div', { class: 'crece' }, h('strong', {}, 'Sin categoría'), h('div', { class: 'sub' }, varios(sinCat, 'artículo'))), h('span', { class: 'flecha' }, '›')) : null,
       ];
     }
     const accion = (ico, etiqueta, fn) => h('button', { class: 'btn-icono acc', type: 'button', title: etiqueta, 'aria-label': etiqueta, onclick: fn }, icono(ico));
@@ -89,7 +89,7 @@ export default {
     }
     async function copiarCat(c) {
       const n = contar(c.id);
-      if (!(await confirmar(`¿Copiar “${c.nombre}” con sus ${n} artículo(s)? La copia no repite REF ni código de barras.`, { si: 'Copiar' }))) return;
+      if (!(await confirmar(`¿Copiar “${c.nombre}” con ${varios(n, 'artículo')}? La copia no repite REF ni código de barras.`, { si: 'Copiar' }))) return;
       const nuevaId = uid();
       await db.guardar('categorias', { ...c, id: nuevaId, nombre: c.nombre + ' (copia)', orden: categorias.length });
       for (const p of productos.filter((x) => x.categoriaId === c.id)) await db.guardar('productos', { ...p, existencia: 0, stock: {}, id: uid(), categoriaId: nuevaId, sku: '', codigo: '', creado: new Date().toISOString() });
@@ -97,7 +97,7 @@ export default {
     }
     async function retirarCat(c) {
       const n = contar(c.id);
-      if (!(await confirmar(`¿Retirar la categoría “${c.nombre}”? ${n ? `Sus ${n} artículo(s) quedarán “sin categoría” (no se borran).` : ''}`, { si: 'Retirar', peligro: true }))) return;
+      if (!(await confirmar(`¿Retirar la categoría “${c.nombre}”? ${n ? `Lo que tiene (${varios(n, 'artículo')}) queda “sin categoría”, no se borra.` : ''}`, { si: 'Retirar', peligro: true }))) return;
       for (const p of productos.filter((x) => x.categoriaId === c.id)) await db.guardar('productos', { ...p, categoriaId: null });
       await db.borrar('categorias', c.id); toast('Categoría retirada'); await cargar();
     }
