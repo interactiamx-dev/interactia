@@ -3,7 +3,7 @@
 import * as db from './db.js';
 import { esJefe } from './acceso.js';
 import { h, money, abrirModal, toast, aCentavos, importe, comasAlEscribir, icono } from './util.js';
-import { textoRebaja } from './ticket.js';
+import { textoRebaja, verImporte } from './ticket.js';
 import { esTransferencia, abrirTransferencia } from './transferencia.js';
 import { evaluarPagos, totalConPlazo, recargoPlazo, admiteMeses } from './calc.js';
 import { abrirFormCliente, abrirGraduacion, tablaGraduacion, conGraduacion } from './views/clientes.js';
@@ -75,7 +75,7 @@ export async function reciboActual(api) {
 
     const visibles = car().lineas.map((l, i) => ({ l, s: tot.lineas[i].subtotal })).filter((x) => x.l.precio > 0);
     const lineas = h('div', { class: 'ra-lineas' }, visibles.map(({ l, s }) => h('div', { class: 'ra-linea ra-tocable', role: 'button', tabindex: 0, 'aria-label': 'Editar ' + l.nombre, onclick: () => api.editarArticulo(l, () => m.cerrar(), pintar) },
-      h('span', { class: 'ra-nombre' }, (l.cantidad !== 1 ? `${l.cantidad} × ` : '') + l.nombre, textoRebaja(l, s)), h('span', {}, money(s)))));
+      h('span', { class: 'ra-nombre' }, (l.cantidad !== 1 ? `${l.cantidad} × ` : '') + l.nombre, textoRebaja(l, s)), h('span', { class: 'ra-imp' }, verImporte(l, s)))));
 
     const g = cliente?.graduacion;
     const gradBloque = tablaGraduacion(g, { class: 'ra-grad-tabla ra-tocable', role: 'button', tabindex: 0, 'aria-label': 'Editar graduación', onclick: editarGrad })

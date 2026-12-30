@@ -8,6 +8,9 @@ export const montoPromo = (l, sub = subtotalLinea(l)) => (l.promo && !l.regalo ?
 /** Lo que se resta junto al artículo: { texto, monto } o null. */
 export const rebajaLinea = (l, sub = subtotalLinea(l)) => (l.regalo ? { texto: `${l.nombre} de regalo`, monto: sub } : l.promo ? { texto: `Descuento ${l.promo} %`, monto: montoPromo(l, sub) } : null);
 
+/** Lo que vale el renglón: con su descuento propio ya restado. Un regalo conserva su precio (se resta aparte). */
+export const importeLinea = (l, sub = subtotalLinea(l)) => sub - montoPromo(l, sub);
+
 export function montoDescuento(descuento, subtotal) {
   if (!descuento) return 0;
   const v = Number(descuento.valor) || 0;

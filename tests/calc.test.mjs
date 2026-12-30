@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularTotales, evaluarPagos, resumirVentas, rangoPeriodo, sugerenciasEfectivo, montoDescuento } from '../js/calc.js';
+import { calcularTotales, importeLinea, evaluarPagos, resumirVentas, rangoPeriodo, sugerenciasEfectivo, montoDescuento } from '../js/calc.js';
 
 const iva16inc = [{ id: 'iva', nombre: 'IVA', tasa: 16, modo: 'incluido', activo: true }];
 const iva16add = [{ id: 'iva', nombre: 'IVA', tasa: 16, modo: 'agregado', activo: true }];
@@ -76,6 +76,7 @@ test('descuento propio del artículo: baja solo ese renglón, el del ticket va s
   assert.deepEqual([t.subtotal, t.promos, t.descuento, t.total, t.lineas[0].neto, t.lineas[1].neto], [235000, 27000, 27000, 208000, 153000, 55000]);
   const d = calcularTotales({ lineas: L, descuento: { tipo: 'porcentaje', valor: 10 } });
   assert.deepEqual([d.descuento, d.total, d.lineas.reduce((a, l) => a + l.neto, 0)], [47800, 187200, 187200]);
+  assert.deepEqual([importeLinea(L[0]), importeLinea(L[1]), importeLinea({ ...L[0], regalo: true })], [153000, 55000, 180000]);
   const r = calcularTotales({ lineas: [{ ...L[0], regalo: true }, L[1]] }); assert.deepEqual([r.promos, r.regalos, r.total], [0, 180000, 55000]);
   const solo = calcularTotales({ lineas: [{ cantidad: 1, precio: 33333, promo: 15 }], descuento: { tipo: 'monto', valor: 99999999 } }); assert.deepEqual([solo.total, solo.lineas[0].neto], [0, 0]);
 });

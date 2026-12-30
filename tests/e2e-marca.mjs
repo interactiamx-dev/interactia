@@ -44,7 +44,7 @@ try {
   await tocar(); await agrega('Agregar'); await total('$900.00'); await tocar(); await page.waitForFunction(() => !document.querySelector('.prod.elegido'));
   await tocar(); await cas.check(); assert.match(await mp.innerText(), /Se cobra\s*\$765\.00/); await foto('promo-3-aplicado'); await agrega('Agregar'); await total('$765.00');
   paso('al tocar el armazón sale el mensaje; sin casilla se cobra normal y con casilla baja');
-  await page.click('.barra-ticket'); await page.waitForSelector('.tk-l:has-text("Descuento 15 % −$135.00")'); await foto('promo-4-recibo');
+  await page.click('.barra-ticket'); await page.waitForSelector('.tk-l:has-text("Descuento 15 % −$135.00")'); assert.match(await page.innerText('.tk-l-total'), /^\$900\.00\s*\$765\.00$/); assert.equal(await page.innerText('.tk-l-total s'), '$900.00'); await foto('promo-4-recibo');
   await page.click('.tk-l-info'); const el = page.locator('.modal .promo-casilla input'); assert.equal(await el.isChecked(), true); await el.uncheck(); await page.click('.modal button:text-is("Guardar")'); await total('$900.00');
   await page.click('.tk-l-info'); await el.check(); await page.click('.modal button:text-is("Guardar")'); await total('$765.00');
   paso('en el recibo se puede poner o quitar después');
@@ -53,7 +53,7 @@ try {
     const cot = t.textoRecibo(s.cotizacionComoRecibo(cfg, { ...car, folioCot: 1, fecha: new Date().toISOString() }), cfg), ven = await s.registrarVenta(cfg, car, [{ metodo: 'efectivo', monto: 76500 }], null);
     return { cot, texto: t.textoRecibo(ven, cfg), nodo: t.ticketNodo(ven, cfg).innerText || t.ticketNodo(ven, cfg).textContent, total: ven.total, l: ven.lineas[0], r: k.resumirVentas([ven]) };
   });
-  assert.deepEqual([v.total, v.l.promo, v.l.neto, v.r.descuentos, v.r.regalos, v.r.netas, v.r.utilidad], [76500, 15, 76500, 13500, 0, 76500, 46500]); for (const x of [v.cot, v.texto, v.nodo]) assert.match(x, /Descuento 15 %\s*−\$135\.00/);
+  assert.deepEqual([v.total, v.l.promo, v.l.neto, v.r.descuentos, v.r.regalos, v.r.netas, v.r.utilidad], [76500, 15, 76500, 13500, 0, 76500, 46500]); for (const x of [v.cot, v.texto, v.nodo]) assert.match(x, /Marca Uno\s*\$765\.00\s*Precio normal \$900\.00\s*Descuento 15 % −\$135\.00/); // el renglón ya sale rebajado
   paso('ticket, cotización y utilidad usan el precio con descuento');
   assert.deepEqual(errores, []); console.log('\nTODO BIEN (marca)');
 } catch (e) { await foto('marca-falla'); console.error('\n✗ FALLÓ:', e.message, errores); process.exitCode = 1; } finally { await browser.close(); srv.close(); }

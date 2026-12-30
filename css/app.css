@@ -338,3 +338,5 @@ html[data-tema=oscuro] .btn.anticipo.activo, html[data-tema=oscuro] .btn.activo 
 .lista + .btn { margin-top:.7rem; } .avisos-top { grid-area:aviso; } .avisos-top .aviso-top + .aviso-top { border-top:1px solid color-mix(in srgb, var(--aviso) 30%, transparent); }
 @media (min-width:600px) { .avisos-top .aviso-top:has(> .aviso-btns) { display:flex; align-items:center; flex-wrap:wrap; gap:.3rem .8rem; } .avisos-top .aviso-btns { margin-top:0; } .avisos-top .aviso-top[hidden] { display:none; } }
 .promo { display:grid; gap:.5rem; } .promo-msg { text-align:center; font-size:1.2rem; font-weight:700; margin:.2rem 0 .5rem; color:var(--acento); } .promo-casilla { min-height:48px; border:1px solid var(--borde); border-radius:var(--radio); padding:0 .8rem; cursor:pointer; margin:.2rem 0; } .promo-casilla input { width:22px; height:22px; flex:none; accent-color:var(--acento); }
+/* Precio normal tachado junto al que ya tiene descuento */
+.antes { color:var(--suave); font-weight:400; font-size:.85em; } .ra-imp { text-align:right; } .tk-l-total .antes, .ra-imp .antes { display:block; }
