@@ -285,7 +285,7 @@ input.grande { font-size:1.4rem; text-align:right; }
 .cli-actual { display:grid; gap:.3rem; margin-bottom:.4rem; }
 .fila-lista.actual { background:color-mix(in srgb, var(--primario,#2563eb) 10%, transparent); border-radius:10px; }
 .venta-productos.con-pend { padding-bottom:4.6rem; }
-@media (min-width:700px) { .venta-productos.con-pend { padding-bottom:.7rem; } }
+@media (min-width:900px) { .venta-productos.con-pend { padding-bottom:.7rem; } }
 .modal.modal-pantalla .modal-cuerpo { flex:1; }
 .pend { grid-auto-flow:column; grid-auto-columns:1fr; gap:.5rem; }
 .pend-btn { display:flex; align-items:center; justify-content:center; gap:.5rem; font-weight:700; min-height:48px; }
@@ -336,3 +336,4 @@ input.grande { font-size:1.4rem; text-align:right; }
 html[data-tema=oscuro] .btn.anticipo.activo, html[data-tema=oscuro] .btn.activo { color:#0B2A2C; }
 .ejes { display:flex; align-items:center; gap:.4rem; } .ejes .tabs-eje { flex:1; min-width:0; } a.toque { display:inline-block; padding:.45rem 0; }
 .lista + .btn { margin-top:.7rem; } .avisos-top { grid-area:aviso; } .avisos-top .aviso-top + .aviso-top { border-top:1px solid color-mix(in srgb, var(--aviso) 30%, transparent); }
+@media (min-width:600px) { .avisos-top .aviso-top:has(> .aviso-btns) { display:flex; align-items:center; flex-wrap:wrap; gap:.3rem .8rem; } .avisos-top .aviso-btns { margin-top:0; } .avisos-top .aviso-top[hidden] { display:none; } }

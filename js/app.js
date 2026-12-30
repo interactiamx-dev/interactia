@@ -136,7 +136,7 @@ async function iniciar() {
       h('a', { href: '#ajustes/respaldo', class: 'toque' }, 'Hacerlo ahora'));
   }
 
-  let vuelta = 0, pintada = 0, seccion = '';
+  let vuelta = 0, pintada = 0, tapada = 0, seccion = '';
   async function mostrar(ruta) {
     const mia = ++vuelta;
     let [id, ...resto] = String(ruta || '').split('/');
@@ -160,7 +160,8 @@ async function iniciar() {
     try { await VISTAS[id].render(contenido, ctx); }
     catch (e) { console.error(e); contenido.replaceChildren(h('div', { class: 'vista' }, h('h1', {}, 'Algo salió mal'), h('p', {}, e.message))); toast('Error: ' + e.message, 'error'); }
     // Una sección lenta que termina después de haber cambiado a otra no se queda encima
-    if (mia === vuelta) pintada = mia; else if (pintada === vuelta) return mostrar(actual);
+    // (la nueva puede seguir cargando sobre una pantalla que la lenta ya tapó: se anota y se vuelve a pintar)
+    if (mia === vuelta) { pintada = mia; if (tapada === mia) return mostrar(actual); } else if (pintada === vuelta) return mostrar(actual); else tapada = vuelta;
     revisarRespaldo();
   }
   addEventListener('hashchange', () => { const r = location.hash.slice(1); if (r !== actual) mostrar(r); });

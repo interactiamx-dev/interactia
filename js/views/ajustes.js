@@ -405,8 +405,7 @@ export default {
         r.dataset.id = m.id; r.prepend(h('span', { class: 'asa', title: 'Arrastra para cambiar el orden' }, icono('asa'))); return r; }));
       hacerReordenable(lista, async (ids) => { todas = ids.map((id) => todas.find((x) => x.id === id)); await guardar(); toast('Orden guardado', 'ok'); });
       return [
-        h('div', { class: 'vista-cab' }, h('h2', {}, 'Formas de pago'), btnC('+ Agregar', () => editar(null))),
-        h('p', { class: 'sub' }, 'Deja pulsada una forma de pago y muévela arriba o abajo. Ese mismo orden sale en Cobro.'),
+        h('div', { class: 'vista-cab' }, h('p', { class: 'sub crece' }, 'Deja pulsada una forma de pago y muévela arriba o abajo. Ese mismo orden sale en Cobro.'), btnC('+ Agregar', () => editar(null))),
         lista,
       ];
     }
