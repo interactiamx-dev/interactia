@@ -340,3 +340,4 @@ html[data-tema=oscuro] .btn.anticipo.activo, html[data-tema=oscuro] .btn.activo 
 .promo { display:grid; gap:.5rem; } .promo-msg { text-align:center; font-size:1.2rem; font-weight:700; margin:.2rem 0 .5rem; color:var(--acento); } .promo-casilla { min-height:48px; border:1px solid var(--borde); border-radius:var(--radio); padding:0 .8rem; cursor:pointer; margin:.2rem 0; } .promo-casilla input { width:22px; height:22px; flex:none; accent-color:var(--acento); }
 /* Precio normal tachado junto al que ya tiene descuento */
 .antes { color:var(--suave); font-weight:400; font-size:.85em; } .ra-imp { text-align:right; } .tk-l-total .antes, .ra-imp .antes { display:block; }
+.prod-precio .antes { display:block; color:inherit; opacity:.8; } .articulos-filas .prod-precio { text-align:right; }

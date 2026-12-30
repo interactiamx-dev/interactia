@@ -149,10 +149,12 @@ export default {
         const cat = categorias.find((c) => c.id === p.categoriaId);
         const bajo = p.seguirInventario && p.existencia <= (p.minimo || 0);
         const precio = p.precioAbierto ? 'Precio manual' : p.precio > 0 ? money(p.precio) + (p.vendidoPor === 'peso' ? ' /kg' : '') : 'Incluido';
+        // Ya elegido con su descuento: precio normal tachado y lo que se cobra
+        const suyas = carrito.lineas.filter((l) => l.productoId === p.id), promo = suyas.length && suyas.every((l) => l.promo && !l.regalo) ? suyas[0].promo : 0;
         return h('button', { type: 'button', class: 'prod' + (enCarrito(p.id) ? ' elegido' : ''), style: { '--c': p.color || cat?.color || '#8b95a5' }, onclick: () => alternar(p) },
           visualArticulo(p, 44),
           h('span', { class: 'prod-nombre' }, p.nombre, p.variante ? h('small', { class: 'prod-sub' }, p.variante) : null),
-          h('span', { class: 'prod-precio' }, precio),
+          h('span', { class: 'prod-precio' }, promo ? verImporte({ promo }, suyas[0].precio) : precio),
           cfg.ui.venta?.mostrar_existencias && p.seguirInventario ? h('span', { class: 'prod-stock' + (bajo ? ' bajo' : '') }, `${num(p.existencia)} disp.`) : null);
       };
       // En filas, los artículos se acomodan bajo el título de su grupo (ej. Tipo de mica, Material).
