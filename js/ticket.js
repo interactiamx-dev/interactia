@@ -1,8 +1,11 @@
 // Recibo (ticket) en pantalla y para imprimir.
 import { h, money, fmtFecha, num, abrirModal } from './util.js';
-import { rebajaLinea } from './calc.js';
+import { rebajaLinea, importeLinea } from './calc.js';
 
 /** Renglón «… de regalo −$» o «Descuento 15 % −$» que va bajo el artículo. */
+/** Importe del renglón en pantalla: con descuento propio sale el precio normal tachado y lo que se cobra. */
+export const verImporte = (l, sub) => { const n = importeLinea(l, sub); return n === sub ? money(sub) : [h('s', { class: 'antes' }, money(sub)), ' ', money(n)]; };
+const antesDe = (x) => [`Precio normal ${money(x.subtotal)}`, `${rebajaLinea(x, x.subtotal).texto} −${money(rebajaLinea(x, x.subtotal).monto)}`]; // ticket: de cuánto era
 export const textoRebaja = (l, sub) => { const r = rebajaLinea(l, sub); return r && h('div', { class: 'regalo' }, `${r.texto} −${money(r.monto)}`); };
 
 export function ticketNodo(v, cfg) {
@@ -31,8 +34,8 @@ export function ticketNodo(v, cfg) {
     h('hr'),
     // Los artículos en $0 son referencias internas (ej. CR-W): no salen en el recibo
     [...v.lineas].sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99)).filter((l) => l.precio > 0).map((l) => h('div', { class: 'tk-linea' },
-      fila(`${num(l.cantidad)}${l.vendidoPor === 'peso' ? ' kg/l' : ''} × ${l.nombre}`, money(l.subtotal)),
-      rebajaLinea(l, l.subtotal) ? fila(rebajaLinea(l, l.subtotal).texto, '−' + money(rebajaLinea(l, l.subtotal).monto), 'tk-nota') : null,
+      fila(`${num(l.cantidad)}${l.vendidoPor === 'peso' ? ' kg/l' : ''} × ${l.nombre}`, money(importeLinea(l, l.subtotal))),
+      importeLinea(l, l.subtotal) !== l.subtotal ? antesDe(l).map((t) => h('div', { class: 'tk-nota' }, t)) : rebajaLinea(l, l.subtotal) ? fila(rebajaLinea(l, l.subtotal).texto, '−' + money(rebajaLinea(l, l.subtotal).monto), 'tk-nota') : null,
       l.nota ? h('div', { class: 'tk-nota' }, '↳ ' + l.nota) : null)),
     h('hr'),
     // Los regalos y descuentos propios ya salen restados junto a su artículo
@@ -93,7 +96,7 @@ export function textoRecibo(v, cfg) {
   if (v.clienteNombre) l.push(`Cliente: ${v.clienteNombre}`);
   if (v.estado === 'pendiente') l.push('*ANTICIPO*');
   l.push('');
-  for (const x of [...v.lineas].sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99)).filter((x) => x.precio > 0)) l.push(`${num(x.cantidad)} × ${x.nombre}  ${money(x.subtotal)}`, ...[rebajaLinea(x, x.subtotal)].filter(Boolean).map((r) => `   ${r.texto}  −${money(r.monto)}`));
+  for (const x of [...v.lineas].sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99)).filter((x) => x.precio > 0)) l.push(`${num(x.cantidad)} × ${x.nombre}  ${money(importeLinea(x, x.subtotal))}`, ...(importeLinea(x, x.subtotal) !== x.subtotal ? antesDe(x).map((t) => '   ' + t) : [rebajaLinea(x, x.subtotal)].filter(Boolean).map((r) => `   ${r.texto}  −${money(r.monto)}`)));
   l.push('');
   if (v.recargo) l.push(`${etiquetaRecargo(v)}: ${money(v.recargo)}`);
   l.push(`*TOTAL ${money(v.total)}*`);

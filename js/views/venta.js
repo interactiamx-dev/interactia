@@ -6,7 +6,7 @@ import { totalesTicket, evaluarPagos, sugerenciasEfectivo, montoPromo } from '..
 import { registrarVenta, cobrarSaldo, guardarCotizacion, cotizacionComoRecibo, limpiarCotizaciones } from '../servicios.js';
 import { reciboActual, abrirCobro } from '../cobro.js';
 import { enviarTicket, pedirWhatsApp, pideEnvio } from '../venta_completa.js';
-import { ticketNodo, imprimirNodo, enlacePapel, textoRebaja } from '../ticket.js';
+import { ticketNodo, imprimirNodo, enlacePapel, textoRebaja, verImporte } from '../ticket.js';
 import { elegirClienteRecibo, abrirGraduacion, conGraduacion } from './clientes.js';
 import { enlaceWhatsApp } from '../recordatorios.js';
 import { esJefe, puedeVerRegistro } from '../acceso.js';
@@ -350,7 +350,7 @@ export default {
             h('button', { type: 'button', 'aria-label': 'Quitar uno', onclick: () => cantidad(l, -1) }, '−'),
             h('span', {}, num(l.cantidad)),
             h('button', { type: 'button', 'aria-label': 'Agregar uno', onclick: () => cantidad(l, +1) }, '+')),
-          h('strong', { class: 'tk-l-total' }, money(s)));
+          h('strong', { class: 'tk-l-total' }, verImporte(l, s)));
         return deslizable(fila, () => { carrito.lineas = carrito.lineas.filter((x) => x !== l); cambio(); });
       }) : [h('p', { class: 'vacio' }, 'Toca un producto para agregarlo.')]);
 
