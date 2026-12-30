@@ -3,6 +3,11 @@
 
 export const subtotalLinea = (l) => Math.round((Number(l.cantidad) || 0) * (Number(l.precio) || 0));
 
+/** Centavos que baja un artículo con descuento propio: `promo` es el % que el vendedor aceptó dar. Un regalo ya va completo. */
+export const montoPromo = (l, sub = subtotalLinea(l)) => (l.promo && !l.regalo ? montoDescuento({ tipo: 'porcentaje', valor: l.promo }, sub) : 0);
+/** Lo que se resta junto al artículo: { texto, monto } o null. */
+export const rebajaLinea = (l, sub = subtotalLinea(l)) => (l.regalo ? { texto: `${l.nombre} de regalo`, monto: sub } : l.promo ? { texto: `Descuento ${l.promo} %`, monto: montoPromo(l, sub) } : null);
+
 export function montoDescuento(descuento, subtotal) {
   if (!descuento) return 0;
   const v = Number(descuento.valor) || 0;
@@ -19,7 +24,9 @@ export function calcularTotales({ lineas, descuento = null, impuestos = [] }) {
   const subs = lineas.map(subtotalLinea);
   const subtotal = subs.reduce((a, b) => a + b, 0);
   // Los artículos de regalo se descuentan completos; el descuento del ticket se calcula sobre lo demás
-  const cobrables = subs.map((s, i) => (lineas[i].regalo ? 0 : s));
+  // y también lo que queda de un artículo con su propio descuento (promo = %)
+  const promoLinea = subs.map((s, i) => montoPromo(lineas[i], s)), promos = promoLinea.reduce((a, b) => a + b, 0);
+  const cobrables = subs.map((s, i) => (lineas[i].regalo ? 0 : s - promoLinea[i]));
   const base = cobrables.reduce((a, b) => a + b, 0);
   const regalos = subtotal - base;
   const desc = montoDescuento(descuento, base);
@@ -29,10 +36,10 @@ export function calcularTotales({ lineas, descuento = null, impuestos = [] }) {
   const ultima = cobrables.reduce((u, s, i) => (s > 0 ? i : u), -1);
   const descLinea = subs.map((s, i) => {
     if (lineas[i].regalo) return s;
-    if (i === ultima) return restante;
-    const d = base ? Math.round((desc * s) / base) : 0;
+    if (i === ultima) return promoLinea[i] + restante;
+    const d = base ? Math.round((desc * cobrables[i]) / base) : 0;
     restante -= d;
-    return d;
+    return promoLinea[i] + d;
   });
 
   const porImpuesto = new Map(activos.map((i) => [i.id, { id: i.id, nombre: i.nombre, tasa: i.tasa, modo: i.modo, monto: 0 }]));
@@ -55,7 +62,8 @@ export function calcularTotales({ lineas, descuento = null, impuestos = [] }) {
   return {
     subtotal,
     descuento: desc + regalos,
-    regalos,
+    regalos, // lo que se resta junto a cada artículo: regalos y descuentos propios
+    promos,
     impuestos: [...porImpuesto.values()].filter((i) => i.monto !== 0),
     impuestoAgregado: agregado,
     total: subtotal - desc - regalos + agregado,
@@ -123,7 +131,7 @@ export function resumirVentas(ventas, metodos = []) {
     }
     r.numVentas++;
     r.descuentos += v.descuento || 0;
-    r.regalos += v.regalos || 0;
+    r.regalos += (v.regalos || 0) - (v.promos || 0);
     r.cobrado += v.total - (v.saldo || 0);
     r.impuestos += (v.impuestos || []).reduce((a, i) => a + i.monto, 0);
     r.costo += (v.lineas || []).reduce((a, l) => a + Math.round((l.cantidad || 0) * (l.costo || 0)), 0);

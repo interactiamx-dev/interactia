@@ -3,7 +3,7 @@ import * as db from './db.js';
 import { anularVenta, cobrarSaldo } from './servicios.js';
 import { abrirCobro, contactoIconos } from './cobro.js';
 import { expediente } from './views/clientes.js';
-import { ticketNodo, imprimirNodo, enlacePapel, textoRecibo, ticketImagen, nombrePago, etiquetaRecargo } from './ticket.js';
+import { ticketNodo, imprimirNodo, enlacePapel, textoRecibo, ticketImagen, nombrePago, etiquetaRecargo, textoRebaja } from './ticket.js';
 import { sesion, esJefe, puedeVerRegistro } from './acceso.js';
 import { conexion, pedirEnvio } from './servidor.js';
 import { h, money, num, abrirModal, confirmar, toast, fmtFecha } from './util.js';
@@ -88,7 +88,7 @@ export async function abrirVenta(cfg, id, alCambiar = () => {}) {
       c.notas ? h('p', { class: 'sub' }, '📝 ' + c.notas) : null,
       expediente(cfg, c, () => { m.cerrar(); alCambiar(); abrirVenta(cfg, id, alCambiar); })) : null,
     h('div', { class: 'ra-lineas' }, [...v.lineas].sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99)).filter((l) => l.precio > 0).map((l) => h('div', { class: 'ra-linea' },
-      h('span', {}, (l.cantidad !== 1 ? `${num(l.cantidad)} × ` : '') + l.nombre, l.regalo ? h('div', { class: 'regalo' }, `${l.nombre} de regalo −${money(l.subtotal)}`) : null, l.nota ? h('div', { class: 'sub' }, l.nota) : null), h('span', {}, money(l.subtotal))))),
+      h('span', {}, (l.cantidad !== 1 ? `${num(l.cantidad)} × ` : '') + l.nombre, textoRebaja(l, l.subtotal), l.nota ? h('div', { class: 'sub' }, l.nota) : null), h('span', {}, money(l.subtotal))))),
     h('div', { class: 'ra-totales' },
       descuento ? sub('Descuento', '−' + money(descuento)) : null,
       (v.impuestos || []).filter((x) => x.modo !== 'incluido' && x.monto).map((x) => sub(`${x.nombre} ${x.tasa}%`, '+' + money(x.monto))),

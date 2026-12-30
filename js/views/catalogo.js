@@ -211,6 +211,7 @@ export default {
       const campos = [
         { id: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true },
         { id: 'precio', etiqueta: 'Precio de venta (MXN)', tipo: 'dinero' },
+        ...(ejesCat.length ? [{ id: 'descuento', etiqueta: 'Descuento que puede ofrecer el vendedor (%)', tipo: 'numero', ayuda: 'Ej. 15 (vacío = sin descuento)' }] : []),
         { id: 'variante', etiqueta: 'Variante', tipo: 'texto' },
         { id: 'costo', etiqueta: 'Costo interno opcional (MXN)', tipo: 'dinero' },
         { id: 'categoriaId', etiqueta: 'Categoría', tipo: 'lista', opciones: categorias.map((c) => [c.id, c.nombre]) },
@@ -228,7 +229,7 @@ export default {
         { id: 'regalable', etiqueta: 'Se puede dar de regalo (pregunta al vender)', tipo: 'si_no' },
         { id: 'activo', etiqueta: 'Visible en la pantalla de venta', tipo: 'si_no' },
       ];
-      const f = formulario(campos, prod ? { ...prod, ...Object.fromEntries(exist.map((x) => [x.id, x.era || null])), regalable: esRegalable(prod, categorias.find((c) => c.id === prod.categoriaId)), tab: ejesCat.length ? (ejesCat.some((x) => x.nombre === prod.tab) ? prod.tab : ejesCat[0].nombre) : '', ...Object.fromEntries(ejesCon.map((x, i) => ['eje_' + i, prod.ejes?.[x.nombre] || ''])), vendidoPor: prod.vendidoPor || 'pieza' } : { vendidoPor: 'pieza', activo: true, impuesto: true, categoriaId: catPorDefecto, tab: tabPorDefecto || ejesCat[0]?.nombre || '', nombre: valorPorDefecto, ...Object.fromEntries(ejesCon.map((x, i) => ['eje_' + i, valorPorDefecto && x.nombre === tabPorDefecto ? valorPorDefecto : ''])) });
+      const f = formulario(campos, prod ? { ...prod, descuento: prod.descuento || null, ...Object.fromEntries(exist.map((x) => [x.id, x.era || null])), regalable: esRegalable(prod, categorias.find((c) => c.id === prod.categoriaId)), tab: ejesCat.length ? (ejesCat.some((x) => x.nombre === prod.tab) ? prod.tab : ejesCat[0].nombre) : '', ...Object.fromEntries(ejesCon.map((x, i) => ['eje_' + i, prod.ejes?.[x.nombre] || ''])), vendidoPor: prod.vendidoPor || 'pieza' } : { vendidoPor: 'pieza', activo: true, impuesto: true, categoriaId: catPorDefecto, tab: tabPorDefecto || ejesCat[0]?.nombre || '', nombre: valorPorDefecto, ...Object.fromEntries(ejesCon.map((x, i) => ['eje_' + i, valorPorDefecto && x.nombre === tabPorDefecto ? valorPorDefecto : ''])) });
       const ev = editorVariantes(prod?.variantes);
       const ei = editorImagen(prod || {});
       const fe = extras.length ? formulario(extras, prod?.extra || {}) : null;
@@ -246,6 +247,7 @@ export default {
             if (err) { toast(err, 'error'); return false; }
             const v = f.leer();
             if (!v.precioAbierto && v.precio <= 0 && !(await confirmar('El precio es $0.00. ¿Guardar así?', { si: 'Guardar así' }))) return false;
+            if ('descuento' in v) { v.descuento ||= 0; if (v.descuento < 0 || v.descuento > 90) { toast('El descuento va de 0 a 90 %', 'error'); return false; } }
             if (v.sku && productos.some((p) => p.id !== prod?.id && p.sku && p.sku === v.sku)) { toast('Ya existe otro producto con esa REF', 'error'); return false; }
             if (exist.some((x) => v[x.id] < 0 && v[x.id] !== x.era)) { toast('La existencia no puede ser menor que cero', 'error'); return false; }
             const base = prod || { id: uid(), creado: new Date().toISOString(), existencia: 0 };

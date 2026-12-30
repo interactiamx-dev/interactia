@@ -1,5 +1,9 @@
 // Recibo (ticket) en pantalla y para imprimir.
 import { h, money, fmtFecha, num, abrirModal } from './util.js';
+import { rebajaLinea } from './calc.js';
+
+/** Renglón «… de regalo −$» o «Descuento 15 % −$» que va bajo el artículo. */
+export const textoRebaja = (l, sub) => { const r = rebajaLinea(l, sub); return r && h('div', { class: 'regalo' }, `${r.texto} −${money(r.monto)}`); };
 
 export function ticketNodo(v, cfg) {
   const n = cfg.app.negocio;
@@ -28,10 +32,10 @@ export function ticketNodo(v, cfg) {
     // Los artículos en $0 son referencias internas (ej. CR-W): no salen en el recibo
     [...v.lineas].sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99)).filter((l) => l.precio > 0).map((l) => h('div', { class: 'tk-linea' },
       fila(`${num(l.cantidad)}${l.vendidoPor === 'peso' ? ' kg/l' : ''} × ${l.nombre}`, money(l.subtotal)),
-      l.regalo ? fila(`${l.nombre} de regalo`, '−' + money(l.subtotal), 'tk-nota') : null,
+      rebajaLinea(l, l.subtotal) ? fila(rebajaLinea(l, l.subtotal).texto, '−' + money(rebajaLinea(l, l.subtotal).monto), 'tk-nota') : null,
       l.nota ? h('div', { class: 'tk-nota' }, '↳ ' + l.nota) : null)),
     h('hr'),
-    // Los regalos ya salen restados junto a su artículo
+    // Los regalos y descuentos propios ya salen restados junto a su artículo
     fila('Subtotal', money(v.subtotal - (v.regalos || 0))),
     v.descuento - (v.regalos || 0) ? fila('Descuento' + (v.descuentoInfo?.nombre ? ` (${v.descuentoInfo.nombre})` : ''), '−' + money(v.descuento - (v.regalos || 0))) : null,
     v.impuestos.map((i) => fila(`${i.nombre} ${i.tasa}%${i.modo === 'incluido' ? ' (incl.)' : ''}`, money(i.monto))),
@@ -89,7 +93,7 @@ export function textoRecibo(v, cfg) {
   if (v.clienteNombre) l.push(`Cliente: ${v.clienteNombre}`);
   if (v.estado === 'pendiente') l.push('*ANTICIPO*');
   l.push('');
-  for (const x of [...v.lineas].sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99)).filter((x) => x.precio > 0)) l.push(`${num(x.cantidad)} × ${x.nombre}  ${money(x.subtotal)}`, ...(x.regalo ? [`   ${x.nombre} de regalo  −${money(x.subtotal)}`] : []));
+  for (const x of [...v.lineas].sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99)).filter((x) => x.precio > 0)) l.push(`${num(x.cantidad)} × ${x.nombre}  ${money(x.subtotal)}`, ...[rebajaLinea(x, x.subtotal)].filter(Boolean).map((r) => `   ${r.texto}  −${money(r.monto)}`));
   l.push('');
   if (v.recargo) l.push(`${etiquetaRecargo(v)}: ${money(v.recargo)}`);
   l.push(`*TOTAL ${money(v.total)}*`);

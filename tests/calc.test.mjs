@@ -69,3 +69,13 @@ test('artículo de regalo: se ve su precio, se descuenta completo y el resto se 
   assert.deepEqual([d.descuento, d.regalos, d.total], [85800, 80000, 52200]);
   assert.deepEqual(d.lineas.map((l) => l.neto), [52200, 0]);
 });
+
+test('descuento propio del artículo: baja solo ese renglón, el del ticket va sobre lo que queda y los regalos mandan', () => {
+  const L = [{ cantidad: 2, precio: 90000, promo: 15, nombre: 'Marca Demo' }, { cantidad: 1, precio: 55000, nombre: 'Monofocal' }];
+  const t = calcularTotales({ lineas: L });
+  assert.deepEqual([t.subtotal, t.promos, t.descuento, t.total, t.lineas[0].neto, t.lineas[1].neto], [235000, 27000, 27000, 208000, 153000, 55000]);
+  const d = calcularTotales({ lineas: L, descuento: { tipo: 'porcentaje', valor: 10 } });
+  assert.deepEqual([d.descuento, d.total, d.lineas.reduce((a, l) => a + l.neto, 0)], [47800, 187200, 187200]);
+  const r = calcularTotales({ lineas: [{ ...L[0], regalo: true }, L[1]] }); assert.deepEqual([r.promos, r.regalos, r.total], [0, 180000, 55000]);
+  const solo = calcularTotales({ lineas: [{ cantidad: 1, precio: 33333, promo: 15 }], descuento: { tipo: 'monto', valor: 99999999 } }); assert.deepEqual([solo.total, solo.lineas[0].neto], [0, 0]);
+});
