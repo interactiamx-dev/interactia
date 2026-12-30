@@ -36,7 +36,7 @@ export async function pedirWhatsApp(cfg, venta) {
   if (tel.length !== 10) { toast('El cliente no tiene teléfono registrado', 'error'); return false; }
   try {
     const llego = await pedirEnvio({ ...venta, clienteNombre: c.nombre }, tel, await ticketImagen(ticketNodo(venta, cfg)));
-    toast(llego ? 'Listo: el administrador o el dueño lo enviará por WhatsApp' : 'Sin internet: se pedirá solo al volver la conexión', llego ? 'ok' : 'aviso');
+    toast(llego ? 'Listo: lo enviarán por WhatsApp' : 'Sin internet: se pedirá solo al volver la conexión', llego ? 'ok' : 'aviso');
   } catch (e) { toast(e.message, 'error'); return false; }
 }
 

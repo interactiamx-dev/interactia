@@ -27,16 +27,26 @@ self.AvisoPagos = (() => {
     const texto = `Hola ${r.cliente}, gracias por tu compra en ${r.negocio}. Aquí está tu recibo #${r.folio} por ${dinero(r.total)}: ${r.enlace}`;
     return `https://wa.me/52${r.telefono}?text=${encodeURIComponent(texto)}`;
   }
+  const cuerpoRecibo = (r) => `Recibo #${r.folio}: ${dinero(r.total)}\n${[r.sucursal, r.empleado].filter(Boolean).join(' · ')}`;
   /** Un vendedor (o el dueño) pide que se mande un recibo desde el WhatsApp del negocio. */
   function mostrarRecibo(reg, r) {
+    // Al dueño solo se le informa: quien lo manda es el administrador
+    if (r.informativo) return reg.showNotification(`No enviado · ${r.cliente}`, { body: cuerpoRecibo(r), icon: 'icons/whatsapp.png', badge: 'icons/campana.png', tag: 'recibo-' + r.id, lang: 'es', vibrate: [120, 60, 120], data: { jefe: true, recibos: true } });
     return reg.showNotification(`Enviar recibo · ${r.cliente}`, {
-      body: `Recibo #${r.folio}: ${dinero(r.total)}\n${[r.sucursal, r.empleado].filter(Boolean).join(' · ')}`,
+      body: cuerpoRecibo(r),
       icon: 'icons/whatsapp.png', badge: 'icons/campana.png', tag: 'recibo-' + r.id, lang: 'es', vibrate: [200, 80, 200], requireInteraction: true,
       data: { jefe: true, recibos: true, wa: enlaceRecibo(r), enlace: r.enlace }, actions: [{ action: 'wa', title: 'Enviar WhatsApp', icon: 'icons/whatsapp.png' }],
     });
   }
   /** Otro ya lo mandó: la notificación se queda sin botón, y sin sonar. Si ya no estaba, no se muestra nada. */
   async function reciboEnviado(reg, r) {
+    if (r.informativo) {
+      // Al dueño le dice «Enviado» unos segundos y se elimina solo
+      const tag = 'recibo-' + r.id;
+      await reg.showNotification(`✓ Enviado · ${r.cliente}`, { body: cuerpoRecibo(r), icon: 'icons/whatsapp.png', badge: 'icons/campana.png', tag, renotify: true, lang: 'es', vibrate: [120, 60, 120], data: { jefe: true, recibos: true } });
+      await new Promise((ok) => setTimeout(ok, 6000));
+      return (await reg.getNotifications({ tag })).forEach((n) => n.close());
+    }
     const [n] = await reg.getNotifications({ tag: 'recibo-' + r.id }); if (!n) return;
     return reg.showNotification(n.title.replace('Enviar recibo', '✓ Ya se envió'), { body: n.body, icon: 'icons/whatsapp.png', badge: 'icons/campana.png', tag: 'recibo-' + r.id, lang: 'es', silent: true, data: { jefe: true, recibos: true } });
   }

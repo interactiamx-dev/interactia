@@ -10,7 +10,7 @@ import { ticketNodo, imprimirNodo, enlacePapel, textoRebaja } from '../ticket.js
 import { elegirClienteRecibo, abrirGraduacion, conGraduacion } from './clientes.js';
 import { enlaceWhatsApp } from '../recordatorios.js';
 import { esJefe, puedeVerRegistro } from '../acceso.js';
-import { veRecibos, abrirRecibos, porEnviar } from '../servidor.js';
+import { veRecibos, abrirRecibos, porEnviar, soloInforma } from '../servidor.js';
 import { h, money, num, uid, norm, icono, toast, abrirModal, confirmar, pedirValor, aCentavos, dePesos, fmtFecha, ordenarCategorias, enBoton, esRegalable, varios } from '../util.js';
 
 const vacio = () => ({ lineas: [], descuento: null, clienteId: null, clienteNombre: '', tipoPedido: null, nota: '', cuentaId: null, cuentaNombre: '', iva: false, plazo: null, sucursalId: null, mostrador: 1 });
@@ -545,7 +545,7 @@ export default {
       pend.replaceChildren(
         h('button', { class: 'btn pend-btn ant', type: 'button', onclick: abrirAnticipos }, 'Anticipos', h('span', { class: 'pend-n' }, String(na))),
         h('button', { class: 'btn pend-btn cot', type: 'button', onclick: abrirCotizaciones }, 'Cotizaciones', h('span', { class: 'pend-n' }, String(nc))),
-        ...(veRecibos(cfg, ctx.usuario) && porEnviar.length ? [h('button', { class: 'btn pend-btn enviar', type: 'button', 'aria-label': `Recibos por enviar: ${porEnviar.length}`, onclick: () => abrirRecibos(cfg) }, 'Enviar', h('span', { class: 'pend-n' }, String(porEnviar.length)))] : []));
+        ...(veRecibos(cfg, ctx.usuario) && porEnviar.length ? [h('button', { class: 'btn pend-btn enviar', type: 'button', 'aria-label': `Recibos ${soloInforma() ? 'no enviados' : 'por enviar'}: ${porEnviar.length}`, onclick: () => abrirRecibos(cfg) }, soloInforma() ? 'No enviado' : 'Enviar', h('span', { class: 'pend-n' }, String(porEnviar.length)))] : []));
     }
     // Precio o artículo nuevo desde otro celular: se refresca aquí mismo, sin perder la categoría ni lo del recibo
     const alLlegarDatos = async () => {

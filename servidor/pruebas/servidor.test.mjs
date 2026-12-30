@@ -56,6 +56,7 @@ test('el vendedor pide el envío y le llega al administrador y al dueño, cifrad
   const r = await pedir('POST', '/recibos', T.vend, recibo('v1')); assert.deepEqual([r.s, r.b.avisados], [200, 2]); id = r.b.id;
   assert.deepEqual(recibidos.map((x) => x.a).sort(), ['admin', 'dueno']); assert.ok(recibidos.every((x) => !x.cuerpo.includes('Ale')));
   const d = abrir(A.admin, recibidos.find((x) => x.a === 'admin')); assert.equal(d.cliente, 'Ale Prueba'); assert.equal(d.telefono, '2290000000'); assert.equal(d.total, 185000); enlace = d.enlace;
+  const g = abrir(A.dueno, recibidos.find((x) => x.a === 'dueno')); assert.deepEqual([g.informativo, g.cliente, g.telefono, g.enlace], [true, 'Ale Prueba', undefined, undefined]); // al dueño solo se le informa
   assert.equal((await pedir('POST', '/recibos', T.vend, recibo('v1'))).b.repetido, true); assert.equal(recibidos.length, 2);
   for (const mal of [{ telefono: '123' }, { imagen: btoa('<script>') }, { total: 'x' }]) assert.equal((await pedir('POST', '/recibos', T.vend, { ...recibo('v9'), ...mal })).s, 400);
 });
@@ -67,9 +68,9 @@ test('al marcarlo enviado se borran nombre y teléfono y sale de la lista', asyn
   assert.equal((await pedir('GET', '/recibos', T.admin)).b[0].telefono, '2290000000');
   const espera = async (n) => { for (let i = 0; i < 30 && recibidos.length < n; i++) await new Promise((r) => setTimeout(r, 50)); };
   recibidos.length = 0; assert.equal((await pedir('POST', `/recibos/${id}/enviado`, T.admin)).s, 200); assert.deepEqual((await pedir('GET', '/recibos', T.dueno)).b, []); assert.equal((await fetch(enlace)).status, 200);
-  await espera(1); assert.deepEqual(recibidos.map((x) => x.a), ['dueno']); assert.deepEqual(abrir(A.dueno, recibidos[0]), { tipo: 'recibo-enviado', id }); // al otro se le quita
+  await espera(1); assert.deepEqual(recibidos.map((x) => x.a), ['dueno']); assert.deepEqual(abrir(A.dueno, recibidos[0]), { tipo: 'recibo-enviado', informativo: true, id, cliente: 'Ale Prueba', folio: '12', total: 185000, sucursal: 'Plaza Bravo', empleado: 'Ana' });
   // Desde la notificación se marca con el enlace; repetirlo o inventarlo no hace nada
-  recibidos.length = 0; await pedir('POST', '/recibos', T.vend, recibo('v1b')); const e2 = abrir(A.dueno, recibidos.find((x) => x.a === 'dueno')).enlace;
+  recibidos.length = 0; await pedir('POST', '/recibos', T.vend, recibo('v1b')); const e2 = abrir(A.admin, recibidos.find((x) => x.a === 'admin')).enlace;
   assert.equal((await fetch(U + '/t/' + 'a'.repeat(32) + '/enviado', { method: 'POST' })).status, 204); assert.equal((await pedir('GET', '/recibos', T.admin)).b.length, 1);
   recibidos.length = 0; for (let i = 0; i < 2; i++) assert.equal((await fetch(e2 + '/enviado', { method: 'POST' })).status, 204);
   await espera(2); await new Promise((r) => setTimeout(r, 150)); assert.equal(recibidos.length, 2); assert.deepEqual((await pedir('GET', '/recibos', T.admin)).b, []);

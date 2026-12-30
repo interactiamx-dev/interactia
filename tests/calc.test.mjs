@@ -79,3 +79,7 @@ test('descuento propio del artículo: baja solo ese renglón, el del ticket va s
   const r = calcularTotales({ lineas: [{ ...L[0], regalo: true }, L[1]] }); assert.deepEqual([r.promos, r.regalos, r.total], [0, 180000, 55000]);
   const solo = calcularTotales({ lineas: [{ cantidad: 1, precio: 33333, promo: 15 }], descuento: { tipo: 'monto', valor: 99999999 } }); assert.deepEqual([solo.total, solo.lineas[0].neto], [0, 0]);
 });
+
+test('sw.js trae la huella de cada archivo (si falla: node tools/huellas.mjs)', async () => {
+  const { calcular, guardadas } = await import('../tools/huellas.mjs'); assert.deepEqual(guardadas(), calcular());
+});
