@@ -245,10 +245,12 @@ export function comasAlEscribir(inp) {
 
 /** Lista que se reordena: se deja pulsado un renglón (o se toma del asa ⠿) y se mueve arriba o abajo. */
 export function hacerReordenable(lista, alSoltar) {
-  let fila = null, reloj = null, y0 = 0, movio = false;
-  const tomar = (f, id) => { fila = f; movio = false; f.classList.add('arrastrando'); try { lista.setPointerCapture(id); } catch { /* el dedo ya se levantó */ } navigator.vibrate?.(20); };
+  let fila = null, reloj = null, y0 = 0, movio = false, tomada = false;
+  // Al soltar una fila que se estaba moviendo no se abre nada
+  lista.addEventListener('click', (e) => { if (!tomada) return; tomada = false; e.preventDefault(); e.stopPropagation(); }, true);
+  const tomar = (f, id) => { fila = f; movio = false; tomada = true; f.classList.add('arrastrando'); try { lista.setPointerCapture(id); } catch { /* el dedo ya se levantó */ } navigator.vibrate?.(20); };
   lista.addEventListener('pointerdown', (e) => {
-    const f = e.target.closest('[data-id]'); if (!f || e.target.closest('button')) return;
+    const f = e.target.closest('[data-id]'); tomada = false; if (!f || e.target.closest('button:not(.fila-btn)')) return; // el nombre (fila-btn) sí deja mover
     y0 = e.clientY;
     if (e.target.closest('.asa')) tomar(f, e.pointerId); else reloj = setTimeout(() => tomar(f, e.pointerId), 300);
   });
