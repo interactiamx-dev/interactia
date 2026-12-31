@@ -2,7 +2,7 @@ import * as db from '../db.js';
 import { mover } from '../existencias.js';
 import { editorVariantes } from '../variantes.js';
 import { editorImagen, visualArticulo } from '../imagen.js';
-import { h, money, num, abrirModal, confirmar, pedirValor, formulario, toast, uid, norm, icono, ordenarCategorias, enBoton, esRegalable, navConfig, varios } from '../util.js';
+import { h, money, num, abrirModal, confirmar, pedirValor, formulario, toast, uid, norm, icono, ordenarCategorias, enBoton, esRegalable, navConfig, varios, hacerReordenable } from '../util.js';
 
 const COLORES = ['#007D90', '#164C59', '#2f9e8f', '#5b7fa6', '#8a6d3b', '#e8590c', '#d6336c', '#7048e8'];
 
@@ -43,27 +43,14 @@ export default {
     }
     const accion = (ico, etiqueta, fn) => h('button', { class: 'btn-icono acc', type: 'button', title: etiqueta, 'aria-label': etiqueta, onclick: fn }, icono(ico));
 
+    // Se deja pulsada la fila (o se toma de los puntitos) y se mueve; igual que en Formas de pago
     function hacerArrastrable(lista, obtener, tabla, alTerminar) {
-      let arr = null;
-      lista.addEventListener('pointerdown', (e) => {
-        const asa = e.target.closest('.asa'); if (!asa) return;
-        arr = asa.closest('[data-id]'); arr.classList.add('arrastrando'); asa.setPointerCapture(e.pointerId);
-      });
-      lista.addEventListener('pointermove', (e) => {
-        if (!arr) return;
-        const otras = [...lista.querySelectorAll('[data-id]')].filter((f) => f !== arr);
-        const despues = otras.find((f) => { const r = f.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
-        if (despues) lista.insertBefore(arr, despues); else lista.append(arr);
-      });
-      const soltar = async () => {
-        if (!arr) return;
-        arr.classList.remove('arrastrando'); arr = null;
-        const ids = [...lista.querySelectorAll('[data-id]')].map((f) => f.dataset.id);
+      lista.classList.add('reordenable');
+      hacerReordenable(lista, async (ids) => {
         for (const [i, id] of ids.entries()) { const c = obtener().find((x) => x.id === id); if (c && c.orden !== i) { c.orden = i; await db.guardar(tabla, c); } }
         alTerminar?.();
         toast('Orden guardado', 'ok');
-      };
-      lista.addEventListener('pointerup', soltar); lista.addEventListener('pointercancel', soltar);
+      });
     }
 
     function formCat(c) {
@@ -194,6 +181,7 @@ export default {
         cuerpo.replaceChildren(
           h('div', { class: 'vista-cab' }, h('h2', { class: 'crece' }, cat?.nombre || 'Sin categoría')),
           h('button', { class: 'btn', type: 'button', onclick: () => nuevoAqui('') }, icono('mas', 18), ' Agregar'),
+          lista.length > 1 ? h('p', { class: 'sub' }, 'Deja pulsado un artículo y muévelo arriba o abajo. Así salen en el Mostrador.') : null,
           ...[barraEjes(cat), lista.length || !pendientes ? pintarArticulos(lista, 'Esta categoría aún no tiene artículos. Toca “Agregar”.', true) : null, pendientes].filter(Boolean));
       } else cuerpo.replaceChildren(...pintarCategorias().filter(Boolean));
     }

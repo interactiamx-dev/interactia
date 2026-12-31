@@ -1,0 +1,23 @@
+// Catálogo: acomodar artículos con el dedo (puntitos o dejando pulsado) y que el Mostrador respete el orden.
+import { createRequire } from 'node:module'; import assert from 'node:assert/strict'; const { chromium, devices } = createRequire(import.meta.url)('playwright'); import { servir } from '../tools/servir.mjs';
+const P = 8098, s = await servir(P), b = await chromium.launch(), x = await b.newContext({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true }), p = await x.newPage(); p.setDefaultTimeout(8000);
+await p.goto(`http://localhost:${P}/?perfil=mxoptica`); await p.waitForSelector('.btn-cab.usuario');
+await p.evaluate(async () => { const d = await import('/js/db.js'); await (await import('/js/respaldo.js')).cargarCatalogoInicial(); const a = (await d.todos('categorias')).find((c) => c.nombre === 'Armazones'); for (const [i, n] of ['Uno', 'Dos', 'Tres', 'Cuatro'].entries()) await d.guardar('productos', { id: n, nombre: n, precio: 100, activo: true, categoriaId: a.id, tab: 'Marca', ejes: {}, creado: '2026-0' + (i + 1) }); });
+await p.evaluate(() => { location.hash = 'catalogo'; }); await p.click('button[aria-label="Ver artículos de Armazones"]'); await p.click('.tab-eje:text-is("Marca")');
+const nombres = () => p.locator('.fila-art strong').allInnerTexts(), cdp = await x.newCDPSession(p);
+const toque = (type, xx, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: xx, y }] });
+const arrastra = async (desde, hasta, sel, espera = 0) => { const a = await p.locator('.fila-art').nth(desde).locator(sel).boundingBox(), z = await p.locator('.fila-art').nth(hasta).boundingBox(); const xx = a.x + a.width / 2, y0 = a.y + a.height / 2, y1 = hasta > desde ? z.y + z.height - 3 : z.y + 3; await toque('touchStart', xx, y0); await p.waitForTimeout(espera || 30); for (let i = 1; i <= 20; i++) { await toque('touchMove', xx, y0 + (y1 - y0) * i / 20); await p.waitForTimeout(16); } await toque('touchEnd'); await p.waitForTimeout(400); };
+const es = async (x) => assert.equal((await nombres()).join(), x);
+await es('Uno,Dos,Tres,Cuatro');
+await arrastra(0, 3, '.asa'); await es('Dos,Tres,Cuatro,Uno');
+await arrastra(3, 0, '.asa'); await es('Uno,Dos,Tres,Cuatro');
+console.log('✓ se acomodan con los puntitos');
+await arrastra(0, 2, 'strong', 600); await es('Dos,Tres,Uno,Cuatro'); assert.equal(await p.locator('.modal').count(), 0);
+console.log('✓ dejando pulsado el nombre también, sin abrir el artículo');
+await p.locator('.fila-art strong').first().tap(); await p.waitForSelector('.modal h2:text-is("Editar artículo")'); await p.locator('.modal [aria-label="Cerrar"]').click();
+console.log('✓ un toque normal sigue abriendo el artículo');
+await p.reload(); await p.waitForSelector('.btn-cab.usuario'); await p.evaluate(() => { location.hash = 'venta'; }); await p.click('.cat-fila:has-text("Armazones")'); await p.click('.modal .tab-eje:text-is("Marca")');
+await p.waitForTimeout(400); const t = await p.locator('body').innerText(); assert.ok(t.indexOf('Dos') < t.indexOf('Tres') && t.indexOf('Tres') < t.indexOf('Uno'), t);
+if (process.env.FOTOS) await p.screenshot({ path: process.env.FOTOS + '/orden-mostrador.png' });
+console.log('✓ el Mostrador sale en ese orden'); console.log('\nTODO BIEN (orden)');
+await b.close(); s.close();
