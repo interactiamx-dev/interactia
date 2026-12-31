@@ -254,7 +254,20 @@ const reinicio = (() => {
   return { pedir() { pendiente = true; aplicar(); } };
 })();
 
-iniciar();
+// Al abrir: si hay versión nueva se pone antes de mostrar nada, sin tener que abrir dos veces. Espera poco y sin internet abre igual.
+const alCargar = navigator.serviceWorker?.controller;
+async function versionNueva() {
+  const sw = navigator.serviceWorker;
+  if (!alCargar || !navigator.onLine) return false;
+  const espera = (p, ms) => Promise.race([p, new Promise((ok) => setTimeout(ok, ms, false))]);
+  const cambio = new Promise((ok) => { sw.addEventListener('controllerchange', () => ok(true), { once: true }); if (sw.controller !== alCargar) ok(true); });
+  const reg = await sw.getRegistration(); if (!reg) return false;
+  const hay = await espera(reg.update().then(() => !!(reg.installing || reg.waiting) || sw.controller !== alCargar), 3000);
+  if (!hay) return false;
+  app.replaceChildren(h('p', { class: 'cargando' }, 'Actualizando…'));
+  return espera(cambio, 12000);
+}
+versionNueva().catch(() => false).then((si) => (si ? location.reload() : iniciar()));
 
 if ('serviceWorker' in navigator) {
   const teniaControl = !!navigator.serviceWorker.controller;
