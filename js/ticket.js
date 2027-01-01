@@ -1,5 +1,5 @@
 // Recibo (ticket) en pantalla y para imprimir.
-import { h, money, fmtFecha, num, abrirModal } from './util.js';
+import { h, money, fmtFecha, num, abrirModal, toast } from './util.js';
 import { rebajaLinea, importeLinea } from './calc.js';
 
 /** Renglón «… de regalo −$» o «Descuento 15 % −$» que va bajo el artículo. */
@@ -73,9 +73,46 @@ export function enlacePapel() {
   return h('div', { class: 'tk-papel' }, h('button', { class: 'btn-enlace', type: 'button', onclick: () => elegirPapel() }, rotulo()));
 }
 
-/** Imprime el ticket en una hoja del ancho del rollo y del largo justo del ticket. */
-export async function imprimirNodo(nodo) {
+/** PDF de una sola hoja, del ancho del rollo y del largo del ticket (la imagen ocupa toda la hoja). */
+async function ticketPdf(nodo, mm) {
+  const jpg = await ticketImagen(nodo, mm, 'image/jpeg'), { width, height } = await createImageBitmap(jpg);
+  const w = (mm * 72 / 25.4).toFixed(2), a = (mm * 72 / 25.4 * height / width).toFixed(2), dibujo = `q ${w} 0 0 ${a} 0 0 cm /T Do Q`;
+  const partes = ['%PDF-1.4\n'], donde = []; let largo = partes[0].length;
+  const pon = (...xs) => xs.forEach((x) => { partes.push(x); largo += x.size ?? x.length; });
+  [['<</Type/Catalog/Pages 2 0 R>>'], ['<</Type/Pages/Kids[3 0 R]/Count 1>>'],
+    [`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${w} ${a}]/Resources<</XObject<</T 4 0 R>>>>/Contents 5 0 R>>`],
+    [`<</Type/XObject/Subtype/Image/Width ${width}/Height ${height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.size}>>\nstream\n`, jpg, '\nendstream'],
+    [`<</Length ${dibujo.length}>>\nstream\n${dibujo}\nendstream`]].forEach((o, i) => { donde.push(largo); pon(`${i + 1} 0 obj\n`, ...o, '\nendobj\n'); });
+  const indice = largo;
+  pon(`xref\n0 6\n0000000000 65535 f \n${donde.map((d) => String(d).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${indice}\n%%EOF`);
+  return new Blob(partes, { type: 'application/pdf' });
+}
+
+/** En celular y tableta: el ticket completo en la pantalla, al ancho del rollo, antes de mandarlo a la impresora. */
+async function vistaImpresion(nodo, mm, compartir) {
+  const nombre = `ticket-${mm}mm.pdf`, url = URL.createObjectURL(await ticketImagen(nodo, mm));
+  const pdf = compartir ? new File([await ticketPdf(nodo, mm)], nombre, { type: 'application/pdf' }) : null;
+  const m = abrirModal({ titulo: `Ticket de ${mm} mm`, cuerpo: h('div', {}, h('img', { class: 'vista-ticket', src: url, alt: `Ticket de ${mm} mm` }),
+    h('p', { class: 'sub' }, 'Al tocar Imprimir, elige arriba tu impresora. Si dice “Guardar como PDF”, Android lo pone en una hoja carta.')),
+  acciones: [
+    { texto: 'Cambiar papel', onClick: async () => { const otro = await elegirPapel(); if (!otro || otro === mm) return false; vistaImpresion(nodo, otro, compartir); } },
+    pdf && { texto: `PDF ${mm} mm`, onClick: async () => {
+      try { if (navigator.canShare?.({ files: [pdf] })) { await navigator.share({ files: [pdf] }); return false; } } catch (e) { if (e?.name === 'AbortError') return false; }
+      const a = h('a', { href: URL.createObjectURL(pdf), download: nombre }); document.body.append(a); a.click(); a.remove(); toast('PDF del ticket guardado', 'ok'); return false;
+    } },
+    { texto: '🖨 Imprimir', clase: 'primario', onClick: async () => { await alPapel(nodo, mm); return false; } }].filter(Boolean) });
+  m.el.classList.add('completa');
+}
+
+/** Imprime el ticket. `compartir`: este usuario puede sacar el PDF (el vendedor no comparte tickets). */
+export async function imprimirNodo(nodo, compartir = false) {
   const mm = papel() || await elegirPapel(); if (!mm) return;
+  if (!matchMedia('(pointer: coarse)').matches) return alPapel(nodo, mm);
+  try { await vistaImpresion(nodo, mm, compartir); } catch { await alPapel(nodo, mm); }
+}
+
+/** Manda a imprimir en una hoja del ancho del rollo y del largo justo del ticket. */
+async function alPapel(nodo, mm) {
   let zona = document.getElementById('zona-impresion');
   if (!zona) { zona = h('div', { id: 'zona-impresion' }); document.body.append(zona); }
   zona.replaceChildren(nodo.cloneNode(true)); zona.className = `papel-${mm} midiendo`;
@@ -137,8 +174,9 @@ function renglones(cx, texto, ancho) {
  * Convierte el ticket en una imagen PNG. Regresa un Blob.
  * Se dibuja renglón por renglón midiendo el texto, así no se enciman las letras en ningún celular.
  */
-export async function ticketImagen(nodo) {
-  const ANCHO = 340, MARGEN = 18, UTIL = ANCHO - MARGEN * 2, BASE = 13, ESC = 2;
+export async function ticketImagen(nodo, mm, tipo = 'image/png') {
+  // El rollo de 58 mm solo imprime 48: lleva más margen y menos letras por renglón
+  const [ANCHO, MARGEN] = mm === 58 ? [316, 27] : [340, 18], UTIL = ANCHO - MARGEN * 2, BASE = 13, ESC = mm ? 3 : 2;
   const pasos = [], medir = document.createElement('canvas').getContext('2d');
   let y = MARGEN;
   const fuente = (e) => `${e.peso} ${e.tam}px ui-monospace,Menlo,Consolas,monospace`;
@@ -188,7 +226,7 @@ export async function ticketImagen(nodo) {
   const cv = document.createElement('canvas'); cv.width = ANCHO * ESC; cv.height = Math.ceil((y + MARGEN) * ESC);
   const cx = cv.getContext('2d'); cx.scale(ESC, ESC); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
   for (const p of pasos) p(cx);
-  return new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('No se pudo crear la imagen'))), 'image/png'));
+  return new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('No se pudo crear la imagen'))), tipo, 0.95));
 }
 
 // Pagos a meses: cada pago lleva su plazo. Los recibos anteriores lo guardaban en toda la venta (v.plazos).

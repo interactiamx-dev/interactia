@@ -611,7 +611,7 @@ export default {
         carrito = nuevoCarrito(carrito.mostrador);
         await persistir(); await refrescarCuentas(); pintarPend();
         mostrarRecibo(venta);
-        if (fl.imprimir_ticket_al_cobrar) imprimirNodo(ticketNodo(venta, cfg));
+        if (fl.imprimir_ticket_al_cobrar) imprimirNodo(ticketNodo(venta, cfg), esJefe(cfg, ctx.usuario));
         await ctx.recargar();
         return venta;
       },
@@ -657,7 +657,7 @@ export default {
         await persistir(); pintarPend();
         abrirModal({
           titulo: 'Cotización guardada ✅', cuerpo: ticketNodo(recibo, cfg),
-          acciones: [{ texto: '🖨 Imprimir', onClick: () => { imprimirNodo(ticketNodo(recibo, cfg)); return false; } }, { texto: 'Listo', clase: 'primario' }],
+          acciones: [{ texto: '🖨 Imprimir', onClick: () => { imprimirNodo(ticketNodo(recibo, cfg), esJefe(cfg, ctx.usuario)); return false; } }, { texto: 'Listo', clase: 'primario' }],
         });
         cambio();
       } catch (e) { toast(e.message || 'No se pudo guardar la cotización', 'error'); }
@@ -677,7 +677,7 @@ export default {
         acciones: [
           // Con servidor, solo el aparato del administrador abre WhatsApp aquí mismo; los demás piden el envío
           pideEnvio() ? { texto: 'Pedir WhatsApp', onClick: async () => { if (await pedirWhatsApp(cfg, venta) === false) return false; irAInicio(); } } : jefe && { texto: 'WhatsApp', onClick: async () => { await enviarTicket(cfg, venta, true); irAInicio(); } },
-          { texto: '🖨 Imprimir', onClick: () => { imprimirNodo(ticketNodo(venta, cfg)); irAInicio(); } },
+          { texto: '🖨 Imprimir', onClick: () => { imprimirNodo(ticketNodo(venta, cfg), esJefe(cfg, ctx.usuario)); irAInicio(); } },
           jefe ? { texto: 'Compartir', clase: 'primario', onClick: async () => { await enviarTicket(cfg, venta, false); irAInicio(); } } : { texto: 'Listo', clase: 'primario', onClick: () => irAInicio() },
         ].filter(Boolean),
       });
