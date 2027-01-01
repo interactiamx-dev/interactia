@@ -46,7 +46,7 @@ function abrirTicket(cfg, v) {
   abrirModal({ titulo: `Ticket #${v.folio}`, cuerpo: h('div', {}, ticketNodo(v, cfg), enlacePapel()), acciones: [
     pideEnvio() ? { texto: 'Pedir WhatsApp', clase: 'primario', onClick: sigue(() => pedirWhatsApp(cfg, v)) } : jefeAqui(cfg) && { texto: 'WhatsApp', onClick: sigue(() => enviarTicket(cfg, v, true)) },
     jefeAqui(cfg) && { texto: 'Compartir', clase: pideEnvio() ? '' : 'primario', onClick: sigue(() => enviarTicket(cfg, v, false)) },
-    { texto: '🖨 Imprimir', onClick: sigue(() => imprimirNodo(ticketNodo(v, cfg))) },
+    { texto: '🖨 Imprimir', onClick: sigue(() => imprimirNodo(ticketNodo(v, cfg), jefeAqui(cfg))) },
     { texto: 'Cerrar' },
   ].filter(Boolean) });
 }
